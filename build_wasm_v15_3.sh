@@ -37,7 +37,7 @@ fi
 emcc "$HERE/cpfont_ft_8bit.c" \
   -Wl,--start-group "$WORK/ft/libfreetype.a" "$PREFIX/lib/libharfbuzz.a" -Wl,--end-group \
   -I "$WORK/ft/include" -I "$FT_SRC/include" -I "$PREFIX/include/harfbuzz" \
-  -O3 -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createFreeTypeModule -sENVIRONMENT=web,worker -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0 -sSINGLE_FILE=1 -sEXPORTED_FUNCTIONS='["_cp_init","_cp_face_new","_cp_face_free","_cp_face_set_size","_cp_coverage_range","_cp_render_glyph","_cp_face_metrics","_cp_char_indices","_cp_charmap_dump","_malloc","_free"]' -sEXPORTED_RUNTIME_METHODS='["HEAPU8","HEAP32","HEAPU32"]' -o "$HERE/freetype_8bit.mjs"
+  -O3 -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createFreeTypeModule -sENVIRONMENT=web,worker -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0 -sSINGLE_FILE=1 -sEXPORTED_FUNCTIONS='["_cp_init","_cp_face_new","_cp_face_free","_cp_face_set_pixel_size","_cp_coverage_range","_cp_render_glyph","_cp_face_metrics","_cp_char_indices","_cp_charmap_dump","_malloc","_free"]' -sEXPORTED_RUNTIME_METHODS='["HEAPU8","HEAP32","HEAPU32"]' -o "$HERE/freetype_8bit.mjs"
 python3 "$HERE/pack_v15_3.py" "$HERE/EPF2_Converter_v15_3.html" "$HERE/freetype_8bit.mjs" "$HERE/EPF2_Converter_v15_3_ready.html"
 if [ ! -s "$HERE/EPF2_Converter_v15_3_ready.html" ]; then
   echo "Standalone HTML packaging failed" >&2
