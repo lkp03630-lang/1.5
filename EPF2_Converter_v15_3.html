@@ -59,7 +59,7 @@ function makeMonoGuardGlyph(mono,normal){
  let minX=w0,minY=h0,maxX=-1,maxY=-1;for(let y=0;y<h0;y++)for(let x=0;x<w0;x++)if(mask[y*w0+x]){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
  if(maxX<minX)return null;const w=maxX-minX+1,h=maxY-minY+1,rowBytes=Math.ceil(w/8),bits=new Uint8Array(rowBytes*h),gray=new Uint8Array(w*h);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const src=(minY+y)*w0+minX+x,dst=y*w+x;gray[dst]=coverage[src];if(mask[src])bits[y*rowBytes+(x>>3)]|=0x80>>(x&7);}
- return{w,h,bits,gray,bx:x0+minX,by:top-minY,adv:Math.max(1,Math.round((mono.advanceX/16))};
+ return{w,h,bits,gray,bx:x0+minX,by:top-minY,adv:Math.max(1,Math.round(mono.advanceX/16))};
 }
 function drawGlyphPreview(canvasId,glyph,scale,mono){const c=$(canvasId);if(!glyph){c.width=1;c.height=1;return;}const w=glyph.w,h=glyph.h;c.width=w*scale;c.height=h*scale;const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;const img=ctx.createImageData(w,h);for(let i=0;i<w*h;i++){let v;if(mono)v=glyph.bits[Math.floor(i/w)*Math.ceil(w/8)+(i%w>>3)]&(0x80>>((i%w)&7))?0:255;else v=255-glyph.gray[i];const q=i*4;img.data[q]=img.data[q+1]=img.data[q+2]=v;img.data[q+3]=255;}const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;tmp.getContext('2d').putImageData(img,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(tmp,0,0,c.width,c.height);}
 function getPreviewFont(){const f=$('font').files[0];if(!f)throw new Error('请先选择 TTF/OTF 字体文件');return f;}
