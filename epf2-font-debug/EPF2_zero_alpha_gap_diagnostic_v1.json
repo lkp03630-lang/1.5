@@ -1,0 +1,478 @@
+{
+  "report": "EPF2 zero-alpha gap diagnostic v1",
+  "source": {
+    "repository": "lkp03630-lang/1.5",
+    "file": "epf2-font-debug/NotoSerifCJK_16.vlw",
+    "byte_length": 3814,
+    "glyph_count_header": 14,
+    "parsing": "VLW records are 28 bytes; codepoint is the final uint32 in each record; bitmap data is sequential from byte offset 416 using width*height.",
+    "target": {
+      "character": "测",
+      "codepoint": "U+6D4B",
+      "record_index": 7,
+      "bitmap_offset": 2051,
+      "width": 16,
+      "height": 16,
+      "alpha_bytes": 256
+    }
+  },
+  "target_alpha_matrix": [
+    [
+      0,
+      0,
+      10,
+      79,
+      25,
+      0,
+      0,
+      0,
+      81,
+      43,
+      0,
+      51,
+      37,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      27,
+      243,
+      12,
+      0,
+      0,
+      0,
+      255,
+      53,
+      0,
+      159,
+      65,
+      36,
+      14,
+      0
+    ],
+    [
+      0,
+      0,
+      27,
+      239,
+      0,
+      38,
+      115,
+      115,
+      255,
+      137,
+      115,
+      203,
+      148,
+      202,
+      189,
+      6
+    ],
+    [
+      0,
+      0,
+      27,
+      239,
+      70,
+      46,
+      0,
+      0,
+      255,
+      39,
+      0,
+      159,
+      59,
+      8,
+      26,
+      0
+    ],
+    [
+      23,
+      107,
+      146,
+      246,
+      145,
+      197,
+      120,
+      119,
+      255,
+      141,
+      119,
+      204,
+      151,
+      183,
+      232,
+      35
+    ],
+    [
+      0,
+      0,
+      130,
+      239,
+      0,
+      0,
+      0,
+      0,
+      0,
+      19,
+      223,
+      0,
+      0,
+      7,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      192,
+      247,
+      108,
+      1,
+      177,
+      123,
+      115,
+      126,
+      238,
+      115,
+      115,
+      219,
+      80,
+      0
+    ],
+    [
+      0,
+      7,
+      247,
+      239,
+      136,
+      128,
+      211,
+      31,
+      0,
+      19,
+      223,
+      0,
+      0,
+      231,
+      21,
+      0
+    ],
+    [
+      0,
+      78,
+      191,
+      239,
+      22,
+      177,
+      211,
+      31,
+      0,
+      19,
+      223,
+      0,
+      0,
+      231,
+      19,
+      0
+    ],
+    [
+      0,
+      190,
+      63,
+      239,
+      0,
+      0,
+      211,
+      133,
+      115,
+      126,
+      238,
+      115,
+      115,
+      242,
+      19,
+      0
+    ],
+    [
+      56,
+      113,
+      27,
+      239,
+      0,
+      0,
+      211,
+      31,
+      0,
+      19,
+      223,
+      0,
+      0,
+      231,
+      19,
+      0
+    ],
+    [
+      53,
+      0,
+      27,
+      239,
+      0,
+      0,
+      211,
+      133,
+      115,
+      120,
+      171,
+      115,
+      115,
+      240,
+      17,
+      0
+    ],
+    [
+      0,
+      0,
+      27,
+      239,
+      0,
+      0,
+      65,
+      17,
+      169,
+      101,
+      1,
+      83,
+      38,
+      12,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      27,
+      239,
+      0,
+      0,
+      57,
+      205,
+      132,
+      14,
+      0,
+      26,
+      172,
+      195,
+      43,
+      0
+    ],
+    [
+      0,
+      0,
+      27,
+      212,
+      24,
+      115,
+      112,
+      24,
+      0,
+      0,
+      0,
+      0,
+      0,
+      112,
+      217,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      26,
+      0
+    ]
+  ],
+  "user_marked_regions_approximate": [
+    {
+      "name": "upper red mark",
+      "x_range": [
+        10,
+        12
+      ],
+      "y_range": [
+        0,
+        3
+      ],
+      "note": "Approximate mapping from screenshot; not a confirmed single-pixel annotation."
+    },
+    {
+      "name": "lower red circle",
+      "x_range": [
+        10,
+        12
+      ],
+      "y_range": [
+        12,
+        15
+      ],
+      "note": "Approximate mapping from screenshot; not a confirmed single-pixel annotation."
+    }
+  ],
+  "zero_gap_diagnostic": {
+    "purpose": "diagnostic only; never modifies the bitmap",
+    "zero_pixel_candidate_rule": "For interior alpha=0 pixels, report if at least one of horizontal, vertical, diagonal-down, or diagonal-up opposite pairs has both endpoints alpha>=160, OR at least five of eight immediate neighbors have alpha>=160.",
+    "threshold": 160,
+    "target_glyph_candidates": [
+      {
+        "x": 4,
+        "y": 5,
+        "opposed": [
+          "D2"
+        ],
+        "strong8": 4,
+        "neighbors": [
+          246,
+          145,
+          197,
+          239,
+          0,
+          247,
+          108,
+          1
+        ]
+      },
+      {
+        "x": 7,
+        "y": 5,
+        "opposed": [
+          "D2"
+        ],
+        "strong8": 2,
+        "neighbors": [
+          120,
+          119,
+          255,
+          0,
+          0,
+          177,
+          123,
+          115
+        ]
+      },
+      {
+        "x": 12,
+        "y": 5,
+        "opposed": [
+          "D1"
+        ],
+        "strong8": 3,
+        "neighbors": [
+          204,
+          151,
+          183,
+          0,
+          7,
+          115,
+          115,
+          219
+        ]
+      },
+      {
+        "x": 4,
+        "y": 9,
+        "opposed": [
+          "D2"
+        ],
+        "strong8": 4,
+        "neighbors": [
+          239,
+          22,
+          177,
+          239,
+          0,
+          239,
+          0,
+          0
+        ]
+      }
+    ],
+    "marked_region_check": {
+      "upper": "The visually marked upper area includes zero-alpha cells, but the screenshot annotation cannot yet be assigned to one exact cell.",
+      "lower": "The lower marked area includes several zero-alpha cells; the current simple opposed-pair rule does not flag the approximate center cells. It therefore cannot validate the suspected missing terminal pixel."
+    },
+    "all_glyph_candidate_counts": [
+      {
+        "codepoint": "U+4E2D",
+        "count": 0
+      },
+      {
+        "codepoint": "U+4E66",
+        "count": 0
+      },
+      {
+        "codepoint": "U+4EBA",
+        "count": 0
+      },
+      {
+        "codepoint": "U+4F53",
+        "count": 0
+      },
+      {
+        "codepoint": "U+56FD",
+        "count": 2
+      },
+      {
+        "codepoint": "U+5B57",
+        "count": 1
+      },
+      {
+        "codepoint": "U+6A2A",
+        "count": 0
+      },
+      {
+        "codepoint": "U+6D4B",
+        "count": 4
+      },
+      {
+        "codepoint": "U+7879",
+        "count": 9
+      },
+      {
+        "codepoint": "U+7AD6",
+        "count": 7
+      },
+      {
+        "codepoint": "U+8BFB",
+        "count": 1
+      },
+      {
+        "codepoint": "U+8D1D",
+        "count": 1
+      },
+      {
+        "codepoint": "U+95F4",
+        "count": 1
+      },
+      {
+        "codepoint": "U+0000",
+        "count": 0
+      }
+    ],
+    "conclusion": "This rule is too permissive for automatic repair: it flags 26 zero pixels across the sample, including clusters that may be counters or intentional gaps. Keep it as an audit-only signal and require local stroke-topology/annotated-ground-truth review."
+  },
+  "next_required_step": "Confirm exact marked cell coordinates against the screenshot grid, then compare each cell with the intended glyph structure before defining any automatic repair rule."
+}
