@@ -22,7 +22,7 @@ int cp_face_new(unsigned char *data, int len) {
   g_faces[slot]=face; g_data[slot]=data; return slot;
 }
 void cp_face_free(int id) { FT_Face face=face_of(id); if(!face)return; FT_Done_Face(face); free(g_data[id]); g_faces[id]=NULL; g_data[id]=NULL; }
-int cp_face_set_size(int id,int point_size) { FT_Face face=face_of(id); if(!face)return -1; return FT_Set_Char_Size(face,point_size<<6,point_size<<6,150,150)?-1:0; }
+int cp_face_set_pixel_size(int id,int pixel_size) { FT_Face face=face_of(id); if(!face||pixel_size<=0)return -1; return FT_Set_Pixel_Sizes(face,0,(FT_UInt)pixel_size)?-1:0; }
 int cp_coverage_range(int id,unsigned int start,unsigned int end,unsigned char *out) {
   FT_Face face=face_of(id); if(!face||!out||end<start)return -1;
   for(unsigned int cp=start;;cp++) { out[cp-start]=FT_Get_Char_Index(face,cp)>0?1:0; if(cp==end) break; }
