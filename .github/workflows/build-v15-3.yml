@@ -27,7 +27,6 @@ jobs:
       - name: Verify toolchain
         run: |
           emcc --version
-          emcmake --version
           cmake --version
           python3 --version
 
