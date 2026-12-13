@@ -2,6 +2,12 @@ name: Build EPF2 Converter v15.3 (FreeType 8-bit)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'EPF2_Converter_v15_3.html'
+      - '.github/workflows/build-v15-3.yml'
 
 permissions:
   contents: read
