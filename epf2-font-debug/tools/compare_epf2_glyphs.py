@@ -15,6 +15,8 @@ EPF = ROOT / "NotoSerifCJKtc_16_NORMAL_threshold100.epf"
 OTF = ROOT / "epf2-font-debug" / "NotoSerifCJKtc-Regular.otf"
 OUT_DIR = ROOT / "EPF2_GB2312_AUDIT"
 THRESHOLD = 100
+# Match the converter exactly: makeGlyph() keeps coverage strictly > threshold.
+THRESHOLD_RULE = "coverage > threshold (strict; matches EPF2 converter makeGlyph)"
 CANVAS = 64
 TILE_W, TILE_H = 164, 82
 SHEET_COLS, SHEET_ROWS = 5, 20
@@ -128,7 +130,7 @@ def main():
         cp = ord(ch)
         entry = entries.get(cp)
         src_gray = render_source(font, ch)
-        src_mono = src_gray.point(lambda v: 255 if v >= THRESHOLD else 0)
+        src_mono = src_gray.point(lambda v: 255 if v > THRESHOLD else 0)
         if entry is None:
             epf_mono = Image.new("L", (CANVAS, CANVAS), 0)
             w = h = adv = bx = by = ""
@@ -160,7 +162,7 @@ def main():
             "bitmap_left": bx, "bitmap_top": by,
             "missing_pixels": missing, "extra_pixels": extra,
             "alignment": "Pillow anchor=ls; EPF2=(bitmap_left,-bitmap_top)",
-            "threshold": THRESHOLD,
+            "threshold": THRESHOLD, "threshold_rule": THRESHOLD_RULE,
         })
 
         # Each tile shows source gray, source thresholded mono, EPF2 mono,
@@ -215,6 +217,7 @@ def main():
         "missing_pixels_total": total_missing,
         "extra_pixels_total": total_extra,
         "threshold": THRESHOLD,
+        "threshold_rule": THRESHOLD_RULE,
         "alignment": "Pillow anchor=ls; EPF2=(bitmap_left,-bitmap_top)",
         "note": "Diagnostic only; no automatic pixel repair. Rasterizer differences may contribute to pixel diffs.",
         "csv": csv_path.name,
