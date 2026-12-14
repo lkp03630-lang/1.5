@@ -56,7 +56,8 @@ function render(){
   card.append(previews);
   const annotate=document.createElement('details');annotate.className='annotate';
   const summary=document.createElement('summary');summary.textContent='点阵标注 '+g.w+'×'+g.h;annotate.append(summary);
-  const modebar=document.createElement('div');modebar.className='modebar';for(const [m,label,cls] of [['add','补点','madd'],['del','删除','mdel'],['extra','多余点','mextra']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls+(activeMode===m?' active':'');b.addEventListener('click',()=>{activeMode=m;modebar.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));});modebar.append(b);}annotate.append(modebar);\n  const grid=document.createElement('div');grid.className='grid';grid.style.gridTemplateColumns='repeat('+g.w+',12px)';
+  const modebar=document.createElement('div');modebar.className='modebar';for(const [m,label,cls] of [['add','补点','madd'],['del','删除','mdel'],['extra','多余点','mextra']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls+(activeMode===m?' active':'');b.addEventListener('click',()=>{activeMode=m;modebar.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));});modebar.append(b);}annotate.append(modebar);
+  const grid=document.createElement('div');grid.className='grid';grid.style.gridTemplateColumns='repeat('+g.w+',12px)';
   for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){
    const a=g.alpha[y*g.w+x],cell=document.createElement('button');cell.type='button';cell.className='cell';cell.textContent=a?String(a):'';cell.title='坐标 ('+x+','+y+') · VLW Alpha '+a;
    const mk=marks.get(key(g.cp,x,y)),output=g.out[y][x]==='1';
