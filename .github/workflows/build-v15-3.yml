@@ -7,6 +7,9 @@ on:
       - main
     paths:
       - 'EPF2_Converter_v15_3.html'
+      - 'cpfont_ft_8bit.c'
+      - 'build_wasm_v15_3.sh'
+      - 'pack_v15_3.py'
       - '.github/workflows/build-v15-3.yml'
 
 permissions:
