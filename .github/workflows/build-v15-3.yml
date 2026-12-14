@@ -53,12 +53,18 @@ jobs:
       - name: Generate and validate full EPF2 font
         run: python3 epf2-font-debug/tools/build_epf2_headless.py
 
-      - name: Upload converter and generated EPF2 font
+      - name: Render real OTF versus EPF2 glyph comparisons
+        run: |
+          python3 -m pip install --break-system-packages pillow
+          python3 epf2-font-debug/tools/compare_epf2_glyphs.py
+
+      - name: Upload converter, EPF2 font and glyph comparisons
         uses: actions/upload-artifact@v7
         with:
           name: EPF2_Converter_v15_3_and_NotoSerifCJKtc_16
           path: |
             EPF2_Converter_v15_3_ready.html
             NotoSerifCJKtc_16_NORMAL_threshold100.epf
+            EPF2_glyph_comparison.png
           if-no-files-found: error
           compression-level: 0
