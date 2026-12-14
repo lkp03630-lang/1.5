@@ -116,6 +116,9 @@ def main():
     label_font = ImageFont.truetype(str(OTF), 12)
     latin_font = ImageFont.truetype(str(OTF), 10)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    # Remove stale sheets from an earlier run (for example a --limit test).
+    for stale in OUT_DIR.glob("gb2312_sheet_*.png"):
+        stale.unlink()
     csv_path = OUT_DIR / "gb2312_glyph_audit.csv"
     rows = []
     sheet_images = []
