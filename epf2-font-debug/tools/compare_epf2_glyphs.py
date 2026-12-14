@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EPF = ROOT / "NotoSerifCJKtc_16_NORMAL_threshold100.epf"
 OTF = ROOT / "epf2-font-debug" / "NotoSerifCJKtc-Regular.otf"
 OUT = ROOT / "EPF2_glyph_comparison.png"
-CHARS = "测贝人日读器字体结构缺失多余补点国书汉字电子墨水屏"
+CHARS = "测贝人日读器字体结构缺失多余补点国书电子墨水屏汉字"
 
 data = EPF.read_bytes()
 if len(CHARS) != len(set(CHARS)):
