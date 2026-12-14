@@ -6,11 +6,19 @@ def parse(path):
  if len(d)<24: raise ValueError("short VLW")
  head=struct.unpack(">6i",d[:24]);count=head[0]
  if count<=0 or count>100000: raise ValueError("invalid glyph count")
- p=24;gs={}
+ # Processing VLW stores ALL 28-byte glyph records first, then all alpha bitmaps.
+ records=[];p=24
  for i in range(count):
+  if p+28>len(d): raise ValueError(f"truncated glyph record {i}")
   cp,h,w,adv,top,left,_=struct.unpack(">7i",d[p:p+28]);p+=28
-  if min(w,h)<0 or w*h>1000000 or p+w*h>len(d): raise ValueError(f"invalid/truncated glyph {i}")
-  gs[cp]={"w":w,"h":h,"adv":adv,"top":top,"left":left,"alpha":list(d[p:p+w*h])};p+=w*h
+  if w<=0 or h<=0 or w*h>1000000: raise ValueError(f"invalid glyph dimensions {i}: {w}x{h}")
+  records.append((cp,h,w,adv,top,left))
+ gs={}
+ for i,(cp,h,w,adv,top,left) in enumerate(records):
+  size=w*h
+  if p+size>len(d): raise ValueError(f"truncated glyph bitmap {i}")
+  gs[cp]={"w":w,"h":h,"adv":adv,"top":top,"left":left,"alpha":list(d[p:p+size])}
+  p+=size
  if p!=len(d): raise ValueError(f"trailing bytes {len(d)-p}")
  return head,gs
 def align(old,new,limit=5):
