@@ -3,7 +3,7 @@
 import http.server, os, pathlib, subprocess, sys, tempfile, threading, time
 from playwright.sync_api import sync_playwright
 
-ROOT = pathlib.Path(__file__).resolve().parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 HTML = ROOT / "EPF2_Converter_v15_3_ready.html"
 FONT = ROOT / "epf2-font-debug" / "NotoSerifCJKtc-Regular.otf"
 OUT = ROOT / "NotoSerifCJKtc_16_NORMAL_threshold100.epf"
