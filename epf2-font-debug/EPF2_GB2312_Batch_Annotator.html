@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EPF2 GB2312 字形批量标注器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#20242a;font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d9dee5;padding:10px 14px}
+h1{font-size:18px;margin:0 0 7px}.toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;border:1px solid #c8cdd5;border-radius:5px;background:#fff;padding:6px 9px}
+button{cursor:pointer}button.primary{background:#20242a;color:#fff;border-color:#20242a}
+button:disabled{opacity:.45;cursor:not-allowed}
+main{max-width:1180px;margin:12px auto;padding:0 12px}
+#status{font-size:12px;color:#596575;margin:8px 0}
+#list{display:flex;flex-direction:column;gap:9px}
+.glyph{background:#fff;border:1px solid #dce1e7;border-radius:7px;padding:9px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px}
+.char{font-size:28px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.char small{font-size:10px;color:#6b7280;font-weight:400}
+.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
+.panel{border:1px solid #e1e5eb;border-radius:5px;padding:6px;min-width:0;overflow:auto}
+.cap{font-size:11px;font-weight:650;margin-bottom:4px;color:#414b58}
+.original{height:112px;display:flex;align-items:center;justify-content:center;background:#fff}
+.original span{font-size:64px;line-height:1; font-family:var(--glyph-font),serif}
+.matrix{display:grid;gap:1px;width:max-content;background:#aeb6c1;padding:1px;image-rendering:pixelated}
+.cell{width:12px;height:12px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:6px;user-select:none}
+.cell.on{background:#20242a}.cell.low{background:#ffe0b6}.cell.add{background:#1687ff!important}.cell.del{background:#e34b4b!important}.cell.extra{background:#a855f7!important}
+.actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.actions button{font-size:11px;padding:3px 6px}
+.meta{font-size:10px;color:#657080;margin-top:5px}
+.modebar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.modebar button.active{outline:2px solid #20242a}
+#error{white-space:pre-wrap;color:#9b1c1c;background:#fff0f0;padding:8px;border-radius:5px;display:none}
+#pages{display:flex;gap:6px;align-items:center;margin:10px 0;flex-wrap:wrap}
+#legacy{font-size:12px;color:#586271;background:#fff;border:1px solid #dce1e7;border-radius:6px;padding:8px;margin:8px 0}
+@media(max-width:720px){.glyph{grid-template-columns:38px minmax(0,1fr);padding:6px;gap:6px}.panels{grid-template-columns:1fr}.original{height:85px}.original span{font-size:56px}.cell{width:10px;height:10px}}
+</style>
+<header>
+<h1>EPF2 GB2312 字形批量标注器</h1>
+<div class="toolbar">
+<label>原始字体 OTF/TTF <input id="font" type="file" accept=".otf,.ttf"></label>
+<button id="generate" class="primary" disabled>生成 6763 个 GB2312 字形</button>
+<button id="export" disabled>导出标注 JSON</button>
+<button id="clear">清除本次标注</button>
+</div>
+<div class="modebar">
+<button data-mode="add" class="active">补点（蓝）</button><button data-mode="del">删点（红）</button><button data-mode="extra">多余点（紫）</button>
+<span id="status">请先选择仓库中的 NotoSerifCJKtc-Regular.otf 字体文件。</span>
+</div>
+</header>
+<main>
+<div id="error"></div>
+<div id="legacy">标注坐标统一采用本页 FreeType 输出字形的左上角为原点、x/y 从 0 开始。不会移动字形、改变字宽或自动修改任何点。历史标注文件中的坐标属于旧 VLW 字形坐标，不会未经核对自动套用。</div>
+<div id="pages"><button id="prev" disabled>上一组</button><span id="pageLabel">尚未生成</span><button id="next" disabled>下一组</button><label>每组 <select id="pageSize"><option>20</option><option selected>30</option><option>40</option><option>50</option></select></label><label>跳转 <input id="jump" type="number" min="1" value="1" style="width:76px"></label><button id="go">前往</button></div>
+<div id="list"></div>
+</main>
+<iframe id="engine" title="FreeType engine" src="../EPF2_Converter_v15_3.html" style="display:none"></iframe>
+<script>
+const $=id=>document.getElementById(id);
+let engineReady=false,refs=[],annotations=new Map(),mode='add',page=0,fontUrl=null,fontFamily='UploadedGlyphFont';
+const common=[...'的一是不了人我在有他这为之大来以个中上们到说国和地也子时道出而要于就下得可你年生自会那后能对着事其里所去行过家十用发天如然作方成者多日都三小军无无同么经法当起与好看学进种将还分此心前面又定见只主没公从两现实日开手理美点数正业外头新明因样全两些高正长三情外化老儿部内加把机十民第平风力里用眼小方女问最重并性气神题应相把身手见知社水做使全开关工回头更走力场者代法感体政京市物者万相情公问通特集建表系处很想国成展形意无变条结头强战向数员入常文明利次口位先海指无变条东西北南上下左右测读字贝间横人书体国学中华人民阅读显示字体点阵输出缺多修复测试转换器结构部首笔画交接断口覆盖灰度'.replace(/\s/g,'')];
+function gb2312(){const dec=new TextDecoder('gb18030'),out=[];for(let a=0xb0;a<=0xf7;a++)for(let b=0xa1;b<=0xfe;b++){const s=dec.decode(new Uint8Array([a,b]));if([...s].length===1){const cp=s.codePointAt(0);if(cp>=0x4e00&&cp<=0x9fff)out.push(cp);}}return [...new Set(out)];}
+function showError(e){$('error').style.display='block';$('error').textContent=String(e&&e.stack||e);}
+$('engine').addEventListener('load',()=>{engineReady=true;$('status').textContent='FreeType 引擎已就绪；选择 OTF 后即可生成整套常用汉字及 GB2312 字形。';$('generate').disabled=!$('font').files.length;});
+$('font').addEventListener('change',()=>{$('generate').disabled=!engineReady||!$('font').files.length;if(fontUrl)URL.revokeObjectURL(fontUrl);if($('font').files[0]){fontUrl=URL.createObjectURL($('font').files[0]);const ff=new FontFace(fontFamily,'url('+fontUrl+')');ff.load().then(f=>document.fonts.add(f)).catch(showError);}});
+$('generate').onclick=async()=>{try{if(!engineReady)throw Error('FreeType 引擎尚未载入，请等待页面就绪。');const file=$('font').files[0];if(!file)throw Error('请先选择原始 OTF/TTF。');$('generate').disabled=true;$('status').textContent='正在准备 FreeType 8-bit 引擎……';const frame=$('engine').contentWindow,fi=frame.document.querySelector('#font');const dt=new DataTransfer();dt.items.add(file);fi.files=dt.files;const cps=gb2312();if(cps.length!==6763)throw Error('GB2312 字符集数量校验失败：'+cps.length);const ordered=[],seen=new Set();for(const ch of common){const cp=ch.codePointAt(0);if(cps.includes(cp)&&!seen.has(cp)){ordered.push(cp);seen.add(cp);}}for(const cp of cps)if(!seen.has(cp))ordered.push(cp);$('status').textContent='FreeType 正在逐字生成 '+ordered.length+' 个字形，首次生成可能需要一些时间……';refs=await frame.__epf2BuildAuditReference(ordered);if(!Array.isArray(refs)||refs.length!==6763)throw Error('字形生成数量不正确');page=0;$('export').disabled=false;render();$('status').textContent='生成完成：'+refs.length+' 个 GB2312 字形；常用字已优先排列。';}catch(e){showError(e);$('status').textContent='生成失败，请查看错误信息。';}finally{$('generate').disabled=false;}};
+function bitsAt(g,x,y){const stride=Math.ceil(g.w/8);return !!(g.bits[y*stride+(x>>3)]&(0x80>>(x&7)));}
+function drawMatrix(parent,g,cp,kind){const grid=document.createElement('div');grid.className='matrix';grid.style.gridTemplateColumns='repeat('+g.w+',12px)';const key=cp+':'+kind;for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){const c=document.createElement('div');c.className='cell';const idx=y*g.w+x,bit=bitsAt(g,x,y),alpha=g.gray[idx]||0;if(kind==='gray'){if(alpha>0)c.style.background='rgb('+[255-alpha,255-alpha,255-alpha].join(',')+')';else c.style.background='#fff';if(alpha>0&&alpha<100)c.classList.add('low');c.title='x='+x+' y='+y+' Alpha='+alpha;}else{const act=annotations.get(key+':'+x+':'+y);if(bit)c.classList.add('on');if(act)c.classList.add(act);c.title='x='+x+' y='+y+' '+(act|| (bit?'输出点':'空白'));c.onclick=()=>{const k=key+':'+x+':'+y;if(annotations.get(k)===mode)annotations.delete(k);else annotations.set(k,mode);render();};}grid.appendChild(c);}parent.appendChild(grid);}
+function render(){const size=Number($('pageSize').value)||30,total=Math.ceil(refs.length/size);page=Math.max(0,Math.min(total-1,page));const start=page*size,items=refs.slice(start,start+size);$('list').innerHTML='';for(const g of items){const cp=g.cp,ch=String.fromCodePoint(cp),card=document.createElement('section');card.className='glyph';const left=document.createElement('div');left.className='char';left.textContent=ch;const sm=document.createElement('small');sm.textContent='U+'+cp.toString(16).toUpperCase().padStart(4,'0');left.appendChild(sm);card.appendChild(left);const panels=document.createElement('div');panels.className='panels';if(g.missing){panels.textContent='字体中缺少此字形';card.appendChild(panels);$('list').appendChild(card);continue;}
+const p1=document.createElement('div');p1.className='panel';p1.innerHTML='<div class="cap">原字（原始 OTF）</div>';const orig=document.createElement('div');orig.className='original';const span=document.createElement('span');span.textContent=ch;span.style.fontFamily=fontFamily;orig.appendChild(span);p1.appendChild(orig);p1.insertAdjacentHTML('beforeend','<div class="meta">原始字体轮廓，不改变位置</div>');
+const p2=document.createElement('div');p2.className='panel';p2.innerHTML='<div class="cap">灰度点阵（FreeType Alpha）</div>';drawMatrix(p2,g,cp,'gray');p2.insertAdjacentHTML('beforeend','<div class="meta">'+g.w+'×'+g.h+' · 灰度 0–255</div>');
+const p3=document.createElement('div');p3.className='panel';p3.innerHTML='<div class="cap">EPF2 输出点阵（阈值 100）· 点击标注</div>';drawMatrix(p3,g,cp,'mono');const count=[...annotations.keys()].filter(k=>k.startsWith(cp+':mono:')).length;p3.insertAdjacentHTML('beforeend','<div class="meta">'+g.w+'×'+g.h+' · 补/删/多余标记 '+count+' · bx='+g.bx+' by='+g.by+' adv='+g.adv+'</div>');panels.append(p1,p2,p3);card.appendChild(panels);$('list').appendChild(card);}
+$('pageLabel').textContent=refs.length?('第 '+(page+1)+' / '+total+' 组 · 字形 '+(start+1)+'–'+Math.min(start+size,refs.length)+' / '+refs.length):'尚未生成';$('prev').disabled=!refs.length||page===0;$('next').disabled=!refs.length||page>=total-1;$('jump').max=total||1;$('jump').value=page+1;}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));});
+$('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};$('pageSize').onchange=()=>{page=0;render();};$('go').onclick=()=>{page=Math.max(0,(Number($('jump').value)||1)-1);render();};
+$('clear').onclick=()=>{if(confirm('清除本次尚未导出的全部标注？')){annotations.clear();render();}};
+$('export').onclick=()=>{const out={format:'EPF2-glyph-annotation-v2',source:$('font').files[0]?.name||'uploaded-font',threshold:100,coordinateSystem:'FreeType makeGlyph cropped bitmap top-left, x/y zero-based; no glyph repositioning',annotationActions:{add:'补点',del:'删点',extra:'多余点'},annotations:[]};for(const [k,action] of annotations){const a=k.split(':');out.annotations.push({codepoint:'U+'+Number(a[0]).toString(16).toUpperCase().padStart(4,'0'),char:String.fromCodePoint(Number(a[0])),x:Number(a[2]),y:Number(a[3]),action});}const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='EPF2_GB2312_annotations.json';a.click();URL.revokeObjectURL(url);};
+</script></html>
