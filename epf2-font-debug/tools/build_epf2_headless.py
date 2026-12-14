@@ -53,6 +53,12 @@ try:
   status=audit_page.locator("#status").inner_text()
   if "生成完成：6763 个" not in status:
    raise SystemExit("Batch annotator generation failed: "+status+" "+audit_page.locator("#error").inner_text())
+  audit_page.locator("#epf").set_input_files(str(OUT))
+  audit_page.locator("#loadEpf").click()
+  audit_page.wait_for_function("document.querySelector('#status').textContent.includes('已载入实际 EPF2 文件')")
+  actual_label=audit_page.locator("#list .glyph:first-child .panels .panel:nth-child(3) .cap").inner_text()
+  if "EPF2 文件实际输出点阵" not in actual_label:
+   raise SystemExit("Annotator did not display serialized EPF2 glyph: "+actual_label)
   first_cell=audit_page.locator("#list .glyph:first-child .panels .panel:nth-child(3) .cell").first
   first_cell.click()
   with audit_page.expect_download(timeout=30000) as annotation_download:
@@ -63,7 +69,7 @@ try:
   annotation_path.unlink()
   if len(exported.get("annotations",[]))!=1:
    raise SystemExit("Annotation JSON smoke test failed")
-  print("BATCH_ANNOTATOR_SMOKE=PASS "+status+" export_annotations=1")
+  print("BATCH_ANNOTATOR_SMOKE=PASS "+status+" actual_epf2=loaded export_annotations=1")
   browser.close()
  data=OUT.read_bytes()
  if data[:4]!=b"EPF2": raise SystemExit("Invalid EPF2 magic")
