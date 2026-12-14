@@ -34,7 +34,8 @@ try:
     except UnicodeDecodeError: continue
     if len(ch)==1 and unicodedata.category(ch)=="Lo": chars.append(ord(ch))
   if len(chars)!=6763: raise SystemExit(f"GB2312 set mismatch: {len(chars)}")
-  audit_chars=sorted(set(chars+[0x7879]))  # include the user-annotated 硹, outside GB2312\n  refs=page.evaluate("async cps => await window.__epf2BuildAuditReference(cps)",audit_chars)
+  audit_chars=sorted(set(chars+[0x7879]))  # include the user-annotated 硹, outside GB2312
+  refs=page.evaluate("async cps => await window.__epf2BuildAuditReference(cps)",audit_chars)
   AUDIT.mkdir(parents=True,exist_ok=True)
   (AUDIT/"wasm_freetype_reference.json").write_text(json.dumps(refs,separators=(",",":")),encoding="utf-8")
   import subprocess
