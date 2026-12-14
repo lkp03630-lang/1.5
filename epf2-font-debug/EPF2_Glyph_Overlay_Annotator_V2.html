@@ -11,20 +11,25 @@ button.primary{background:#20242a;color:white;border-color:#20242a}
 main{max-width:1100px;margin:16px auto;padding:0 12px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;background:white;border:1px solid #d8dce2;border-radius:9px;padding:10px 12px;margin-bottom:12px}
 .sw{display:inline-block;width:12px;height:12px;border:1px solid #999;vertical-align:-2px;margin-right:5px}
-#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:8px}
-.glyph{background:#fff;border:1px solid #d8dce2;border-radius:8px;padding:8px;overflow:auto}
-.glyph h2{font-size:13px;margin:0 0 6px;display:flex;justify-content:space-between}
-.previews{display:flex;gap:8px;align-items:flex-start;margin:4px 0 7px;flex-wrap:wrap}
-.previewBox{display:flex;flex-direction:column;gap:3px;align-items:center;color:#59616b;font-size:10px}
-.preview{width:76px;height:76px;object-fit:contain;image-rendering:pixelated;border:1px solid #d9dde3;background:#fff}
+#list{display:flex;flex-direction:column;gap:3px}
+.glyph{background:#fff;border-bottom:1px solid #e1e4e8;padding:4px 7px;display:flex;align-items:center;gap:10px;overflow-x:auto}
+.glyph h2{font-size:13px;margin:0;width:54px;min-width:54px;display:flex;flex-direction:column;line-height:1.2}
+.previews{display:flex;gap:9px;align-items:center;margin:0;flex-wrap:nowrap}
+.previewBox{display:flex;flex-direction:row;gap:4px;align-items:center;color:#59616b;font-size:10px;white-space:nowrap}
+.preview{width:32px;height:32px;object-fit:contain;image-rendering:pixelated;border:1px solid #e0e3e7;background:#fff}
+.previewBox:nth-child(2) .preview{border-color:#9ca6b2}
+.annotate{margin-left:auto;white-space:nowrap;font-size:11px;color:#46515e}
+.annotate summary{cursor:pointer;padding:3px 6px;border:1px solid #d8dce2;border-radius:5px}
+.annotate[open]{position:relative}
+.annotate[open] .grid{margin-top:5px}
 .grid{display:grid;gap:1px;background:#aeb5bf;padding:1px;width:max-content;max-width:100%}
-.cell{width:15px;height:15px;display:flex;align-items:center;justify-content:center;background:#fff;font-size:6px;cursor:pointer;user-select:none;position:relative;padding:0;border:0;border-radius:0}
+.cell{width:13px;height:13px;display:flex;align-items:center;justify-content:center;background:#fff;font-size:5px;cursor:pointer;user-select:none;position:relative;padding:0;border:0;border-radius:0}
 .cell.out{background:#222;color:white}.cell.low{background:#ffdfb4;color:#56330b}.cell.add{background:#1687ff!important;color:white!important}.cell.del{background:#e34b4b!important;color:white!important}
 .cell:focus{outline:2px solid #111;outline-offset:-2px}
-.meta{color:#68717d;font-size:11px;margin-top:7px}
+.meta{color:#68717d;font-size:10px;margin-top:4px}
 .status{margin-left:auto;color:#49515c;font-size:12px}
-.note{font-size:12px;color:#5d6672;margin:10px 2px}
-@media(max-width:500px){.preview{width:64px;height:64px}#list{grid-template-columns:repeat(auto-fit,minmax(245px,1fr))}}
+.note{font-size:12px;color:#5d6672;margin:7px 2px}
+@media(max-width:500px){.glyph{gap:6px;padding:4px}.glyph h2{width:42px;min-width:42px}.preview{width:28px;height:28px}.previewBox{gap:3px;font-size:9px}}
 </style>
 <header><h1>EPF2 字形叠加标注工具</h1><div class="sub">VLW 原始覆盖与 EPF2 实际输出使用同一坐标网格；点击格子标记修正，不会直接改动原字库。</div>
 <div class="toolbar"><label>定位字形 <select id="jump"></select></label><button id="export" class="primary">导出标注 JSON</button><button id="clear">清除全部标注</button><span class="status" id="status">尚未标注</span></div></header>
@@ -45,15 +50,16 @@ function render(){
  for(const g of glyphs){
   const opt=document.createElement('option');opt.value=g.cp;opt.textContent='U+'+g.cp.toString(16).toUpperCase()+' '+g.char;jump.append(opt);
   const card=document.createElement('section');card.className='glyph';
-  const title=document.createElement('h2');title.textContent='U+'+g.cp.toString(16).toUpperCase()+' '+g.char;
-  const dims=document.createElement('span');dims.textContent=g.w+'×'+g.h;title.append(dims);card.append(title);
+  const title=document.createElement('h2');title.textContent=g.char;
+  const code=document.createElement('span');code.textContent='U+'+g.cp.toString(16).toUpperCase();title.append(code);card.append(title);
   const previews=document.createElement('div');previews.className='previews';
-  for(const [label,mode] of [['VLW原始字形','source'],['EPF2输出字形','output']]){
+  for(const [label,mode] of [['原始','source'],['输出','output']]){
    const box=document.createElement('div');box.className='previewBox';const cap=document.createElement('span');cap.textContent=label;box.append(cap,makePreview(g,mode));previews.append(box);
   }
   card.append(previews);
-  const lab=document.createElement('div');lab.className='meta';lab.textContent='下方同坐标点阵可直接标注：';card.append(lab);
-  const grid=document.createElement('div');grid.className='grid';grid.style.gridTemplateColumns='repeat('+g.w+',15px)';
+  const annotate=document.createElement('details');annotate.className='annotate';
+  const summary=document.createElement('summary');summary.textContent='点阵标注 '+g.w+'×'+g.h;annotate.append(summary);
+  const grid=document.createElement('div');grid.className='grid';grid.style.gridTemplateColumns='repeat('+g.w+',13px)';
   for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){
    const a=g.alpha[y*g.w+x],cell=document.createElement('button');cell.type='button';cell.className='cell';cell.textContent=a?String(a):'';cell.title='坐标 ('+x+','+y+') · VLW Alpha '+a;
    const mk=marks.get(key(g.cp,x,y)),output=g.out[y][x]==='1';
@@ -61,8 +67,9 @@ function render(){
    cell.addEventListener('click',()=>{const k=key(g.cp,x,y),old=marks.get(k);if(old)marks.delete(k);else marks.set(k,output?'del':'add');renderStatus();const now=marks.get(k);cell.className='cell'+(now==='add'?' add':now==='del'?' del':output?' out':a>0?' low':'');});
    grid.append(cell);
   }
-  card.append(grid);
-  const meta=document.createElement('div');meta.className='meta';meta.textContent='坐标从左上角 (0,0) 起算 · Advance '+g.advance+' · bearing ('+g.left+','+g.top+')';card.append(meta);list.append(card);
+  annotate.append(grid);
+  const meta=document.createElement('div');meta.className='meta';meta.textContent='坐标 (0,0) · advance '+g.advance+' · bearing ('+g.left+','+g.top+')';annotate.append(meta);
+  card.append(annotate);list.append(card);
  }
  renderStatus();
 }
