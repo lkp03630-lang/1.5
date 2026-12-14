@@ -37,6 +37,8 @@ try:
   refs=page.evaluate("async cps => await window.__epf2BuildAuditReference(cps)",chars)
   AUDIT.mkdir(parents=True,exist_ok=True)
   (AUDIT/"wasm_freetype_reference.json").write_text(json.dumps(refs,separators=(",",":")),encoding="utf-8")
+  import subprocess
+  subprocess.run(["python3",str(ROOT/"epf2-font-debug"/"tools"/"map_vlw_annotations.py"),"--vlw",str(ROOT/"epf2-font-debug"/"NotoSerifCJK_16.vlw"),"--annotations",str(ROOT/"epf2-font-debug"/"EPF2_glyph_annotations.json"),"--reference",str(AUDIT/"wasm_freetype_reference.json"),"--out",str(AUDIT/"annotation_coordinate_candidates.csv")],check=True)
   print(f"WASM_REFERENCE=PASS glyphs={len(refs)} present={sum(not x.get('missing',False) for x in refs)}")
   browser.close()
  data=OUT.read_bytes()
