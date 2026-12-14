@@ -11,6 +11,8 @@ OUT = ROOT / "EPF2_glyph_comparison.png"
 CHARS = "测贝人日读器字体结构缺失多余补点国书汉字电子墨水屏"
 
 data = EPF.read_bytes()
+if len(CHARS) != len(set(CHARS)):
+    raise SystemExit("duplicate codepoint in comparison character set")
 if data[:4] != b"EPF2":
     raise SystemExit("bad EPF2 magic")
 count = int.from_bytes(data[12:16], "little")
