@@ -65,8 +65,9 @@ for n, ch in enumerate(CHARS):
     y0 = margin + header_h + n*(cell_h+header_h+gap)
     draw.text((margin, y0-24), f"{ch}  U+{ord(ch):04X}   EPF: {w}×{h}  advance={adv} bearing=({bx},{by})",
               font=label_font, fill="black")
-    # Render source glyph with FreeType through Pillow at the same 16 px size.
-    mask, offset = font.getmask2(ch, mode="L")
+    # Render source glyph at the baseline anchor. Pillow then reports the same
+    # left/top placement convention as FreeType bitmap_left/bitmap_top in EPF2.
+    mask, offset = font.getmask2(ch, mode="L", anchor="ls")
     src = Image.new("L", (64,64), 0)
     src.paste(mask, (32+offset[0], 32+offset[1]))
     src_crop = src.crop((16,16,48,48))
