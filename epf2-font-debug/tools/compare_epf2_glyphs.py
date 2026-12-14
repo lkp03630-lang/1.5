@@ -34,8 +34,17 @@ def canvas(g,key,mode):
 def main():
  ap=argparse.ArgumentParser();ap.add_argument("--sheet-size",type=int,default=100);args=ap.parse_args()
  if not EPF.is_file() or not REF.is_file(): raise SystemExit("Missing EPF2 or exact WASM reference")
- refs=json.loads(REF.read_text(encoding="utf-8"));entries=parse_epf(EPF.read_bytes())
- if len(refs)!=6763: raise SystemExit(f"Reference count mismatch: {len(refs)}")
+ all_refs=json.loads(REF.read_text(encoding="utf-8"))
+ # Keep only GB2312 level-1/2 ideographs (lead bytes B0-F7).
+ # Extra manually annotated samples remain available but are excluded from this audit.
+ refs=[]
+ for r in all_refs:
+  try: encoded=chr(r["cp"]).encode("gb2312")
+  except (UnicodeEncodeError,ValueError): continue
+  if len(encoded)==2 and 0xB0 <= encoded[0] <= 0xF7:
+   refs.append(r)
+ entries=parse_epf(EPF.read_bytes())
+ if len(refs)!=6763: raise SystemExit(f"GB2312 ideograph reference count mismatch: {len(refs)} (all references: {len(all_refs)})")
  label=ImageFont.truetype(str(ROOT/"epf2-font-debug"/"NotoSerifCJKtc-Regular.otf"),12)
  latin=ImageFont.load_default();rows=[];tiles=[];missing_total=extra_total=metric_mismatch=missing_glyphs=0
  for n,r in enumerate(refs):
@@ -68,7 +77,7 @@ def main():
   for col,panel in enumerate((src,mono,ep,diff)):
    thumb=panel.crop((16,16,48,48)).resize((32,32),Image.Resampling.NEAREST);tile.paste(thumb.convert("RGB"),(3+col*40,18))
   td.text((3,54),f"缺{missing} 多{extra} {status}",font=latin,fill="black");tiles.append(tile)
-  if (n+1)%500==0: print(f"AUDIT_PROGRESS={n+1}/6763")
+  if (n+1)%500==0: print(f"AUDIT_PROGRESS={n+1}/{len(refs)}")
  with (AUDIT/"gb2312_glyph_audit.csv").open("w",newline="",encoding="utf-8-sig") as f:
   wr=csv.DictWriter(f,fieldnames=list(rows[0]));wr.writeheader();wr.writerows(rows)
  for p in AUDIT.glob("gb2312_sheet_*.png"): p.unlink()
