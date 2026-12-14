@@ -41,6 +41,29 @@ try:
   import subprocess
   subprocess.run(["python3",str(ROOT/"epf2-font-debug"/"tools"/"map_vlw_annotations.py"),"--vlw",str(ROOT/"epf2-font-debug"/"NotoSerifCJK_16.vlw"),"--annotations",str(ROOT/"epf2-font-debug"/"EPF2_glyph_annotations.json"),"--reference",str(AUDIT/"wasm_freetype_reference.json"),"--out",str(AUDIT/"annotation_coordinate_candidates.csv")],check=True)
   print(f"WASM_REFERENCE=PASS glyphs={len(refs)} present={sum(not x.get('missing',False) for x in refs)}")
+  # Browser smoke test the actual batch annotator, including the 6763-character
+  # generation path and a real annotation JSON download.
+  audit_page=browser.new_page(accept_downloads=True)
+  audit_page.goto("http://127.0.0.1:8765/epf2-font-debug/EPF2_GB2312_Batch_Annotator.html",wait_until="load")
+  audit_page.wait_for_function("document.querySelector('#engine').contentWindow && document.querySelector('#engine').contentWindow.document.readyState==='complete'",timeout=120000)
+  audit_page.locator("#font").set_input_files(str(FONT))
+  audit_page.wait_for_function("document.querySelector('#generate').disabled===false",timeout=30000)
+  audit_page.locator("#generate").click()
+  audit_page.wait_for_function("document.querySelector('#status').textContent.includes('生成完成') || document.querySelector('#error').style.display==='block'",timeout=600000)
+  status=audit_page.locator("#status").inner_text()
+  if "生成完成：6763 个" not in status:
+   raise SystemExit("Batch annotator generation failed: "+status+" "+audit_page.locator("#error").inner_text())
+  first_cell=audit_page.locator("#list .glyph:first-child .panels .panel:nth-child(3) .cell").first
+  first_cell.click()
+  with audit_page.expect_download(timeout=30000) as annotation_download:
+   audit_page.locator("#export").click()
+  annotation_path=ROOT/"EPF2_GB2312_annotations_smoke.json"
+  annotation_download.value.save_as(str(annotation_path))
+  exported=json.loads(annotation_path.read_text(encoding="utf-8"))
+  annotation_path.unlink()
+  if len(exported.get("annotations",[]))!=1:
+   raise SystemExit("Annotation JSON smoke test failed")
+  print("BATCH_ANNOTATOR_SMOKE=PASS "+status+" export_annotations=1")
   browser.close()
  data=OUT.read_bytes()
  if data[:4]!=b"EPF2": raise SystemExit("Invalid EPF2 magic")
