@@ -10,6 +10,8 @@ on:
       - 'cpfont_ft_8bit.c'
       - 'build_wasm_v15_3.sh'
       - 'pack_v15_3.py'
+      - 'epf2-font-debug/NotoSerifCJKtc-Regular.otf'
+      - 'epf2-font-debug/tools/build_epf2_headless.py'
       - '.github/workflows/build-v15-3.yml'
 
 permissions:
@@ -42,10 +44,20 @@ jobs:
       - name: Build standalone converter
         run: bash build_wasm_v15_3.sh
 
-      - name: Upload standalone HTML
+      - name: Install Chromium for end-to-end conversion
+        run: |
+          python3 -m pip install --break-system-packages playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Generate and validate full EPF2 font
+        run: python3 epf2-font-debug/tools/build_epf2_headless.py
+
+      - name: Upload converter and generated EPF2 font
         uses: actions/upload-artifact@v7
         with:
-          name: EPF2_Converter_v15_3_ready
-          path: EPF2_Converter_v15_3_ready.html
+          name: EPF2_Converter_v15_3_and_NotoSerifCJKtc_16
+          path: |
+            EPF2_Converter_v15_3_ready.html
+            NotoSerifCJKtc_16_NORMAL_threshold100.epf
           if-no-files-found: error
           compression-level: 0
