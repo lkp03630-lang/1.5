@@ -17,7 +17,7 @@ count = int.from_bytes(data[12:16], "little")
 idx = int.from_bytes(data[16:20], "little")
 font = ImageFont.truetype(str(OTF), 16)
 label_font = ImageFont.truetype(str(OTF), 15)
-small_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 11)
+small_font = ImageFont.truetype(str(OTF), 11)
 
 def entry_for(cp):
     lo, hi = 0, count
