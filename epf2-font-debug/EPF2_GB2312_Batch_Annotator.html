@@ -51,7 +51,7 @@ main{max-width:1180px;margin:12px auto;padding:0 12px}
 <div id="pages"><button id="prev" disabled>上一组</button><span id="pageLabel">尚未生成</span><button id="next" disabled>下一组</button><label>每组 <select id="pageSize"><option>20</option><option selected>30</option><option>40</option><option>50</option></select></label><label>跳转 <input id="jump" type="number" min="1" value="1" style="width:76px"></label><button id="go">前往</button></div>
 <div id="list"></div>
 </main>
-<iframe id="engine" title="FreeType engine" src="../EPF2_Converter_v15_3.html" style="display:none"></iframe>
+<iframe id="engine" title="FreeType engine" src="../EPF2_Converter_v15_3_ready.html" style="display:none"></iframe>
 <script>
 const $=id=>document.getElementById(id);
 let engineReady=false,refs=[],annotations=new Map(),mode='add',page=0,fontUrl=null,fontFamily='UploadedGlyphFont';
