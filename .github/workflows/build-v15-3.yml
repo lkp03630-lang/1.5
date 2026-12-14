@@ -13,6 +13,9 @@ on:
       - 'pack_v15_3.py'
       - 'epf2-font-debug/NotoSerifCJKtc-Regular.otf'
       - 'epf2-font-debug/tools/build_epf2_headless.py'
+      - 'epf2-font-debug/tools/map_vlw_annotations.py'
+      - 'epf2-font-debug/EPF2_glyph_annotations.json'
+      - 'epf2-font-debug/NotoSerifCJK_16.vlw'
       - 'epf2-font-debug/tools/compare_epf2_glyphs.py'
       - '.github/workflows/build-v15-3.yml'
 
