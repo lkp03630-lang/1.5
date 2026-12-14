@@ -18,6 +18,12 @@ def parse_epf(data):
    for x in range(w): bits.append(1 if raw[y*((w+7)//8)+x//8]&(0x80>>(x&7)) else 0)
   entries[cp]={"w":w,"h":h,"bx":bx,"by":by,"adv":adv,"bits":bits}
  return entries
+def unpack_row_aligned_bits(packed,w,h):
+ stride=(w+7)//8
+ if len(packed)!=stride*h:
+  raise ValueError(f"Packed bitmap length mismatch: got {len(packed)}, expected {stride*h} for {w}x{h}")
+ return [1 if packed[y*stride+x//8] & (0x80>>(x&7)) else 0
+         for y in range(h) for x in range(w)]
 def canvas(g,key,mode):
  im=Image.new("L",(CANVAS,CANVAS),0);w,h=g["w"],g["h"];px=im.load()
  for y in range(h):
@@ -37,8 +43,14 @@ def main():
   if r.get("missing") or e is None:
    missing_glyphs+=1;missing=extra=0;status="MISSING";src=Image.new("L",(CANVAS,CANVAS),0);mono=src.copy();ep=src.copy();diff=Image.new("RGB",(CANVAS,CANVAS),"white");w=h=adv=bx=by=""
   else:
-   src=canvas(r,"gray","gray");mono=canvas(r,"bits","mono");ep=canvas(e,"bits","mono")
-   rb=r["bits"];eb=e["bits"];missing=sum(a and not b for a,b in zip(rb,eb));extra=sum(b and not a for a,b in zip(rb,eb))
+   src=canvas(r,"gray","gray")
+   # WASM reference bits are row-aligned packed bytes, not one byte per pixel.
+   rb=unpack_row_aligned_bits(r["bits"],r["w"],r["h"])
+   eb=e["bits"]
+   if len(rb)!=len(eb): raise ValueError(f"Unpacked pixel count mismatch U+{cp:04X}: {len(rb)} vs {len(eb)}")
+   rr={**r,"bits":rb}
+   mono=canvas(rr,"bits","mono");ep=canvas(e,"bits","mono")
+   missing=sum(bool(a) and not bool(b) for a,b in zip(rb,eb));extra=sum(bool(b) and not bool(a) for a,b in zip(rb,eb))
    metric=(r["w"],r["h"],r["bx"],r["by"],r["adv"])!=(e["w"],e["h"],e["bx"],e["by"],e["adv"])
    metric_mismatch+=int(metric);status="MATCH" if not missing and not extra and not metric else "DIFF"
    w,h,adv,bx,by=e["w"],e["h"],e["adv"],e["bx"],e["by"]
@@ -64,7 +76,7 @@ def main():
   batch=tiles[start:start+args.sheet_size];im=Image.new("RGB",(COLS*TILE_W,((len(batch)+COLS-1)//COLS)*TILE_H),"white")
   for i,t in enumerate(batch): im.paste(t,((i%COLS)*TILE_W,(i//COLS)*TILE_H))
   im.save(AUDIT/f"gb2312_sheet_{start+1:04d}_{start+len(batch):04d}.png",optimize=True)
- summary={"charset":"GB2312 level-1 and level-2 ideographs","glyphs_requested":len(refs),"epf2_glyphs_compared":len(refs)-missing_glyphs,"missing_glyphs_in_epf2":missing_glyphs,"missing_pixels_total":missing_total,"extra_pixels_total":extra_total,"metric_mismatches":metric_mismatch,"reference":"same WASM FreeType 8-bit rasterizer and exact makeGlyph(threshold=100) as converter","scope":"serialization/packing fidelity only; does not certify visual quality of thresholded glyphs","contact_sheets":(len(tiles)+args.sheet_size-1)//args.sheet_size}
+ summary={"charset":"GB2312 level-1 and level-2 ideographs","glyphs_requested":len(refs),"epf2_glyphs_compared":len(refs)-missing_glyphs,"missing_glyphs_in_epf2":missing_glyphs,"missing_pixels_total":missing_total,"extra_pixels_total":extra_total,"metric_mismatches":metric_mismatch,"reference":"same WASM FreeType 8-bit rasterizer and exact makeGlyph(threshold=100) as converter","bitmap_decode":"WASM reference row-aligned packed 1bpp bytes expanded per pixel before comparison","scope":"serialization/packing fidelity only; does not certify visual quality of thresholded glyphs","contact_sheets":(len(tiles)+args.sheet_size-1)//args.sheet_size}
  (AUDIT/"summary.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
  print("GB2312_WASM_AUDIT=PASS "+json.dumps(summary,ensure_ascii=False))
 if __name__=="__main__": main()
