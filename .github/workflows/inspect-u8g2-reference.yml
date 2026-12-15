@@ -194,10 +194,54 @@ jobs:
                   print("COMPRESSED_SAMPLE_ERROR", ch, hex(cp), repr(exc))
           PY
 
+      - name: Validate every decodable glyph in first U8g2 Unicode block against BDF
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, sys, zipfile, collections
+          sys.path.insert(0, "epf2-font-debug/tools")
+          from extract_wqy_u8g2_16px import c_array, extract, ARCHIVE, SOURCE, SYMBOL, OUT
+          with zipfile.ZipFile(ARCHIVE) as z:
+              source = z.read(SOURCE).decode("utf-8")
+          data = c_array(source, SYMBOL)
+          ref = json.loads(OUT.read_text(encoding="utf-8"))
+          bdf = {g["cp"]: g for g in ref["glyphs"]}
+          cps = {cp for cp in bdf if cp <= 0x6841}
+          decoded, _, _ = extract(data, cps)
+          exact = 0
+          missing = []
+          mismatches = []
+          for cp in sorted(cps):
+              got, want = decoded.get(cp), bdf[cp]
+              if not got:
+                  missing.append(cp)
+                  continue
+              dx = got["x"] - want["bx"]
+              dy = (want["by"] + want["h"]) - (got["y"] + got["h"])
+              fits = dx >= 0 and dy >= 0 and dx + got["w"] <= want["w"] and dy + got["h"] <= want["h"]
+              canvas = [["0"] * want["w"] for _ in range(want["h"])]
+              if fits:
+                  for y, row in enumerate(got["rows"]):
+                      for x, bit in enumerate(row):
+                          canvas[dy+y][dx+x] = bit
+              same = fits and ["".join(row) for row in canvas] == want["rows"]
+              if same:
+                  exact += 1
+              else:
+                  mismatches.append((cp, (got["w"],got["h"],got["x"],got["y"]), (want["w"],want["h"],want["bx"],want["by"]), fits))
+          print("FIRST_BLOCK_BDF_CANDIDATES", len(cps))
+          print("FIRST_BLOCK_DECODED", len(decoded))
+          print("FIRST_BLOCK_EXACT_MATCHES", exact)
+          print("FIRST_BLOCK_MISSING", len(missing), [f"U+{x:04X}" for x in missing[:30]])
+          print("FIRST_BLOCK_MISMATCHES", len(mismatches), [(f"U+{cp:04X}",g,w,fit) for cp,g,w,fit in mismatches[:30]])
+          if not cps or len(decoded) != len(cps) or exact != len(cps):
+              raise SystemExit("First-block compressed U8g2/BDF comparison did not fully pass")
+          PY
+
       - name: Decode native U8g2 16px compressed GB2312 font (experimental)
         continue-on-error: true
         run: python3 epf2-font-debug/tools/extract_wqy_u8g2_16px.py
-      - name: Upload native U8g2 16px reference data
+      - name: Upload 16px BDF reference data
         uses: actions/upload-artifact@v4
         with:
           name: wqy-bdf-gb2312-16px-reference
