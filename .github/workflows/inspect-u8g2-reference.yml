@@ -114,6 +114,30 @@ jobs:
               raise SystemExit(f"BYTE_MISMATCH at {diff}: gcc={gcc_bytes[diff:diff+16].hex()} python={py_bytes[diff:diff+16].hex()}")
           print("BYTE_MATCH: Python extraction exactly matches GCC-compiled C array")
           header_offset = (gcc_bytes[21] << 8) | gcc_bytes[22]
+          print("FONT_HEADER", gcc_bytes[:23].hex(), "UNICODE_OFFSET", header_offset)
+          index = 23 + header_offset + 1
+          table, block = index, index
+          block_starts = []
+          for n in range(8):
+              rel = int.from_bytes(gcc_bytes[table:table+2], "big")
+              last = int.from_bytes(gcc_bytes[table+2:table+4], "big")
+              block += rel
+              table += 4
+              block_starts.append((n, block, last, rel))
+              print("BLOCK_START", n, "offset", block, "last_unicode", hex(last), "jump", rel)
+              if last == 0xffff: break
+          if len(block_starts) >= 2:
+              p = block_starts[1][1]
+              trail = []
+              for _ in range(20000):
+                  if p + 3 > len(gcc_bytes): break
+                  code = int.from_bytes(gcc_bytes[p:p+2], "big")
+                  size = gcc_bytes[p+2]
+                  trail.append((p, code, size))
+                  if code == 0 or size == 0: break
+                  p += size
+              print("SECOND_BLOCK_RECORD_TRAIL", trail[-24:])
+              print("SECOND_BLOCK_STOP", trail[-1] if trail else None, "next_offset", p)
           for candidate in (23 + header_offset, 23 + header_offset + 1):
               print("INDEX_CANDIDATE", candidate, "BYTES", gcc_bytes[candidate:candidate+32].hex())
               if candidate + 12 <= len(gcc_bytes):
