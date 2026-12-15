@@ -222,7 +222,11 @@ def extract(data, wanted):
             if size < 3 or p + size > len(data):
                 raise ValueError(f"bad glyph record size at {p}: {size}")
             if code == cp:
-                g = decode_glyph(data, p + 3, info)
+                try:
+                    g = decode_glyph(data, p + 3, info)
+                except Exception as exc:
+                    print("DECODE_ERROR", hex(cp), "record", p, "size", size, "raw", data[p:p+24].hex(), "error", repr(exc))
+                    raise
                 g.update({"cp": cp})
                 found[cp] = g
                 break
