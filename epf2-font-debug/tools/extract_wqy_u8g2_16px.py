@@ -185,6 +185,7 @@ def decode_glyph(data, start, info):
         "w": width, "h": height, "x": xoff, "y": yoff,
         "adv": advance,
         "rows": ["".join("1" if v else "0" for v in row) for row in rows],
+        "_bytes_used": b.byte - start + (1 if b.bit else 0),
     }
 
 def extract(data, wanted):
@@ -229,6 +230,7 @@ def extract(data, wanted):
                 except Exception as exc:
                     print("DECODE_ERROR", hex(cp), "record", p, "size", size, "raw", data[p:p+24].hex(), "error", repr(exc))
                     raise
+                g.pop("_bytes_used", None)
                 g.update({"cp": cp})
                 found[cp] = g
                 break
