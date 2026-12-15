@@ -151,6 +151,41 @@ jobs:
         run: python3 epf2-font-debug/tools/extract_wqy_bdf_reference.py
       - name: Build native-size 16px WQY BDF reference JSON
         run: python3 epf2-font-debug/tools/extract_wqy_bdf_16px_reference.py
+      - name: Compare selected compressed U8g2 glyphs with 16px BDF source
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, sys, zipfile
+          sys.path.insert(0, "epf2-font-debug/tools")
+          from extract_wqy_u8g2_16px import c_array, extract, ARCHIVE, SOURCE, SYMBOL, OUT
+          with zipfile.ZipFile(ARCHIVE) as z:
+              source = z.read(SOURCE).decode("utf-8")
+          data = c_array(source, SYMBOL)
+          reference = json.loads(OUT.read_text(encoding="utf-8"))
+          by_cp = {g["cp"]: g for g in reference["glyphs"]}
+          for ch in "测中国文贝人读横":
+              cp = ord(ch)
+              try:
+                  decoded, _, index_start = extract(data, {cp})
+                  got = decoded.get(cp)
+                  if not got:
+                      print("COMPRESSED_SAMPLE_MISSING", ch, hex(cp))
+                      continue
+                  ref = by_cp[cp]
+                  same_geometry = (got["w"], got["h"]) == (ref["w"], ref["h"])
+                  same_rows = same_geometry and got["rows"] == ref["rows"]
+                  print("COMPRESSED_BDF_COMPARE", ch, hex(cp),
+                        "geometry", same_geometry, "rows_exact", same_rows,
+                        "U8G2", (got["w"], got["h"], got["x"], got["y"]),
+                        "BDF", (ref["w"], ref["h"], ref["bx"], ref["by"]))
+                  if same_geometry and not same_rows:
+                      diffs = [(y, x) for y, (a, b) in enumerate(zip(got["rows"], ref["rows"]))
+                               for x, (aa, bb) in enumerate(zip(a, b)) if aa != bb]
+                      print("ROW_DIFF_COUNT", len(diffs), "FIRST_DIFFS", diffs[:20])
+              except Exception as exc:
+                  print("COMPRESSED_SAMPLE_ERROR", ch, hex(cp), repr(exc))
+          PY
+
       - name: Decode native U8g2 16px compressed GB2312 font (experimental)
         continue-on-error: true
         run: python3 epf2-font-debug/tools/extract_wqy_u8g2_16px.py
