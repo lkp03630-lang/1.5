@@ -1,0 +1,48 @@
+name: Build WQY native EPF2
+
+on:
+  push:
+    paths:
+      - "epf2-font-debug/tools/build_wqy_epf2.py"
+      - ".github/workflows/build-wqy-epf2.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download verified WQY glyph reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/16892691659/zip" \
+            --output /tmp/wqy-reference.zip
+          mkdir -p /tmp/wqy-reference
+          python -m zipfile -e /tmp/wqy-reference.zip /tmp/wqy-reference
+          test -s /tmp/wqy-reference/u8g2_wqy_gb2312_16px_verified.json
+      - name: Build and validate EPF2
+        run: |
+          python epf2-font-debug/tools/build_wqy_epf2.py \
+            /tmp/wqy-reference/u8g2_wqy_gb2312_16px_verified.json \
+            U8G2_WQY_GB2312_16px.epf
+          test -s U8G2_WQY_GB2312_16px.epf
+          cat U8G2_WQY_GB2312_16px.epf.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: U8G2-WQY-GB2312-16px-EPF2
+          path: |
+            U8G2_WQY_GB2312_16px.epf
+            U8G2_WQY_GB2312_16px.epf.json
+          if-no-files-found: error
+          retention-days: 90
