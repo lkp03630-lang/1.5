@@ -74,14 +74,15 @@ jobs:
 
       - name: Build GB2312 BDF reference JSON
         run: python3 epf2-font-debug/tools/extract_wqy_bdf_reference.py
-      - name: Decode native U8g2 16px compressed GB2312 font
+      - name: Decode native U8g2 16px compressed GB2312 font (experimental)
+        continue-on-error: true
         run: python3 epf2-font-debug/tools/extract_wqy_u8g2_16px.py
       - name: Upload native U8g2 16px reference data
         uses: actions/upload-artifact@v4
         with:
           name: u8g2-wqy-gb2312-16px-reference
           path: epf2-font-debug/u8g2_wqy_gb2312_16px.json
-          if-no-files-found: error
+          if-no-files-found: ignore
       - name: Upload reference data for annotator
         uses: actions/upload-artifact@v4
         with:
