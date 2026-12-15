@@ -3,6 +3,7 @@
 </style>
 <h1>EPF2 字库转换器 v15.3（FreeType 原生 8-bit 灰度）</h1><p>提供 NORMAL、LIGHT、NO_HINTING 灰度模式及 MONO 原生黑白栅格模式。灰度模式保留 FreeType 8-bit 覆盖率；MONO 直接输出 FreeType 1-bit 栅格结果。字号按目标整数像素直接栅格化，不再进行二次缩放。最终 EPF2 v1 仍输出 1-bit 点阵，文件格式不变。字体文件只在本机浏览器处理，不会上传。</p>
 <fieldset><legend>字体来源</legend><label>选择 TTF / OTF 字体文件：<input id="font" type="file" accept=".ttf,.otf"></label><small>仅支持 TTF / OTF 轮廓字体；TTC、WOFF、WOFF2 暂不支持。建议使用 Noto Serif CJK TC / SC 的单独 TTF 或 OTF 文件。</small></fieldset>
+<fieldset><legend>人工点阵修复（可选）</legend><label>导入标注 JSON：<input id="annotationsFile" type="file" accept=".json,application/json"></label><small>只接受批量标注器导出的 EPF2-glyph-annotation-v2；要求同一源字体、16px、NORMAL 灰度、阈值 100。补点/删点/多余点直接修改对应字形的现有点阵；不改变宽高、bx/by、advance，不移动或扩展字形。坐标越界、字体不匹配或字形未被本次转换范围包含时将停止转换。</small><div id="annotationStatus">未导入人工标注，按原转换方式生成。</div></fieldset>
 
 <fieldset><legend>字库设置（FreeType 栅格化）</legend><div class="row"><label>字号（像素）<input id="size" type="number" min="8" max="64" value="16"></label><label>前景阈值（0–255）<input id="threshold" type="number" min="0" max="255" value="100"></label><label>黑白转换方式<select id="binarize"><option value="threshold">直接阈值（原方式）</option><option value="floyd">Floyd–Steinberg 灰度误差扩散（实验）</option></select></label><label>正式转换采用的模式<select id="outputMode"><option value="normal">NORMAL（标准灰度提示）</option><option value="light">LIGHT（轻量网格对齐）</option><option value="nohint">NO_HINTING（关闭提示）</option><option value="mono">MONO（原生黑白栅格，实验）</option><option value="monoauto">MONO_AUTOHINT（自动提示黑白栅格，实验）</option><option value="monoguard">MONO_GUARD（MONO结构保护，实验）</option></select></label></div><small>NORMAL、LIGHT、NO_HINTING 使用 FreeType 8-bit 灰度；MONO 使用原生黑白提示；MONO_AUTOHINT 强制使用自动提示算法后输出黑白栅格。两种黑白模式均不执行灰度误差扩散。MONO_GUARD以MONO为主体，仅在NORMAL灰度明确支持时修复孤立点和单像素断口。Floyd–Steinberg 固定 128 分界；直接阈值 0 会使几乎所有非零覆盖变成黑点，容易糊成一团。</small><label><input type="checkbox" id="common" checked> 常用字符：ASCII、标点、全角符号、假名、注音</label>
 <label><input type="checkbox" id="cjk" checked> CJK 基本汉字（U+4E00–U+9FFF）</label>
@@ -27,8 +28,51 @@ const FT_MODULE_SOURCE = "__EPF2_FREETYPE_MODULE_SOURCE__";
 const $=id=>document.getElementById(id);let stop=false;
 function ranges(){let a=[];if($('common').checked)a.push([0x20,0x7e],[0xa0,0xff],[0x2000,0x206f],[0x3000,0x303f],[0xff00,0xffef],[0x3040,0x30ff],[0x3100,0x312f]);if($('cjk').checked)a.push([0x4e00,0x9fff]);if($('extA').checked)a.push([0x3400,0x4dbf]);if($('compat').checked)a.push([0xf900,0xfaff]);if($('extB').checked)a.push([0x20000,0x2a6df],[0x2a700,0x2b73f],[0x2b740,0x2b81f],[0x2b820,0x2ceaf],[0x2ceb0,0x2ebef],[0x30000,0x3134f],[0x31350,0x323af]);for(const p of $('ranges').value.split(',')){let m=p.trim().match(/^([0-9a-f]+)\s*-\s*([0-9a-f]+)$/i);if(m)a.push([parseInt(m[1],16),parseInt(m[2],16)]);}a.sort((x,y)=>x[0]-y[0]);let out=[];for(const r of a){if(r[1]<r[0]||r[1]>0x10ffff)continue;let last=out[out.length-1];if(last&&r[0]<=last[1]+1)last[1]=Math.max(last[1],r[1]);else out.push(r.slice());}return out;}
 function put16(v,o,n){v.setUint16(o,n,true)}function put32(v,o,n){v.setUint32(o,n,true)}function putI16(v,o,n){v.setInt16(o,n,true)}
+function parseAnnotationDocument(doc,fileName){
+ if(!doc||doc.format!=='EPF2-glyph-annotation-v2'||!Array.isArray(doc.annotations))throw new Error('标注文件格式不正确：必须是批量标注器导出的 v2 JSON');
+ if(doc.coordinateSystem!=='FreeType makeGlyph cropped bitmap top-left, x/y zero-based; no glyph repositioning')throw new Error('标注坐标系不匹配，拒绝自动换算或移动坐标');
+ if(doc.threshold!==100)throw new Error('当前标注仅适用于阈值 100 的基准点阵');
+ if(!doc.source)throw new Error('标注文件缺少原始字体文件名');
+ const grouped=new Map(),seen=new Set();
+ for(const item of doc.annotations){
+  const m=String(item.codepoint||'').match(/^U\\+([0-9A-F]{4,6})$/i),cp=m?parseInt(m[1],16):NaN;
+  if(!Number.isInteger(cp)||cp<0||cp>0x10ffff||String.fromCodePoint(cp)!==item.char)throw new Error('标注码点与汉字不匹配：'+JSON.stringify(item));
+  if(!Number.isInteger(item.x)||!Number.isInteger(item.y)||item.x<0||item.y<0)throw new Error('标注坐标必须是非负整数：'+JSON.stringify(item));
+  if(!['add','del','extra'].includes(item.action))throw new Error('未知标注动作：'+item.action);
+  const key=cp+':'+item.x+':'+item.y;if(seen.has(key))throw new Error('同一像素存在重复标注：'+item.codepoint+' ('+item.x+','+item.y+')');seen.add(key);
+  if(!grouped.has(cp))grouped.set(cp,[]);grouped.get(cp).push({x:item.x,y:item.y,action:item.action});
+ }
+ return{source:doc.source,grouped,count:doc.annotations.length,fileName};
+}
+$('annotationsFile').addEventListener('change',async()=>{
+ try{
+  const f=$('annotationsFile').files[0];if(!f){importedAnnotations=null;$('annotationStatus').textContent='未导入人工标注。';return;}
+  const doc=JSON.parse(await f.text()),parsed=parseAnnotationDocument(doc,f.name);
+  if($('font').files[0]&&$('font').files[0].name!==parsed.source)throw new Error('标注源字体为 '+parsed.source+'，当前选择的是 '+$('font').files[0].name);
+  importedAnnotations=parsed;annotationFileName=f.name;$('annotationStatus').textContent='已载入 '+parsed.count+' 条标注，涉及 '+parsed.grouped.size+' 个字形；等待转换时逐字校验坐标。';
+ }catch(e){importedAnnotations=null;$('annotationStatus').textContent='标注导入失败：'+e.message;}
+});
+$('font').addEventListener('change',()=>{
+ if(importedAnnotations&&$('font').files[0]&&$('font').files[0].name!==importedAnnotations.source){importedAnnotations=null;$('annotationStatus').textContent='已取消标注：当前字体与标注源字体不一致。';}
+});
+function applyGlyphAnnotations(glyph,cp,applied){
+ const list=importedAnnotations?.grouped.get(cp);if(!list)return glyph;
+ if(!glyph)throw new Error('标注字形 U+'+cp.toString(16).toUpperCase()+' 在当前设置下未生成，拒绝跳过');
+ const rowBytes=Math.ceil(glyph.w/8);
+ for(const a of list){
+  if(a.x>=glyph.w||a.y>=glyph.h)throw new Error('标注坐标越界：U+'+cp.toString(16).toUpperCase()+' ('+a.x+','+a.y+')，当前字形 '+glyph.w+'×'+glyph.h+'；未自动扩展或移动字形');
+  const index=a.y*rowBytes+(a.x>>3),mask=0x80>>(a.x&7),before=!!(glyph.bits[index]&mask);
+  if(a.action==='add')glyph.bits[index]|=mask;
+  else glyph.bits[index]&=(~mask)&255;
+  const after=!!(glyph.bits[index]&mask);
+  applied.add(cp+':'+a.x+':'+a.y);
+  if(before!==after)annotationApplied++;
+ }
+ return glyph;
+}
+
 $('cancel').onclick=()=>stop=true;
-let previewBitmap=null,previewModes=null;
+let previewBitmap=null,previewModes=null,importedAnnotations=null,annotationFileName='',annotationApplied=0;
 let ftModulePromise=null;
 async function loadFreeType(){if(!ftModulePromise){ftModulePromise=(async()=>{if(FT_MODULE_SOURCE==='__EPF2_FREETYPE_MODULE_SOURCE__')throw new Error('此文件是构建模板，尚未嵌入 FreeType 引擎；请运行 build_wasm_v15_3.sh。');const blobUrl=URL.createObjectURL(new Blob([FT_MODULE_SOURCE],{type:'text/javascript'}));try{const modNS=await import(blobUrl);const mod=await modNS.default({});if(mod._cp_init()!==0)throw new Error('FreeType 初始化失败');return mod;}finally{URL.revokeObjectURL(blobUrl);}})().catch(e=>{ftModulePromise=null;throw e;});}return ftModulePromise;}
 class FtFace{
@@ -73,9 +117,9 @@ $('go').onclick=async()=>{
  stop=false;$('go').disabled=true;$('cancel').disabled=false;let face=null;
  try{
   $('log').textContent='正在加载 FreeType 8-bit 引擎……';const mod=await loadFreeType();const px=Math.max(8,Math.min(64,Number($('size').value)||16)),tn=Number($('threshold').value),threshold=Number.isFinite(tn)?Math.max(0,Math.min(255,tn)):100,mode=$('outputMode').value,method=$('binarize').value;face=new FtFace(mod,await f.arrayBuffer(),f.name);face.setPixelSize(px);const rr=ranges();let cps=[];for(const [a,b] of rr)for(let cp=a;cp<=b;cp++)if(!(cp>=0xd800&&cp<=0xdfff))cps.push(cp);$('log').textContent=`码点候选数：${cps.length.toLocaleString()}\nFreeType 模式：${mode}\n开始栅格化……`;
-  let entries=[];for(let i=0;i<cps.length;i++){if(stop)throw new Error('用户停止');const cp=cps[i];let glyph;if(mode==='monoguard'){glyph=makeMonoGuardGlyph(face.render(cp,'mono'),face.render(cp,'normal'));}else{const rendered=face.render(cp,mode);glyph=makeGlyph(rendered,face.scale,threshold,mode==='mono'||mode==='monoauto'?'threshold':method);}if(glyph){entries.push({cp,w:glyph.w,h:glyph.h,adv:glyph.adv,bx:glyph.bx,by:glyph.by,bits:glyph.bits});}if(i%100===0){$('log').textContent=`已处理 ${i.toLocaleString()} / ${cps.length.toLocaleString()}\n有效字形：${entries.length.toLocaleString()}\n模式：${mode}；转换：${method}`;await new Promise(r=>setTimeout(r,0));}}
-  if(!entries.length)throw new Error('没有生成任何字形');entries.sort((a,b)=>a.cp-b.cp);const HEADER=32,ES=24,indexOffset=HEADER,dataOffset=HEADER+entries.length*ES;let total=dataOffset;for(const e of entries)total+=e.bits.length;if(total>0xffffffff)throw new Error('字库超过 EPF2 32 位文件偏移上限');const out=new Uint8Array(total),dv=new DataView(out.buffer);out.set([69,80,70,50],0);put16(dv,4,1);put16(dv,6,HEADER);put32(dv,8,0);put32(dv,12,entries.length);put32(dv,16,indexOffset);put32(dv,20,dataOffset);put16(dv,24,ES);put16(dv,26,px);put16(dv,28,px);put16(dv,30,0);let off=dataOffset;for(let i=0;i<entries.length;i++){const e=entries[i],p=indexOffset+i*ES;put32(dv,p,e.cp);put32(dv,p+4,off);put32(dv,p+8,e.bits.length);put16(dv,p+12,e.w);put16(dv,p+14,e.h);putI16(dv,p+16,e.adv);putI16(dv,p+18,e.bx);putI16(dv,p+20,e.by);put16(dv,p+22,0);out.set(e.bits,off);off+=e.bits.length;}
-  const blob=new Blob([out],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`NotoFont_${px}_${mode}.epf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$('log').textContent=`转换完成。\n渲染引擎：FreeType WASM（原生像素尺寸；支持 8-bit 灰度与 MONO）\n模式：${mode}\n黑白转换：${method}\n有效字形：${entries.length.toLocaleString()}\n文件大小：${(out.length/1048576).toFixed(2)} MiB\n输出：NotoFont_${px}_${mode}.epf\n\nEPF2 v1 文件头、24 字节索引及 MSB-first 行对齐 1bpp 数据保持原格式。注意：请先用“中、测、三”预览选定模式，再正式转换。`;
+  let entries=[],annotationSeen=new Set();annotationApplied=0;if(importedAnnotations){if(importedAnnotations.source!==f.name)throw new Error('标注源字体与当前字体不一致：'+importedAnnotations.source+' ≠ '+f.name);if(px!==16||mode!=='normal'||threshold!==100)throw new Error('当前标注只适用于 16px、NORMAL、阈值 100；请按标注基准设置转换参数');}for(let i=0;i<cps.length;i++){if(stop)throw new Error('用户停止');const cp=cps[i];let glyph;if(mode==='monoguard'){glyph=makeMonoGuardGlyph(face.render(cp,'mono'),face.render(cp,'normal'));}else{const rendered=face.render(cp,mode);glyph=makeGlyph(rendered,face.scale,threshold,mode==='mono'||mode==='monoauto'?'threshold':method);}if(glyph){if(importedAnnotations)glyph=applyGlyphAnnotations(glyph,cp,annotationSeen);entries.push({cp,w:glyph.w,h:glyph.h,adv:glyph.adv,bx:glyph.bx,by:glyph.by,bits:glyph.bits});}else if(importedAnnotations&&importedAnnotations.grouped.has(cp)){throw new Error('标注字形 U+'+cp.toString(16).toUpperCase()+' 无有效点阵，无法应用');}if(i%100===0){$('log').textContent=`已处理 ${i.toLocaleString()} / ${cps.length.toLocaleString()}\n有效字形：${entries.length.toLocaleString()}\n模式：${mode}；转换：${method}`;await new Promise(r=>setTimeout(r,0));}}
+  if(!entries.length)throw new Error('没有生成任何字形');if(importedAnnotations){const missed=[];for(const cp of importedAnnotations.grouped.keys())if(!annotationSeen.size||![...annotationSeen].some(k=>k.startsWith(cp+':')))missed.push('U+'+cp.toString(16).toUpperCase());if(missed.length)throw new Error('以下标注字形不在本次转换范围内或没有成功应用：'+missed.join(', '));if(annotationSeen.size!==importedAnnotations.count)throw new Error('标注应用数量不一致：'+annotationSeen.size+'/'+importedAnnotations.count);}entries.sort((a,b)=>a.cp-b.cp);const HEADER=32,ES=24,indexOffset=HEADER,dataOffset=HEADER+entries.length*ES;let total=dataOffset;for(const e of entries)total+=e.bits.length;if(total>0xffffffff)throw new Error('字库超过 EPF2 32 位文件偏移上限');const out=new Uint8Array(total),dv=new DataView(out.buffer);out.set([69,80,70,50],0);put16(dv,4,1);put16(dv,6,HEADER);put32(dv,8,0);put32(dv,12,entries.length);put32(dv,16,indexOffset);put32(dv,20,dataOffset);put16(dv,24,ES);put16(dv,26,px);put16(dv,28,px);put16(dv,30,0);let off=dataOffset;for(let i=0;i<entries.length;i++){const e=entries[i],p=indexOffset+i*ES;put32(dv,p,e.cp);put32(dv,p+4,off);put32(dv,p+8,e.bits.length);put16(dv,p+12,e.w);put16(dv,p+14,e.h);putI16(dv,p+16,e.adv);putI16(dv,p+18,e.bx);putI16(dv,p+20,e.by);put16(dv,p+22,0);out.set(e.bits,off);off+=e.bits.length;}
+  const blob=new Blob([out],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`NotoFont_${px}_${mode}.epf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$('log').textContent=`转换完成。\n渲染引擎：FreeType WASM（原生像素尺寸；支持 8-bit 灰度与 MONO）\n模式：${mode}\n黑白转换：${method}\n人工标注：${importedAnnotations?importedAnnotations.count+' 条，实际改变 '+annotationApplied+' 个像素':'未启用'}\n有效字形：${entries.length.toLocaleString()}\n文件大小：${(out.length/1048576).toFixed(2)} MiB\n输出：NotoFont_${px}_${mode}.epf\n\nEPF2 v1 文件头、24 字节索引及 MSB-first 行对齐 1bpp 数据保持原格式。注意：请先用“中、测、三”预览选定模式，再正式转换。`;
  }catch(e){$('log').textContent='转换未完成：'+e.message;}finally{if(face)face.free();$('go').disabled=false;$('cancel').disabled=true;}
 };
 </script></html>
