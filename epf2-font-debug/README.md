@@ -11,7 +11,18 @@
 - 每个字形保留原始宽、高、x 偏移、基线 y 偏移和 advance；不做缩放、不做灰度阈值、不自动增删点。
 - EPF2 的 `by` 使用 bitmap_top，因此由 U8g2 的 baseline-relative `y` 转为 `by=-y`。
 
-## 转换
+## 当前正式构建
+
+GitHub Actions 已成功构建并校验正式字库：
+
+- [WQY 原生 EPF2 构建记录与产物](https://github.com/lkp03630-lang/1.5/actions/runs/49589706155)
+- Artifact：`U8G2-WQY-GB2312-16px-EPF2`
+- 输出：6763 字，375190 bytes
+- SHA-256：`4e544b59f03f41e91085869a08d7e53c0f8e8932fea9010e9b39ce44d558b409`
+
+Actions artifact 当前保留 90 天。完整交付包另含已验证 JSON、转换器和校验报告，可离线重复生成。
+
+## 本地转换
 
 需要 Python 3。将经过完整 BDF 校验的文件 `u8g2_wqy_gb2312_16px_verified.json` 与脚本放在一起，执行：
 
