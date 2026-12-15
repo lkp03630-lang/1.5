@@ -244,6 +244,8 @@ def main():
     b2 = b1 + ((data[index_start+4] << 8) | data[index_start+5])
     print("BLOCK1", b1, data[b1:b1+32].hex())
     print("BLOCK2", b2, data[b2:b2+32].hex())
+    alt2 = index_start + ((data[index_start+4] << 8) | data[index_start+5])
+    print("BLOCK2_ALT_ABSOLUTE", alt2, data[alt2:alt2+32].hex())
     p = b2
     for n in range(8):
         code = (data[p] << 8) | data[p+1]
