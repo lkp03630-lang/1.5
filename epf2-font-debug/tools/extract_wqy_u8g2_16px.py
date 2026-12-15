@@ -146,8 +146,10 @@ def decode_glyph(data, start, info):
         remaining = length
         while True:
             if y >= height:
-                # U8g2 may consume a trailing run after the final row; the
-                # glyph bitmap is bounded by its declared BBX, so clip it.
+                # U8g2 may consume a trailing background run after the final row.
+                # Never silently clip foreground ink outside the declared BBX.
+                if foreground and remaining:
+                    raise ValueError(f"foreground RLE exceeds glyph BBX {width}x{height}")
                 return
             rem = width - x
             if rem <= 0:
@@ -189,6 +191,7 @@ def extract(data, wanted):
     info = list(data[:HEADER_SIZE])
     if len(info) != HEADER_SIZE:
         raise ValueError("short U8g2 font header")
+    # This WQY array has one byte immediately before its Unicode jump table.
     index_start = HEADER_SIZE + ((data[21] << 8) | data[22]) + 1
     if index_start < HEADER_SIZE or index_start + 4 > len(data):
         raise ValueError("invalid Unicode lookup-table offset")
