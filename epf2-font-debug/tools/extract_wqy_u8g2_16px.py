@@ -197,6 +197,9 @@ def main():
         source = z.read(SOURCE).decode("utf-8")
     data = c_array(source, SYMBOL)
     wanted = gb2312_codepoints()
+    index_start = HEADER_SIZE + ((data[21] << 8) | data[22])
+    print("INDEX_START", index_start, "INDEX_HEAD", data[index_start:index_start+40].hex())
+    print("FIRST_BLOCK", data[HEADER_SIZE:HEADER_SIZE+40].hex())
     glyphs, info, index_start = extract(data, wanted)
     missing = sorted(wanted - set(glyphs))
     payload = {
