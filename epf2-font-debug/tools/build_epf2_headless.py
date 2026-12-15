@@ -101,10 +101,17 @@ try:
   patch_page.locator("#ranges").fill(f"{cp:X}-{cp:X}")
   patch_page.locator("#annotationsFile").set_input_files(str(patch_json))
   patch_page.wait_for_function("document.querySelector('#annotationStatus').textContent.includes('已载入')")
-  with patch_page.expect_download(timeout=120000) as patched_download:
-   patch_page.locator("#go").click()
-   patch_page.wait_for_function("document.querySelector('#log').textContent.includes('转换完成') || document.querySelector('#log').textContent.includes('转换未完成')",timeout=120000)
-  patched_download.value.save_as(str(ROOT/"EPF2_annotation_patch_smoke.epf"))
+  patch_page.on("pageerror",lambda e: print("PATCH_PAGEERROR",str(e)))
+  patch_page.on("console",lambda m: print("PATCH_CONSOLE",m.type,m.text) if m.type=="error" else None)
+  try:
+   with patch_page.expect_download(timeout=20000) as patched_download:
+    patch_page.locator("#go").click()
+    patch_page.wait_for_function("document.querySelector('#log').textContent.includes('转换完成') || document.querySelector('#log').textContent.includes('转换未完成') || document.querySelector('#log').textContent.includes('失败')",timeout=120000)
+   patched_download.value.save_as(str(ROOT/"EPF2_annotation_patch_smoke.epf"))
+  except Exception as e:
+   print("ANNOTATION_PATCH_DIAGNOSTIC_LOG",patch_page.locator("#log").inner_text())
+   print("ANNOTATION_PATCH_DIAGNOSTIC_STATUS",patch_page.locator("#annotationStatus").inner_text())
+   raise
   patch_log=patch_page.locator("#log").inner_text()
   if "人工标注：3 条，实际改变 3 个像素" not in patch_log:
    raise SystemExit("Annotation application log mismatch: "+patch_log)
