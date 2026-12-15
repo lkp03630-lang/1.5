@@ -23,17 +23,17 @@ wanted=gb2312_codepoints()
 glyphs={}
 with zipfile.ZipFile(ARCHIVE) as z:
     text=z.read(BDF).decode("ascii","replace")
-for _, body in re.findall(r"STARTCHAR\\s+([^\\n]+)\\n(.*?)ENDCHAR", text, re.S):
-    enc=re.search(r"^ENCODING\\s+(-?\\d+)",body,re.M)
-    bb=re.search(r"^BBX\\s+(\\d+)\\s+(\\d+)\\s+(-?\\d+)\\s+(-?\\d+)",body,re.M)
-    bm=re.search(r"^BITMAP\\s*\\n(.*)",body,re.M|re.S)
+for _, body in re.findall(r"STARTCHAR\s+([^\n]+)\n(.*?)ENDCHAR", text, re.S):
+    enc=re.search(r"^ENCODING\s+(-?\d+)",body,re.M)
+    bb=re.search(r"^BBX\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(-?\d+)",body,re.M)
+    bm=re.search(r"^BITMAP\s*\n(.*)",body,re.M|re.S)
     if not (enc and bb and bm):
         continue
     cp=int(enc.group(1))
     if cp not in wanted:
         continue
     w,h,bx,by=map(int,bb.groups())
-    raw=re.split(r"\\s+",bm.group(1).strip())
+    raw=re.split(r"\s+",bm.group(1).strip())
     rows=[]
     for item in raw[:h]:
         value=int(item,16)
