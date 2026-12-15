@@ -167,7 +167,7 @@ def extract(data, wanted):
             rel = (data[t] << 8) | data[t + 1]
             first = (data[t + 2] << 8) | data[t + 3]
             if first >= cp:
-                block_start = index_start + rel
+                block_start = HEADER_SIZE + rel
                 break
             t += 4
         if block_start is None or block_start + 3 > len(data):
