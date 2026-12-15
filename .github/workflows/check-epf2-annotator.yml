@@ -44,6 +44,8 @@ jobs:
               "red missing-pixel marker": ".cell.diff-missing" in s,
               "purple extra-pixel marker": ".cell.diff-extra" in s,
               "weak coverage candidates are review-only": "function countWeakCoverageCandidates(g)" in s and "Alpha 48–100，仅供复核，不等同缺笔" in s,
+              "weak candidates classified by opposing neighbors and local degree": "const axes=" in s and "opposite?'bridge'" in s and "neighbors.length>=3?'junction'" in s,
+              "candidate diagnostics do not auto-edit annotations": "countWeakCoverageCandidates(g)" in s and "annotations.set(k,mode)" in s,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL"), name)
