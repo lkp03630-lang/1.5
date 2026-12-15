@@ -72,6 +72,58 @@ jobs:
                   print(row.replace("1", "#").replace("0", "."))
           PY
 
+      - name: Verify extracted C font bytes against GCC output
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile, zipfile, sys
+          sys.path.insert(0, "epf2-font-debug/tools")
+          from extract_wqy_u8g2_16px import c_array, ARCHIVE, SOURCE, SYMBOL
+          with zipfile.ZipFile(ARCHIVE) as z:
+              source = z.read(SOURCE).decode("utf-8")
+          pattern = r"const\\s+uint8_t\\s+" + re.escape(SYMBOL) + r"\\s*\\[\\s*(\\d+)\\s*\\][^=]*="
+          m = re.search(pattern, source, re.S)
+          if not m:
+              raise SystemExit("C declaration not found for GCC comparison")
+          i, in_string, escaped = m.end(), False, False
+          while i < len(source):
+              ch = source[i]
+              if in_string:
+                  if escaped: escaped = False
+                  elif ch == "\\\\": escaped = True
+                  elif ch == '"': in_string = False
+              else:
+                  if ch == '"': in_string = True
+                  elif ch == ';': break
+              i += 1
+          if i >= len(source): raise SystemExit("C initializer terminator missing")
+          declared = int(m.group(1))
+          initializer = source[m.end():i]
+          csrc = '#include <stdint.h>\\n#include <stdio.h>\\nconst uint8_t font[' + str(declared) + '] = ' + initializer + ';\\nint main(void){return fwrite(font,1,sizeof(font),stdout)==sizeof(font)?0:1;}\\n'
+          with tempfile.TemporaryDirectory() as td:
+              src = pathlib.Path(td)/"font.c"
+              exe = pathlib.Path(td)/"font"
+              out = pathlib.Path(td)/"font.bin"
+              src.write_text(csrc)
+              subprocess.run(["gcc", str(src), "-o", str(exe)], check=True)
+              with out.open("wb") as fp:
+                  subprocess.run([str(exe)], stdout=fp, check=True)
+              gcc_bytes = out.read_bytes()
+          py_bytes = c_array(source, SYMBOL)
+          print("DECLARED_BYTES", declared, "GCC_BYTES", len(gcc_bytes), "PYTHON_BYTES", len(py_bytes))
+          if gcc_bytes != py_bytes:
+              n = min(len(gcc_bytes), len(py_bytes))
+              diff = next((j for j in range(n) if gcc_bytes[j] != py_bytes[j]), n)
+              raise SystemExit(f"BYTE_MISMATCH at {diff}: gcc={gcc_bytes[diff:diff+16].hex()} python={py_bytes[diff:diff+16].hex()}")
+          print("BYTE_MATCH: Python extraction exactly matches GCC-compiled C array")
+          header_offset = (gcc_bytes[21] << 8) | gcc_bytes[22]
+          for candidate in (23 + header_offset, 23 + header_offset + 1):
+              print("INDEX_CANDIDATE", candidate, "BYTES", gcc_bytes[candidate:candidate+32].hex())
+              if candidate + 12 <= len(gcc_bytes):
+                  print("INDEX_ENTRIES", [(int.from_bytes(gcc_bytes[p:p+2],"big"), int.from_bytes(gcc_bytes[p+2:p+4],"big")) for p in range(candidate,candidate+16,4)])
+          for p in (51225, 51233, 51241, 51249, 51257):
+              print("ANOMALY_CONTEXT", p, gcc_bytes[p:p+32].hex())
+          PY
+
       - name: Build GB2312 BDF reference JSON
         run: python3 epf2-font-debug/tools/extract_wqy_bdf_reference.py
       - name: Decode native U8g2 16px compressed GB2312 font (experimental)
