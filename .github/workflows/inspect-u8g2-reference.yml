@@ -7,6 +7,7 @@ on:
       - "epf2-font-debug/tools/extract_wqy_bdf_reference.py"
       - "epf2-font-debug/tools/extract_wqy_bdf_16px_reference.py"
       - "epf2-font-debug/tools/extract_wqy_u8g2_16px.py"
+      - "epf2-font-debug/tools/recover_wqy_u8g2_16px_by_bdf.py"
   workflow_dispatch:
 permissions:
   contents: read
@@ -184,6 +185,9 @@ jobs:
         run: python3 epf2-font-debug/tools/extract_wqy_bdf_reference.py
       - name: Build native-size 16px WQY BDF reference JSON
         run: python3 epf2-font-debug/tools/extract_wqy_bdf_16px_reference.py
+      - name: Recover compressed U8g2 glyphs with exact BDF raster matching
+        continue-on-error: true
+        run: python3 epf2-font-debug/tools/recover_wqy_u8g2_16px_by_bdf.py
       - name: Compare selected compressed U8g2 glyphs with 16px BDF source
         continue-on-error: true
         run: |
@@ -279,6 +283,12 @@ jobs:
         with:
           name: wqy-bdf-gb2312-16px-reference
           path: epf2-font-debug/u8g2_wqy_gb2312_16px.json
+          if-no-files-found: ignore
+      - name: Upload verified compressed U8g2 16px glyphs
+        uses: actions/upload-artifact@v4
+        with:
+          name: u8g2-wqy-gb2312-16px-verified-compressed
+          path: epf2-font-debug/u8g2_wqy_gb2312_16px_verified.json
           if-no-files-found: ignore
       - name: Upload reference data for annotator
         uses: actions/upload-artifact@v4
