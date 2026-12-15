@@ -25,6 +25,47 @@ def gb2312_codepoints():
                 out.add(ord(ch))
     return out
 
+def decode_c_string(token):
+    """Decode one C string literal, including C's greedy hexadecimal escapes."""
+    out = bytearray()
+    body = token[1:-1]
+    i = 0
+    simple = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11,
+              "\\": 92, '"': 34, "'": 39, "?": 63}
+    while i < len(body):
+        ch = body[i]
+        if ch != "\\":
+            out.extend(ch.encode("latin1"))
+            i += 1
+            continue
+        i += 1
+        if i >= len(body):
+            raise ValueError("trailing backslash in C string")
+        esc = body[i]
+        if esc in simple:
+            out.append(simple[esc])
+            i += 1
+        elif esc == "x":
+            i += 1
+            start = i
+            while i < len(body) and body[i] in "0123456789abcdefABCDEF":
+                i += 1
+            if i == start:
+                raise ValueError("empty C hexadecimal escape")
+            out.append(int(body[start:i], 16) & 0xff)
+        elif esc in "01234567":
+            start = i
+            while i < len(body) and i - start < 3 and body[i] in "01234567":
+                i += 1
+            out.append(int(body[start:i], 8) & 0xff)
+        elif esc == "\n":
+            i += 1
+        else:
+            # C permits implementation-defined escapes; retain escaped byte.
+            out.extend(esc.encode("latin1"))
+            i += 1
+    return bytes(out)
+
 def c_array(source, symbol):
     m = re.search(
         r"const\s+uint8_t\s+" + re.escape(symbol) +
@@ -34,7 +75,6 @@ def c_array(source, symbol):
     if not m:
         raise ValueError("C array not found: " + symbol)
     declared = int(m.group(1))
-    # Stop only at a semicolon outside C string literals; font strings may contain ';'.
     i = m.end()
     start = i
     in_string = False
@@ -59,12 +99,12 @@ def c_array(source, symbol):
     literals = re.findall(r'"(?:\\.|[^"\\])*"', source[start:i])
     if not literals:
         raise ValueError("No C string literals found for " + symbol)
-    data = b"".join(ast.literal_eval(x).encode("latin1") for x in literals)
-    # C adds one implicit NUL terminator to the adjacent string literals.
+    data = b"".join(decode_c_string(x) for x in literals)
+    # Adjacent C string literals form one string and receive one final NUL.
     if len(data) == declared - 1:
         data += bytes((0,))
     if len(data) != declared:
-        raise ValueError(f"{symbol}: declared {declared} bytes, decoded {len(data)}")
+        raise ValueError(f"{symbol}: declared {declared} bytes, C-decoded {len(data)}")
     return data
 
 class Bits:
