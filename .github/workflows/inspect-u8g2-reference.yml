@@ -12,61 +12,51 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect archive and extract reference metadata
+      - name: Inspect archive and extract WenQuanYi glyph samples
         run: |
           python3 - <<'PY'
           import zipfile, pathlib, re
-          p=pathlib.Path("epf2-font-debug/u8g2_wqy-master.zip")
-          with zipfile.ZipFile(p) as z:
-              infos=z.infolist()
-              print("ARCHIVE_ENTRIES",len(infos))
-              for x in infos[:160]:
+          archive = pathlib.Path("epf2-font-debug/u8g2_wqy-master.zip")
+          with zipfile.ZipFile(archive) as z:
+              infos = z.infolist()
+              print("ARCHIVE_ENTRIES", len(infos))
+              for x in infos:
                   print(f"{x.file_size:>10}  {x.filename}")
-              candidates=[x for x in infos if pathlib.PurePosixPath(x.filename).name.lower() in ("readme","readme.md","readme.txt","makefile")]
-              for x in candidates[:8]:
-                  try:
-                      data=z.read(x).decode("utf-8","replace")
-                  except Exception:
-                      continue
-                  print("\n===== TEXT FILE:",x.filename,"=====")
-                  print(data[:12000])
-              font_files=[x for x in infos if re.search(r"(wqy|wenquanyi|unibit|gb2312|gbk)",x.filename,re.I)]
-              print("\nFONT_RELATED_FILES",len(font_files))
-              for x in font_files[:100]:
-                  print(x.file_size,x.filename)
-          # Decode selected glyphs from the supplied WenQuanYi BDF as an independent bitmap reference.
-          python3 - <<'PY'
-          import zipfile, re
-          samples="测中国文"
-          with zipfile.ZipFile("epf2-font-debug/u8g2_wqy-master.zip") as z:
-              name="u8g2_wqy-master/bdf/wenquanyi_13px.bdf"
-              data=z.read(name).decode("ascii","replace")
-          print("\n===== BDF REFERENCE:",name,"=====")
+              readme = z.read("u8g2_wqy-master/README.md").decode("utf-8", "replace")
+              print("\n===== README =====\n", readme)
+              name = "u8g2_wqy-master/bdf/wenquanyi_13px.bdf"
+              data = z.read(name).decode("ascii", "replace")
+          print("\n===== BDF REFERENCE:", name, "=====")
           print("\n".join(data.splitlines()[:18]))
-          glyphs={}
-          chunks=re.findall(r"STARTCHAR\s+([^\n]+)\n(.*?)ENDCHAR",data,re.S)
-          for label,body in chunks:
-              em=re.search(r"^ENCODING\s+(-?\d+)",body,re.M)
-              bb=re.search(r"^BBX\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(-?\d+)",body,re.M)
-              bm=re.search(r"^BITMAP\s*\n(.*)",body,re.M|re.S)
-              if not em or not bb or not bm: continue
-              cp=int(em.group(1))
-              if cp<0: continue
-              w,h,bx,by=map(int,bb.groups())
-              rows=re.split(r"\s+",bm.group(1).strip())
-              bits=[]
-              for row in rows[:h]:
-                  try: bits.append(bin(int(row,16))[2:].zfill(((w+7)//8)*8)[:w])
-                  except ValueError: bits.append("?"*w)
-              glyphs[cp]=(w,h,bx,by,bits)
-          print("BDF_GLYPHS_PARSED",len(glyphs))
-          for ch in samples:
-              cp=ord(ch); g=glyphs.get(cp)
+          glyphs = {}
+          for _, body in re.findall(r"STARTCHAR\s+([^\n]+)\n(.*?)ENDCHAR", data, re.S):
+              em = re.search(r"^ENCODING\s+(-?\d+)", body, re.M)
+              bb = re.search(r"^BBX\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(-?\d+)", body, re.M)
+              bm = re.search(r"^BITMAP\s*\n(.*)", body, re.M | re.S)
+              if not em or not bb or not bm:
+                  continue
+              cp = int(em.group(1))
+              if cp < 0:
+                  continue
+              w, h, bx, by = map(int, bb.groups())
+              raw_rows = re.split(r"\s+", bm.group(1).strip())
+              rows = []
+              for row in raw_rows[:h]:
+                  try:
+                      rows.append(bin(int(row, 16))[2:].zfill(((w + 7) // 8) * 8)[:w])
+                  except ValueError:
+                      rows.append("?" * w)
+              glyphs[cp] = (w, h, bx, by, rows)
+          print("BDF_GLYPHS_PARSED", len(glyphs))
+          for ch in "测中国文":
+              cp = ord(ch)
               print(f"\nGLYPH {ch} U+{cp:04X}")
+              g = glyphs.get(cp)
               if not g:
                   print("MISSING")
                   continue
-              w,h,bx,by,rows=g
+              w, h, bx, by, rows = g
               print(f"BBX={w}x{h} offset=({bx},{by})")
-              for row in rows: print(row.replace("0","#").replace("1","."))
+              for row in rows:
+                  print(row.replace("0", "#").replace("1", "."))
           PY
