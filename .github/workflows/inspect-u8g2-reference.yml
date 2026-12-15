@@ -172,16 +172,24 @@ jobs:
                       print("COMPRESSED_SAMPLE_MISSING", ch, hex(cp))
                       continue
                   ref = by_cp[cp]
-                  same_geometry = (got["w"], got["h"]) == (ref["w"], ref["h"])
-                  same_rows = same_geometry and got["rows"] == ref["rows"]
+                  dx = got["x"] - ref["bx"]
+                  dy = (ref["by"] + ref["h"]) - (got["y"] + got["h"])
+                  aligned = [["0"] * ref["w"] for _ in range(ref["h"])]
+                  fits = dx >= 0 and dy >= 0 and dx + got["w"] <= ref["w"] and dy + got["h"] <= ref["h"]
+                  if fits:
+                      for yy, row in enumerate(got["rows"]):
+                          for xx, bit in enumerate(row):
+                              aligned[dy + yy][dx + xx] = bit
+                  aligned_rows = ["".join(row) for row in aligned]
+                  exact = fits and aligned_rows == ref["rows"]
                   print("COMPRESSED_BDF_COMPARE", ch, hex(cp),
-                        "geometry", same_geometry, "rows_exact", same_rows,
-                        "U8G2", (got["w"], got["h"], got["x"], got["y"]),
-                        "BDF", (ref["w"], ref["h"], ref["bx"], ref["by"]))
-                  if same_geometry and not same_rows:
-                      diffs = [(y, x) for y, (a, b) in enumerate(zip(got["rows"], ref["rows"]))
+                        "aligned_exact", exact, "placement", (dx, dy),
+                        "U8G2_BBX", (got["w"], got["h"], got["x"], got["y"]),
+                        "BDF_BBX", (ref["w"], ref["h"], ref["bx"], ref["by"]))
+                  if fits and not exact:
+                      diffs = [(y, x) for y, (a, b) in enumerate(zip(aligned_rows, ref["rows"]))
                                for x, (aa, bb) in enumerate(zip(a, b)) if aa != bb]
-                      print("ROW_DIFF_COUNT", len(diffs), "FIRST_DIFFS", diffs[:20])
+                      print("ALIGNED_ROW_DIFF_COUNT", len(diffs), "FIRST_DIFFS", diffs[:20])
               except Exception as exc:
                   print("COMPRESSED_SAMPLE_ERROR", ch, hex(cp), repr(exc))
           PY
