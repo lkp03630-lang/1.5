@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Extract real 16px glyphs from u8g2_wqy's compressed font using U8g2's bit/RLE format."""
+import ast
+import json
+import pathlib
+import re
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / "u8g2_wqy-master.zip"
+OUT = ROOT / "u8g2_wqy_gb2312_16px.json"
+SOURCE = "u8g2_wqy-master/src/u8g2_font_wqy.c"
+SYMBOL = "u8g2_font_wqy16_t_gb2312"
+HEADER_SIZE = 23
+
+def gb2312_codepoints():
+    out = set()
+    for lead in range(0xB0, 0xF8):
+        for trail in range(0xA1, 0xFF):
+            try:
+                ch = bytes((lead, trail)).decode("gb2312")
+            except UnicodeDecodeError:
+                continue
+            if len(ch) == 1:
+                out.add(ord(ch))
+    return out
+
+def c_array(source, symbol):
+    m = re.search(
+        r"const\s+uint8_t\s+" + re.escape(symbol) +
+        r"\s*\[\s*(\d+)\s*\][^=]*=\s*(.*?);",
+        source, re.S
+    )
+    if not m:
+        raise ValueError("C array not found: " + symbol)
+    declared = int(m.group(1))
+    literals = re.findall(r'"(?:\\.|[^"\\])*"', m.group(2))
+    if not literals:
+        raise ValueError("No C string literals found for " + symbol)
+    data = b"".join(ast.literal_eval(x).encode("latin1") for x in literals)
+    if len(data) != declared:
+        raise ValueError(f"{symbol}: declared {declared} bytes, decoded {len(data)}")
+    return data
+
+class Bits:
+    def __init__(self, data, pos=0):
+        self.data = data
+        self.byte = pos
+        self.bit = 0
+
+    def get(self, count):
+        if count == 0:
+            return 0
+        value = 0
+        for i in range(count):
+            if self.byte >= len(self.data):
+                raise ValueError("compressed glyph bitstream overrun")
+            value |= ((self.data[self.byte] >> self.bit) & 1) << i
+            self.bit += 1
+            if self.bit == 8:
+                self.bit = 0
+                self.byte += 1
+        return value
+
+    def signed(self, count):
+        return self.get(count) - (1 << (count - 1))
+
+def decode_glyph(data, start, info):
+    b = Bits(data, start)
+    width = b.get(info[4])
+    height = b.get(info[5])
+    xoff = b.signed(info[6])
+    yoff = b.signed(info[7])
+    advance = b.signed(info[8])
+    if width > 64 or height > 64:
+        raise ValueError(f"implausible glyph dimensions {width}x{height}")
+    rows = [[0] * width for _ in range(height)]
+    x = y = 0
+
+    def run(length, foreground):
+        nonlocal x, y
+        remaining = length
+        while True:
+            if y >= height:
+                if remaining:
+                    raise ValueError("RLE extends beyond glyph height")
+                return
+            rem = width - x
+            if rem <= 0:
+                raise ValueError("invalid RLE cursor")
+            current = min(remaining, rem)
+            if foreground:
+                for xx in range(x, x + current):
+                    rows[y][xx] = 1
+            if remaining < rem:
+                x += remaining
+                return
+            remaining -= rem
+            x = 0
+            y += 1
+            if remaining == 0:
+                return
+
+    loops = 0
+    while True:
+        a = b.get(info[2])
+        c = b.get(info[3])
+        while True:
+            run(a, False)
+            run(c, True)
+            loops += 1
+            if loops > width * height * 4 + 64:
+                raise ValueError("RLE loop guard triggered")
+            if b.get(1) == 0:
+                break
+        if y >= height:
+            break
+    return {
+        "w": width, "h": height, "x": xoff, "y": yoff,
+        "adv": advance,
+        "rows": ["".join("1" if v else "0" for v in row) for row in rows],
+    }
+
+def extract(data, wanted):
+    info = list(data[:HEADER_SIZE])
+    if len(info) != HEADER_SIZE:
+        raise ValueError("short U8g2 font header")
+    # U8g2's Unicode index starts at byte 23 + big-endian offset in header[21:23].
+    index_start = HEADER_SIZE + ((data[21] << 8) | data[22])
+    if index_start < HEADER_SIZE or index_start + 4 > len(data):
+        raise ValueError("invalid Unicode lookup-table offset")
+    table = index_start
+    found = {}
+    # Index entries: big-endian byte offset to a glyph block, then first codepoint.
+    # Each block stores consecutive glyph records; records contain codepoint + size + data.
+    for cp in sorted(wanted):
+        t = index_start
+        block_start = None
+        for _ in range(65536):
+            if t + 4 > len(data):
+                break
+            rel = (data[t] << 8) | data[t + 1]
+            first = (data[t + 2] << 8) | data[t + 3]
+            if first >= cp:
+                block_start = HEADER_SIZE + rel
+                break
+            t += 4
+        if block_start is None or block_start + 3 > len(data):
+            continue
+        p = block_start
+        for _ in range(65536):
+            if p + 3 > len(data):
+                break
+            code = (data[p] << 8) | data[p + 1]
+            if code == 0:
+                break
+            size = data[p + 2]
+            if size < 3 or p + size > len(data):
+                raise ValueError(f"bad glyph record size at {p}: {size}")
+            if code == cp:
+                g = decode_glyph(data, p + 3, info)
+                g.update({"cp": cp})
+                found[cp] = g
+                break
+            if code > cp:
+                break
+            p += size
+    return found, info, index_start
+
+def main():
+    with zipfile.ZipFile(ARCHIVE) as z:
+        source = z.read(SOURCE).decode("utf-8")
+    data = c_array(source, SYMBOL)
+    wanted = gb2312_codepoints()
+    glyphs, info, index_start = extract(data, wanted)
+    missing = sorted(wanted - set(glyphs))
+    payload = {
+        "format": "U8G2-WQY-16px-reference-v1",
+        "font": SYMBOL,
+        "source": SOURCE,
+        "decoder": "U8g2 compressed font bit/RLE format; 23-byte font header and Unicode block index",
+        "header": {
+            "glyph_count": info[0], "bbx_mode": info[1],
+            "bits_per_0": info[2], "bits_per_1": info[3],
+            "bits_per_width": info[4], "bits_per_height": info[5],
+            "bits_per_x": info[6], "bits_per_y": info[7],
+            "bits_per_advance": info[8], "max_width": info[9],
+            "max_height": info[10], "font_x_offset": info[11],
+            "font_y_offset": info[12], "unicode_index_offset": (data[21] << 8) | data[22],
+            "index_absolute_offset": index_start
+        },
+        "glyph_count": len(glyphs), "requested_count": len(wanted),
+        "missing_count": len(missing), "missing_codepoints": missing,
+        "glyphs": [dict(cp=cp, **{k:v for k,v in glyphs[cp].items() if k != "cp"}) for cp in sorted(glyphs)]
+    }
+    OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("U8G2 16px symbol bytes:", len(data), "header:", info[:23])
+    print("GB2312 requested:", len(wanted), "decoded:", len(glyphs), "missing:", len(missing), "JSON bytes:", OUT.stat().st_size)
+    for ch in "测中国文贝人读横":
+        g = glyphs.get(ord(ch))
+        print("SAMPLE", ch, "MISSING" if not g else f'{g["w"]}x{g["h"]} offset=({g["x"]},{g["y"]}) adv={g["adv"]}')
+        if g:
+            for row in g["rows"]:
+                print(row.replace("1", "#").replace("0", "."))
+    if len(glyphs) < 6500:
+        raise SystemExit("U8g2 16px extraction incomplete")
+    if missing:
+        raise SystemExit("GB2312 codepoints missing from U8g2 font")
+    # Sanity: every decoded row must match its declared width.
+    for g in glyphs.values():
+        if len(g["rows"]) != g["h"] or any(len(row) != g["w"] for row in g["rows"]):
+            raise SystemExit("decoded glyph geometry validation failed")
+
+if __name__ == "__main__":
+    main()
