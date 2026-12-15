@@ -190,7 +190,7 @@ def extract(data, wanted):
     info = list(data[:HEADER_SIZE])
     if len(info) != HEADER_SIZE:
         raise ValueError("short U8g2 font header")
-    index_start = HEADER_SIZE + ((data[21] << 8) | data[22])
+    index_start = HEADER_SIZE + ((data[21] << 8) | data[22]) + 1
     if index_start < HEADER_SIZE or index_start + 4 > len(data):
         raise ValueError("invalid Unicode lookup-table offset")
     found = {}
