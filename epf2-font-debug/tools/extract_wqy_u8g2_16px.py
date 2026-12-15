@@ -150,29 +150,28 @@ def extract(data, wanted):
     info = list(data[:HEADER_SIZE])
     if len(info) != HEADER_SIZE:
         raise ValueError("short U8g2 font header")
-    # U8g2's Unicode index starts at byte 23 + big-endian offset in header[21:23].
     index_start = HEADER_SIZE + ((data[21] << 8) | data[22])
     if index_start < HEADER_SIZE or index_start + 4 > len(data):
         raise ValueError("invalid Unicode lookup-table offset")
-    table = index_start
     found = {}
-    # Index entries: big-endian byte offset to a glyph block, then first codepoint.
-    # Each block stores consecutive glyph records; records contain codepoint + size + data.
+    # Match u8g2_font_get_glyph_data(): each jump offset is added
+    # to the current glyph-block pointer, not to the index-table base.
     for cp in sorted(wanted):
-        t = index_start
-        block_start = None
+        table = index_start
+        block = index_start
+        last = -1
         for _ in range(65536):
-            if t + 4 > len(data):
+            if table + 4 > len(data):
                 break
-            rel = (data[t] << 8) | data[t + 1]
-            first = (data[t + 2] << 8) | data[t + 3]
-            if first >= cp:
-                block_start = index_start + rel
+            rel = (data[table] << 8) | data[table + 1]
+            last = (data[table + 2] << 8) | data[table + 3]
+            block += rel
+            table += 4
+            if last >= cp:
                 break
-            t += 4
-        if block_start is None or block_start + 3 > len(data):
+        if last < cp or block + 3 > len(data):
             continue
-        p = block_start
+        p = block
         for _ in range(65536):
             if p + 3 > len(data):
                 break
