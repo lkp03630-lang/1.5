@@ -220,7 +220,7 @@ def extract(data, wanted):
                 break
             size = data[p + 2]
             if size < 3 or p + size > len(data):
-                raise ValueError(f"bad glyph record size at {p}: {size}")
+                raise ValueError(f"bad glyph record size at {p}: code=0x{code:04x} size={size} bytes={data[p:p+16].hex()}")
             if code == cp:
                 try:
                     g = decode_glyph(data, p + 3, info)
