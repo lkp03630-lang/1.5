@@ -73,9 +73,10 @@ try:
   # Include all nine historical targets: eight GB2312 characters plus 硹 (U+7879).
   audit_page.locator("#legacyReview").click()
   review_count=audit_page.locator("#list .glyph").count()
-  review_text=audit_page.locator("#list").inner_text()
-  if review_count!=9 or not all(ch in review_text for ch in "体人国横测读贝间硹"):
-   raise SystemExit(f"Legacy review filter mismatch: count={review_count} text={review_text}")
+  review_chars=audit_page.locator("#list .glyph").evaluate_all("(nodes)=>nodes.map(n=>n.querySelector('.char')?.childNodes[0]?.textContent||'')")
+  expected_review_chars=list("体人国横测读贝间硹")
+  if review_count!=9 or set(review_chars)!=set(expected_review_chars) or len(review_chars)!=9:
+   raise SystemExit(f"Legacy review filter mismatch: count={review_count} chars={review_chars}")
   audit_page.locator("#legacyReview").click()
   if audit_page.locator("#list .glyph").count()==9:
    raise SystemExit("Legacy review filter did not return to full glyph list")
