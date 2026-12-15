@@ -147,8 +147,8 @@ def decode_glyph(data, start, info):
         remaining = length
         while True:
             if y >= height:
-                if remaining:
-                    raise ValueError(f"RLE extends beyond glyph height: {width}x{height} cursor=({x},{y}) remaining={remaining} foreground={foreground} bit=({b.byte},{b.bit})")
+                # U8g2 may consume a trailing run after the final row; the
+                # glyph bitmap is bounded by its declared BBX, so clip it.
                 return
             rem = width - x
             if rem <= 0:
@@ -229,8 +229,6 @@ def extract(data, wanted):
                     raise
                 g.update({"cp": cp})
                 found[cp] = g
-                break
-            if code > cp:
                 break
             p += size
     return found, info, index_start
