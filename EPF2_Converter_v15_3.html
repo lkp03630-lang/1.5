@@ -35,7 +35,7 @@ function parseAnnotationDocument(doc,fileName){
  if(!doc.source)throw new Error('标注文件缺少原始字体文件名');
  const grouped=new Map(),seen=new Set();
  for(const item of doc.annotations){
-  const m=String(item.codepoint||'').match(/^U\\+([0-9A-F]{4,6})$/i),cp=m?parseInt(m[1],16):NaN;
+  const m=String(item.codepoint||'').match(/^U\+([0-9A-F]{4,6})$/i),cp=m?parseInt(m[1],16):NaN;
   if(!Number.isInteger(cp)||cp<0||cp>0x10ffff||String.fromCodePoint(cp)!==item.char)throw new Error('标注码点与汉字不匹配：'+JSON.stringify(item));
   if(!Number.isInteger(item.x)||!Number.isInteger(item.y)||item.x<0||item.y<0)throw new Error('标注坐标必须是非负整数：'+JSON.stringify(item));
   if(!['add','del','extra'].includes(item.action))throw new Error('未知标注动作：'+item.action);
