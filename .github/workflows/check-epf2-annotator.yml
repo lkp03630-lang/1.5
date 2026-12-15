@@ -1,0 +1,51 @@
+name: Check EPF2 annotator
+
+on:
+  push:
+    paths:
+      - "epf2-font-debug/EPF2_GB2312_Batch_Annotator.html"
+      - ".github/workflows/check-epf2-annotator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-safeguards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract inline JavaScript and check syntax
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("epf2-font-debug/EPF2_GB2312_Batch_Annotator.html")
+          html = p.read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html, re.I)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected exactly one inline script, found {len(scripts)}")
+          pathlib.Path("/tmp/annotator.js").write_text(scripts[0], encoding="utf-8")
+          print("INLINE_SCRIPT_BYTES", len(scripts[0].encode("utf-8")))
+          PY
+          node --check /tmp/annotator.js
+      - name: Check annotation coordinate safeguards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("epf2-font-debug/EPF2_GB2312_Batch_Annotator.html").read_text(encoding="utf-8")
+          checks = {
+              "only mono panel is editable": "if(kind==='mono'&&editable)" in s,
+              "reference panel is read-only": "drawMatrix(p4,wqy,cp,'reference')" in s,
+              "missing/extra pixel comparison": "function compareGlyphBits(actual,expected)" in s,
+              "geometry mismatch locks edits": "坐标不匹配，已锁定标注" in s,
+              "red missing-pixel marker": ".cell.diff-missing" in s,
+              "purple extra-pixel marker": ".cell.diff-extra" in s,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL"), name)
+          if not all(checks.values()):
+              raise SystemExit("Annotator safeguard regression detected")
+          PY
