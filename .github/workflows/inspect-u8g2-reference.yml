@@ -80,10 +80,9 @@ jobs:
           from extract_wqy_u8g2_16px import c_array, ARCHIVE, SOURCE, SYMBOL
           with zipfile.ZipFile(ARCHIVE) as z:
               source = z.read(SOURCE).decode("utf-8")
-          pattern = r"const\\s+uint8_t\\s+" + re.escape(SYMBOL) + r"\\s*\\[\\s*(\\d+)\\s*\\][^=]*="
+          pattern = r"const\s+uint8_t\s+" + re.escape(SYMBOL) + r"\s*\[\s*(\d+)\s*\][^=]*="
           m = re.search(pattern, source, re.S)
-          if not m:
-              raise SystemExit("C declaration not found for GCC comparison")
+          if not m: raise SystemExit("C declaration not found for GCC comparison")
           i, in_string, escaped = m.end(), False, False
           while i < len(source):
               ch = source[i]
@@ -98,15 +97,14 @@ jobs:
           if i >= len(source): raise SystemExit("C initializer terminator missing")
           declared = int(m.group(1))
           initializer = source[m.end():i]
-          csrc = '#include <stdint.h>\\n#include <stdio.h>\\nconst uint8_t font[' + str(declared) + '] = ' + initializer + ';\\nint main(void){return fwrite(font,1,sizeof(font),stdout)==sizeof(font)?0:1;}\\n'
+          csrc = '#include <stdint.h>\n#include <stdio.h>\nconst uint8_t font[' + str(declared) + '] = ' + initializer + ';\nint main(void){return fwrite(font,1,sizeof(font),stdout)==sizeof(font)?0:1;}\n'
           with tempfile.TemporaryDirectory() as td:
               src = pathlib.Path(td)/"font.c"
               exe = pathlib.Path(td)/"font"
               out = pathlib.Path(td)/"font.bin"
               src.write_text(csrc)
               subprocess.run(["gcc", str(src), "-o", str(exe)], check=True)
-              with out.open("wb") as fp:
-                  subprocess.run([str(exe)], stdout=fp, check=True)
+              with out.open("wb") as fp: subprocess.run([str(exe)], stdout=fp, check=True)
               gcc_bytes = out.read_bytes()
           py_bytes = c_array(source, SYMBOL)
           print("DECLARED_BYTES", declared, "GCC_BYTES", len(gcc_bytes), "PYTHON_BYTES", len(py_bytes))
