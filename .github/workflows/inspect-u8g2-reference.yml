@@ -4,6 +4,7 @@ on:
     paths:
       - "epf2-font-debug/u8g2_wqy-master.zip"
       - ".github/workflows/inspect-u8g2-reference.yml"
+      - "epf2-font-debug/tools/extract_wqy_bdf_reference.py"
   workflow_dispatch:
 permissions:
   contents: read
@@ -69,3 +70,12 @@ jobs:
               for row in rows:
                   print(row.replace("1", "#").replace("0", "."))
           PY
+
+      - name: Build GB2312 BDF reference JSON
+        run: python3 epf2-font-debug/tools/extract_wqy_bdf_reference.py
+      - name: Upload reference data for annotator
+        uses: actions/upload-artifact@v4
+        with:
+          name: u8g2-wqy-gb2312-13px-reference
+          path: epf2-font-debug/u8g2_wqy_gb2312_13px.json
+          if-no-files-found: error
