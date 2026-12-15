@@ -23,7 +23,7 @@
 - **16px BDF**：来自 `wenquanyi_12pt.bdf`，6763 个 GB2312 字形。
 - **16px U8g2 压缩验证版**：从 `u8g2_font_wqy16_t_gb2312` 原始 C 数组恢复，6763 个字形；每个字形都通过原始 BDF 的 BBX 坐标还原后逐点完全匹配。
 
-三种 JSON 都可在标注器同一个「文泉驿 BDF 参考 JSON（13px/16px）」输入框中载入。第四栏会自动标明参考类型。当前四栏分别为 OTF 原字、FreeType 灰度、EPF2 实际输出、文泉驿参考点阵。不同字体的字面尺寸和 BBX 不同，比较时不得擅自平移或缩放原始点阵坐标。
+三种 JSON 都可在标注器同一个「文泉驿参考 JSON（13px/16px，BDF或U8g2压缩）」输入框中载入。第四栏会自动标明参考类型。当前四栏分别为 OTF 原字、FreeType 灰度、EPF2 实际输出、文泉驿参考点阵。不同字体的字面尺寸和 BBX 不同，比较时不得擅自平移或缩放原始点阵坐标。
 
 [下载最新运行的 16px U8g2 压缩验证版 artifact](https://github.com/lkp03630-lang/1.5/actions/runs/49563268479)，artifact 名称为 `u8g2-wqy-gb2312-16px-verified-compressed`。解压后选择 `u8g2_wqy_gb2312_16px_verified.json`。
 同一运行也提供 `wqy-bdf-gb2312-16px-reference` 和 `u8g2-wqy-gb2312-13px-reference` 两个 BDF 参考 artifact。
