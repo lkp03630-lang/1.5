@@ -40,6 +40,17 @@ try:
   (AUDIT/"wasm_freetype_reference.json").write_text(json.dumps(refs,separators=(",",":")),encoding="utf-8")
   import subprocess
   subprocess.run(["python3",str(ROOT/"epf2-font-debug"/"tools"/"map_vlw_annotations.py"),"--vlw",str(ROOT/"epf2-font-debug"/"NotoSerifCJK_16.vlw"),"--annotations",str(ROOT/"epf2-font-debug"/"EPF2_glyph_annotations.json"),"--reference",str(AUDIT/"wasm_freetype_reference.json"),"--out",str(AUDIT/"annotation_coordinate_candidates.csv")],check=True)
+  # Guard against accidental coordinate transfer from legacy VLW annotations.
+  import csv
+  with (AUDIT/"annotation_coordinate_candidates.csv").open(encoding="utf-8-sig",newline="") as handle:
+   candidate_rows=list(csv.DictReader(handle))
+  if not candidate_rows: raise SystemExit("Legacy annotation review report is empty")
+  for row in candidate_rows:
+   if row["coordinate_transfer"]!="FORBIDDEN_NOT_PERFORMED" or row["annotation_status"]!="LEGACY_REFERENCE_ONLY_REQUIRES_VISUAL_REVIEW" or row["auto_applied"]!="0":
+    raise SystemExit("Unsafe legacy annotation transfer detected: "+str(row))
+   if row["new_reference_present"]=="True" and (not row["new_width"] or not row["new_height"]):
+    raise SystemExit("Missing new glyph geometry in legacy annotation review: "+str(row))
+  print(f"LEGACY_ANNOTATION_GUARD=PASS rows={len(candidate_rows)} auto_applied=0 coordinate_transfer=forbidden")
   print(f"WASM_REFERENCE=PASS glyphs={len(refs)} present={sum(not x.get('missing',False) for x in refs)}")
   # Browser smoke test the actual batch annotator, including the 6763-character
   # generation path and a real annotation JSON download.
