@@ -58,5 +58,5 @@ jobs:
               w, h, bx, by, rows = g
               print(f"BBX={w}x{h} offset=({bx},{by})")
               for row in rows:
-                  print(row.replace("0", "#").replace("1", "."))
+                  print(row.replace("1", "#").replace("0", "."))
           PY
