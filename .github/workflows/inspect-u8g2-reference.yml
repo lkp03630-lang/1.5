@@ -147,6 +147,39 @@ jobs:
               print("ANOMALY_CONTEXT", p, gcc_bytes[p:p+32].hex())
           PY
 
+      - name: Probe zero-length U8g2 glyph record boundary
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import sys, zipfile
+          sys.path.insert(0, "epf2-font-debug/tools")
+          from extract_wqy_u8g2_16px import c_array, decode_glyph, ARCHIVE, SOURCE, SYMBOL
+          with zipfile.ZipFile(ARCHIVE) as z:
+              source = z.read(SOURCE).decode("utf-8")
+          data = c_array(source, SYMBOL)
+          info = list(data[:23])
+          p = 51241
+          print("ZERO_RECORD", p, data[p:p+48].hex(), "codepoint", hex(int.from_bytes(data[p:p+2],"big")), "size", data[p+2])
+          try:
+              g = decode_glyph(data, p+3, info)
+              print("ZERO_RECORD_PAYLOAD_DECODE", (g["w"],g["h"],g["x"],g["y"],g["adv"]))
+              for row in g["rows"]: print(row)
+          except Exception as exc:
+              print("ZERO_RECORD_PAYLOAD_ERROR", repr(exc))
+          for delta in range(3, 257):
+              q = p + delta
+              if q + 3 > len(data): break
+              cp = int.from_bytes(data[q:q+2], "big")
+              size = data[q+2]
+              if cp and size >= 3 and q+size <= len(data):
+                  try:
+                      g = decode_glyph(data, q+3, info)
+                      if 0 < g["w"] <= 18 and 0 < g["h"] <= 18:
+                          print("PLAUSIBLE_NEXT_RECORD", "delta",delta,"offset",q,"cp",hex(cp),"size",size,"bbx",(g["w"],g["h"],g["x"],g["y"]))
+                  except Exception:
+                      pass
+          PY
+
       - name: Build GB2312 BDF reference JSON
         run: python3 epf2-font-debug/tools/extract_wqy_bdf_reference.py
       - name: Build native-size 16px WQY BDF reference JSON
