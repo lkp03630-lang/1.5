@@ -148,7 +148,7 @@ def decode_glyph(data, start, info):
         while True:
             if y >= height:
                 if remaining:
-                    raise ValueError("RLE extends beyond glyph height")
+                    raise ValueError(f"RLE extends beyond glyph height: {width}x{height} cursor=({x},{y}) remaining={remaining} foreground={foreground} bit=({b.byte},{b.bit})")
                 return
             rem = width - x
             if rem <= 0:
