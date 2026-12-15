@@ -47,6 +47,15 @@ jobs:
                   except ValueError:
                       rows.append("?" * w)
               glyphs[cp] = (w, h, bx, by, rows)
+          with zipfile.ZipFile(archive) as z:
+              header = z.read("u8g2_wqy-master/src/u8g2_wqy.h").decode("utf-8", "replace")
+              source = z.read("u8g2_wqy-master/src/u8g2_font_wqy.c").decode("utf-8", "replace")
+          print("\n===== U8G2 HEADER =====\n", header[:5000])
+          for token in ("u8g2_font_wqy16_t_gb2312", "u8g2_font_wqy16_t_chinese1"):
+              pos = source.find(token)
+              print(f"\n===== SOURCE SYMBOL {token} pos={pos} =====")
+              if pos >= 0:
+                  print(source[max(0, pos-500):pos+1200])
           print("BDF_GLYPHS_PARSED", len(glyphs))
           for ch in "测中国文":
               cp = ord(ch)
