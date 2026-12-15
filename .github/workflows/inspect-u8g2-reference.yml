@@ -89,7 +89,7 @@ jobs:
               ch = source[i]
               if in_string:
                   if escaped: escaped = False
-                  elif ch == "\\\\": escaped = True
+                  elif ch == "\\": escaped = True
                   elif ch == '"': in_string = False
               else:
                   if ch == '"': in_string = True
