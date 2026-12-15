@@ -24,7 +24,7 @@ jobs:
           import pathlib, re
           p = pathlib.Path("epf2-font-debug/EPF2_GB2312_Batch_Annotator.html")
           html = p.read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html, re.I)
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.I | re.S)
           if len(scripts) != 1:
               raise SystemExit(f"Expected exactly one inline script, found {len(scripts)}")
           pathlib.Path("/tmp/annotator.js").write_text(scripts[0], encoding="utf-8")
