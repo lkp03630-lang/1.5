@@ -70,6 +70,84 @@ try:
   if len(exported.get("annotations",[]))!=1:
    raise SystemExit("Annotation JSON smoke test failed")
   print("BATCH_ANNOTATOR_SMOKE=PASS "+status+" actual_epf2=loaded export_annotations=1")
+  # Verify that exported annotations can be imported by the converter and
+  # change only the requested bits, preserving glyph geometry and coordinates.
+  candidate=None
+  for ref in refs:
+   if ref.get("missing"): continue
+   w,h=ref["w"],ref["h"]; stride=(w+7)//8
+   zeros=[];ones=[]
+   for y in range(h):
+    for x in range(w):
+     bit=bool(ref["bits"][y*stride+(x>>3)] & (0x80>>(x&7)))
+     (ones if bit else zeros).append((x,y))
+   if zeros and len(ones)>=2:
+    candidate=(ref,zeros[0],ones[0],ones[-1]);break
+  if candidate is None: raise SystemExit("No glyph suitable for annotation patch smoke test")
+  ref,add_xy,del_xy,extra_xy=candidate;cp=ref["cp"]
+  patch_doc={"format":"EPF2-glyph-annotation-v2","source":FONT.name,"threshold":100,
+   "coordinateSystem":"FreeType makeGlyph cropped bitmap top-left, x/y zero-based; no glyph repositioning",
+   "annotations":[
+    {"codepoint":f"U+{cp:04X}","char":chr(cp),"x":add_xy[0],"y":add_xy[1],"action":"add"},
+    {"codepoint":f"U+{cp:04X}","char":chr(cp),"x":del_xy[0],"y":del_xy[1],"action":"del"},
+    {"codepoint":f"U+{cp:04X}","char":chr(cp),"x":extra_xy[0],"y":extra_xy[1],"action":"extra"}]}
+  patch_json=ROOT/"EPF2_annotation_patch_smoke.json"
+  patch_json.write_text(json.dumps(patch_doc,ensure_ascii=False,indent=2),encoding="utf-8")
+  patch_page=browser.new_page(accept_downloads=True)
+  patch_page.goto("http://127.0.0.1:8765/EPF2_Converter_v15_3_ready.html",wait_until="load")
+  patch_page.locator("#font").set_input_files(str(FONT))
+  for selector in ("#common","#cjk","#extA","#compat","#extB"):
+   patch_page.locator(selector).uncheck()
+  patch_page.locator("#ranges").fill(f"{cp:X}-{cp:X}")
+  patch_page.locator("#annotationsFile").set_input_files(str(patch_json))
+  patch_page.wait_for_function("document.querySelector('#annotationStatus').textContent.includes('已载入')")
+  with patch_page.expect_download(timeout=120000) as patched_download:
+   patch_page.locator("#go").click()
+   patch_page.wait_for_function("document.querySelector('#log').textContent.includes('转换完成') || document.querySelector('#log').textContent.includes('转换未完成')",timeout=120000)
+  patched_download.value.save_as(str(ROOT/"EPF2_annotation_patch_smoke.epf"))
+  patch_log=patch_page.locator("#log").inner_text()
+  if "人工标注：3 条，实际改变 3 个像素" not in patch_log:
+   raise SystemExit("Annotation application log mismatch: "+patch_log)
+  def read_glyph(path, codepoint):
+   data=path.read_bytes();count=int.from_bytes(data[12:16],"little")
+   for i in range(count):
+    p=32+i*24;cur=int.from_bytes(data[p:p+4],"little")
+    if cur==codepoint:
+     off=int.from_bytes(data[p+4:p+8],"little");ln=int.from_bytes(data[p+8:p+12],"little")
+     w=int.from_bytes(data[p+12:p+14],"little");h=int.from_bytes(data[p+14:p+16],"little")
+     adv=int.from_bytes(data[p+16:p+18],"little",signed=True);bx=int.from_bytes(data[p+18:p+20],"little",signed=True);by=int.from_bytes(data[p+20:p+22],"little",signed=True)
+     return {"w":w,"h":h,"adv":adv,"bx":bx,"by":by,"bits":data[off:off+ln]}
+   raise SystemExit(f"Missing expected glyph U+{codepoint:04X}")
+  base_g=read_glyph(OUT,cp);patched_g=read_glyph(ROOT/"EPF2_annotation_patch_smoke.epf",cp)
+  if any(base_g[k]!=patched_g[k] for k in ("w","h","adv","bx","by")):
+   raise SystemExit("Annotation patch changed glyph geometry or advance")
+  def bit_at(g,x,y):
+   return bool(g["bits"][y*((g["w"]+7)//8)+(x>>3)] & (0x80>>(x&7)))
+  if not bit_at(patched_g,*add_xy) or bit_at(patched_g,*del_xy) or bit_at(patched_g,*extra_xy):
+   raise SystemExit("Serialized EPF2 bits do not match the three requested annotations")
+  if sum(a!=b for a,b in zip(base_g["bits"],patched_g["bits"]))!=3:
+   raise SystemExit("Annotation patch modified pixels outside the requested coordinates")
+  print(f"ANNOTATION_APPLY_SMOKE=PASS cp=U+{cp:04X} add=1 del=1 extra=1 geometry=unchanged changed_bits=3")
+  patch_page.close()
+  # Out-of-bounds annotations must fail closed instead of expanding or moving glyphs.
+  bad_doc=dict(patch_doc);bad_doc["annotations"]=[dict(patch_doc["annotations"][0],x=ref["w"])]
+  bad_json=ROOT/"EPF2_annotation_bounds_smoke.json"
+  bad_json.write_text(json.dumps(bad_doc,ensure_ascii=False),encoding="utf-8")
+  bad_page=browser.new_page()
+  bad_page.goto("http://127.0.0.1:8765/EPF2_Converter_v15_3_ready.html",wait_until="load")
+  bad_page.locator("#font").set_input_files(str(FONT))
+  for selector in ("#common","#cjk","#extA","#compat","#extB"): bad_page.locator(selector).uncheck()
+  bad_page.locator("#ranges").fill(f"{cp:X}-{cp:X}")
+  bad_page.locator("#annotationsFile").set_input_files(str(bad_json))
+  bad_page.wait_for_function("document.querySelector('#annotationStatus').textContent.includes('已载入')")
+  bad_page.locator("#go").click()
+  bad_page.wait_for_function("document.querySelector('#log').textContent.includes('转换未完成')",timeout=120000)
+  if "标注坐标越界" not in bad_page.locator("#log").inner_text():
+   raise SystemExit("Out-of-bounds annotation was not rejected")
+  print("ANNOTATION_BOUNDS_SMOKE=PASS out_of_bounds=rejected glyph_geometry=not_expanded")
+  patch_json.unlink(missing_ok=True);bad_json.unlink(missing_ok=True)
+  (ROOT/"EPF2_annotation_patch_smoke.epf").unlink(missing_ok=True)
+  bad_page.close()
   browser.close()
  data=OUT.read_bytes()
  if data[:4]!=b"EPF2": raise SystemExit("Invalid EPF2 magic")
