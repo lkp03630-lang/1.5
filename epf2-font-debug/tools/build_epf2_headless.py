@@ -70,6 +70,17 @@ try:
   actual_label=audit_page.locator("#list .glyph:first-child .panels .panel:nth-child(3) .cap").inner_text()
   if "EPF2 文件实际输出点阵" not in actual_label:
    raise SystemExit("Annotator did not display serialized EPF2 glyph: "+actual_label)
+  # The legacy review filter must show exactly the eight annotated characters
+  # that belong to GB2312; 硹 (U+7879) is outside this character set.
+  audit_page.locator("#legacyReview").click()
+  review_count=audit_page.locator("#list .glyph").count()
+  review_text=audit_page.locator("#list").inner_text()
+  if review_count!=8 or not all(ch in review_text for ch in "体人国横测读贝间"):
+   raise SystemExit(f"Legacy review filter mismatch: count={review_count} text={review_text}")
+  audit_page.locator("#legacyReview").click()
+  if audit_page.locator("#list .glyph").count()==8:
+   raise SystemExit("Legacy review filter did not return to full glyph list")
+  print("LEGACY_REVIEW_FILTER=PASS glyphs=8 excluded_non_gb2312=U+7879")
   first_cell=audit_page.locator("#list .glyph:first-child .panels .panel:nth-child(3) .cell").first
   first_cell.click()
   with audit_page.expect_download(timeout=30000) as annotation_download:
