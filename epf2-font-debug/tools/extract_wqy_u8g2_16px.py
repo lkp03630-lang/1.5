@@ -240,7 +240,7 @@ def main():
         source = z.read(SOURCE).decode("utf-8")
     data = c_array(source, SYMBOL)
     wanted = gb2312_codepoints()
-    index_start = HEADER_SIZE + ((data[21] << 8) | data[22])
+    index_start = HEADER_SIZE + ((data[21] << 8) | data[22]) + 1
     print("INDEX_START", index_start)
     b1 = index_start + ((data[index_start] << 8) | data[index_start+1])
     b2 = b1 + ((data[index_start+4] << 8) | data[index_start+5])
