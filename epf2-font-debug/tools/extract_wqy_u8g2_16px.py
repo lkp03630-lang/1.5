@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Extract real 16px glyphs from u8g2_wqy's compressed font using U8g2's bit/RLE format."""
-import ast
 import json
 import pathlib
 import re
@@ -238,34 +237,13 @@ def main():
         source = z.read(SOURCE).decode("utf-8")
     data = c_array(source, SYMBOL)
     wanted = gb2312_codepoints()
-    index_start = HEADER_SIZE + ((data[21] << 8) | data[22]) + 1
-    print("INDEX_START", index_start)
-    b1 = index_start + ((data[index_start] << 8) | data[index_start+1])
-    b2 = b1 + ((data[index_start+4] << 8) | data[index_start+5])
-    print("BLOCK1", b1, data[b1:b1+32].hex())
-    print("BLOCK2", b2, data[b2:b2+32].hex())
-    alt2 = index_start + ((data[index_start+4] << 8) | data[index_start+5])
-    print("BLOCK2_ALT_ABSOLUTE", alt2, data[alt2:alt2+32].hex())
-    p = b2
-    for n in range(8):
-        code = (data[p] << 8) | data[p+1]
-        size = data[p+2]
-        payload = data[p+3:p+3+8]
-        print("REC2", n, hex(code), size, payload.hex())
-        p += size
-    for shift in range(4):
-        t = index_start + shift
-        rel = (data[t] << 8) | data[t+1]
-        last = (data[t+2] << 8) | data[t+3]
-        pos = t + rel
-        print("SHIFT", shift, "head", data[t:t+12].hex(), "rel", rel, "last", hex(last), "blockpos", pos, "block", data[pos:pos+16].hex())
     glyphs, info, index_start = extract(data, wanted)
     missing = sorted(wanted - set(glyphs))
     payload = {
         "format": "U8G2-WQY-16px-reference-v1",
         "font": SYMBOL,
         "source": SOURCE,
-        "decoder": "U8g2 compressed font bit/RLE format; 23-byte font header and Unicode block index",
+        "decoder": "Experimental U8g2 compressed font bit/RLE decoder; not validated for complete coverage",
         "header": {
             "glyph_count": info[0], "bbx_mode": info[1],
             "bits_per_0": info[2], "bits_per_1": info[3],
