@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build EPF2 and export the exact in-browser WASM FreeType glyph reference."""
-import hashlib, http.server, json, os, pathlib, threading
+import hashlib, http.server, json, os, pathlib, tempfile, threading
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 HTML=ROOT/"EPF2_Converter_v15_3_ready.html"
@@ -145,6 +145,20 @@ try:
   if "标注坐标越界" not in bad_page.locator("#log").inner_text():
    raise SystemExit("Out-of-bounds annotation was not rejected")
   print("ANNOTATION_BOUNDS_SMOKE=PASS out_of_bounds=rejected glyph_geometry=not_expanded")
+  # A different font with the same filename must not accept the annotation file.
+  mismatch_dir=pathlib.Path(tempfile.mkdtemp(prefix="epf2-font-mismatch-"))
+  mismatch_font=mismatch_dir/FONT.name
+  mismatch_font.write_bytes(FONT.read_bytes()+b"\0")
+  mismatch_page=browser.new_page()
+  mismatch_page.goto("http://127.0.0.1:8765/EPF2_Converter_v15_3_ready.html",wait_until="load")
+  mismatch_page.locator("#font").set_input_files(str(mismatch_font))
+  mismatch_page.locator("#annotationsFile").set_input_files(str(patch_json))
+  mismatch_page.wait_for_function("document.querySelector('#annotationStatus').textContent.includes('导入失败')",timeout=30000)
+  if "SHA-256 不匹配" not in mismatch_page.locator("#annotationStatus").inner_text():
+   raise SystemExit("Same-name font with different bytes was not rejected")
+  print("ANNOTATION_FONT_HASH_SMOKE=PASS same_name_different_bytes=rejected")
+  mismatch_page.close()
+  mismatch_font.unlink(missing_ok=True);mismatch_dir.rmdir()
   patch_json.unlink(missing_ok=True);bad_json.unlink(missing_ok=True)
   (ROOT/"EPF2_annotation_patch_smoke.epf").unlink(missing_ok=True)
   bad_page.close()
