@@ -237,17 +237,13 @@ def main():
     data = c_array(source, SYMBOL)
     wanted = gb2312_codepoints()
     index_start = HEADER_SIZE + ((data[21] << 8) | data[22])
-    print("INDEX_START", index_start, "INDEX_HEAD", data[index_start:index_start+64].hex())
-    t = index_start
-    block = index_start
-    for n in range(32):
+    print("INDEX_START", index_start)
+    for shift in range(4):
+        t = index_start + shift
         rel = (data[t] << 8) | data[t+1]
         last = (data[t+2] << 8) | data[t+3]
-        block += rel
-        print("JUMP", n, "rel", rel, "last", hex(last), "block", block, "head", data[block:block+8].hex())
-        t += 4
-        if last == 0xffff:
-            break
+        pos = t + rel
+        print("SHIFT", shift, "head", data[t:t+12].hex(), "rel", rel, "last", hex(last), "blockpos", pos, "block", data[pos:pos+16].hex())
     glyphs, info, index_start = extract(data, wanted)
     missing = sorted(wanted - set(glyphs))
     payload = {
