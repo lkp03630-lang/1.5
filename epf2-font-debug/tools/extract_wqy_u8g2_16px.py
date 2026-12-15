@@ -242,6 +242,17 @@ def main():
     wanted = gb2312_codepoints()
     index_start = HEADER_SIZE + ((data[21] << 8) | data[22])
     print("INDEX_START", index_start)
+    b1 = index_start + ((data[index_start] << 8) | data[index_start+1])
+    b2 = b1 + ((data[index_start+4] << 8) | data[index_start+5])
+    print("BLOCK1", b1, data[b1:b1+32].hex())
+    print("BLOCK2", b2, data[b2:b2+32].hex())
+    p = b2
+    for n in range(8):
+        code = (data[p] << 8) | data[p+1]
+        size = data[p+2]
+        payload = data[p+3:p+3+8]
+        print("REC2", n, hex(code), size, payload.hex())
+        p += size
     for shift in range(4):
         t = index_start + shift
         rel = (data[t] << 8) | data[t+1]
