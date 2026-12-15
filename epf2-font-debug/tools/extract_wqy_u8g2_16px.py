@@ -28,13 +28,35 @@ def gb2312_codepoints():
 def c_array(source, symbol):
     m = re.search(
         r"const\s+uint8_t\s+" + re.escape(symbol) +
-        r"\s*\[\s*(\d+)\s*\][^=]*=\s*(.*?);",
+        r"\s*\[\s*(\d+)\s*\][^=]*=",
         source, re.S
     )
     if not m:
         raise ValueError("C array not found: " + symbol)
     declared = int(m.group(1))
-    literals = re.findall(r'"(?:\\.|[^"\\])*"', m.group(2))
+    # Stop only at a semicolon outside C string literals; font strings may contain ';'.
+    i = m.end()
+    start = i
+    in_string = False
+    escaped = False
+    while i < len(source):
+        ch = source[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        else:
+            if ch == '"':
+                in_string = True
+            elif ch == ';':
+                break
+        i += 1
+    if i >= len(source):
+        raise ValueError("unterminated C array initializer: " + symbol)
+    literals = re.findall(r'"(?:\\.|[^"\\])*"', source[start:i])
     if not literals:
         raise ValueError("No C string literals found for " + symbol)
     data = b"".join(ast.literal_eval(x).encode("latin1") for x in literals)
