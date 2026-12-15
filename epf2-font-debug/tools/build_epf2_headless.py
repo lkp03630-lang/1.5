@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build EPF2 and export the exact in-browser WASM FreeType glyph reference."""
-import http.server, json, os, pathlib, threading
+import hashlib, http.server, json, os, pathlib, threading
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 HTML=ROOT/"EPF2_Converter_v15_3_ready.html"
@@ -85,7 +85,7 @@ try:
     candidate=(ref,zeros[0],ones[0],ones[-1]);break
   if candidate is None: raise SystemExit("No glyph suitable for annotation patch smoke test")
   ref,add_xy,del_xy,extra_xy=candidate;cp=ref["cp"]
-  patch_doc={"format":"EPF2-glyph-annotation-v2","source":FONT.name,"threshold":100,
+  patch_doc={"format":"EPF2-glyph-annotation-v2","source":FONT.name,"sourceSha256":hashlib.sha256(FONT.read_bytes()).hexdigest(),"threshold":100,
    "coordinateSystem":"FreeType makeGlyph cropped bitmap top-left, x/y zero-based; no glyph repositioning",
    "annotations":[
     {"codepoint":f"U+{cp:04X}","char":chr(cp),"x":add_xy[0],"y":add_xy[1],"action":"add"},
