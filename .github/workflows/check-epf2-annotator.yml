@@ -43,6 +43,7 @@ jobs:
               "geometry mismatch locks edits": "坐标不匹配，已锁定标注" in s,
               "red missing-pixel marker": ".cell.diff-missing" in s,
               "purple extra-pixel marker": ".cell.diff-extra" in s,
+              "weak coverage candidates are review-only": "function countWeakCoverageCandidates(g)" in s and "Alpha 48–100，仅供复核，不等同缺笔" in s,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL"), name)
