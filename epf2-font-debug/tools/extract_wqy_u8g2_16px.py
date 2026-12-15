@@ -60,6 +60,9 @@ def c_array(source, symbol):
     if not literals:
         raise ValueError("No C string literals found for " + symbol)
     data = b"".join(ast.literal_eval(x).encode("latin1") for x in literals)
+    # C adds one implicit NUL terminator to the adjacent string literals.
+    if len(data) == declared - 1:
+        data += b"\\0"
     if len(data) != declared:
         raise ValueError(f"{symbol}: declared {declared} bytes, decoded {len(data)}")
     return data
