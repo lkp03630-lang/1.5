@@ -202,6 +202,33 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
   return true;
 }
 
+int WqyEpf2Font::measureUtf8(U8G2_FOR_ADAFRUIT_GFX &fallback, const char *text) {
+  if (!text) return 0;
+  const uint8_t *p = (const uint8_t *)text;
+  int width = 0;
+  while (*p) {
+    uint8_t bytes = 1;
+    const int32_t cp = decodeUtf8(p, bytes);
+    if (cp >= 0 && cp < 0x80) {
+      char ascii[2] = { (char)*p, 0 };
+      const int glyphWidth = fallback.getUTF8Width(ascii);
+      width += glyphWidth > 0 ? glyphWidth : 8;
+    } else {
+      GlyphEntry glyph;
+      if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
+        width += glyph.advance;
+      } else {
+        char fallbackText[5] = { 0, 0, 0, 0, 0 };
+        for (uint8_t i = 0; i < bytes && i < 4; ++i) fallbackText[i] = (char)p[i];
+        const int fallbackWidth = fallback.getUTF8Width(fallbackText);
+        width += fallbackWidth > 0 ? fallbackWidth : 16;
+      }
+    }
+    p += bytes;
+  }
+  return width;
+}
+
 int WqyEpf2Font::drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallback,
                           const char *text, int16_t x, int16_t baseline) {
   if (!text) return x;
