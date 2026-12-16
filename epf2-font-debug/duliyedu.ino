@@ -102,11 +102,11 @@ static bool displayMenuBackendAvailable(EpaperDriverId driverId) {
          driverId == EpaperDriverId::GxEPD2_420_M01;
 }
 static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
-  static const EpaperPanelDriverRelation* items[16];
+  static const EpaperPanelDriverRelation* items[24];
   count = 0;
   uint8_t relationCount = 0;
   const EpaperPanelDriverRelation* all = epaperPanelDriverRelations(relationCount);
-  for (uint8_t i = 0; i < relationCount && count < 16; ++i) {
+  for (uint8_t i = 0; i < relationCount && count < 24; ++i) {
     if (displayMenuBackendAvailable(all[i].driverId)) items[count++] = &all[i];
   }
   for (uint8_t i = 0; i < epaperExternalRelationCount() && count < 16; ++i) {
