@@ -44,14 +44,16 @@ struct DisplayRegistryEntry {
   uint16_t panelId;
   DisplayDriverId driverId;
   DisplaySize size;
-  DisplayColor color;
+  DisplayColor physicalPanelColor;
+  DisplayDriverApiColor driverApiColor;
+  DisplayRenderingScope renderingScope;
   uint16_t width;
   uint16_t visibleWidth;
   uint16_t height;
   CompatibilityLevel level;
   bool hasPartialUpdate;       // Driver-class declaration only
   bool hasFastPartialUpdate;   // Driver-class declaration only
-  DisplayPairCapabilities pairCapabilities; // Validated for this exact panel+driver edge
+  DisplayPairCapabilities pairCapabilities; // Validated for this exact panel+driver+render path
   bool hardwareVerified;
 };
 
@@ -68,3 +70,12 @@ struct DisplayRegistryEntry {
 // corresponding GxEPD2_BW / GxEPD2_3C / GxEPD2_4C wrapper.
 // Do not try to return unlike template types from one C++ function; use a
 // common virtual adapter or a tagged union of adapter pointers.
+
+
+// Important integration rule:
+// - HANSHU_290_3C + T94/T94_V2: physicalPanelColor=ThreeColor,
+//   driverApiColor=BW, renderingScope=MonochromeOnColorPanel;
+//   pair capabilities disable partial refresh, so this pair is full-only.
+// - A genuine BW panel using the same BW driver has its OWN registry edge and
+//   pairCapabilities. Its validated partial refresh remains enabled.
+// Never use a global "if driver is BW then disable partial" condition.
