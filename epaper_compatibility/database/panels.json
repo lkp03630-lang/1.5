@@ -26,6 +26,42 @@
       "fpc_revision": null,
       "evidence": "user_reported",
       "notes": "用户明确确认该实物为2.9英寸黑白屏，且T5与T5D驱动均可用；刷新能力尚未逐项确认。"
+    },
+    {
+      "panel_id": "GDEH0154D67_BW",
+      "display_name": "GDEH0154D67 1.54英寸黑白屏",
+      "brand": "Good Display",
+      "size_inch": "1.54",
+      "physical_color": "bw",
+      "resolution": "200x200",
+      "panel_code": "GDEH0154D67",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_154_D67；本项目固件已加入后端，未做实屏验证。"
+    },
+    {
+      "panel_id": "GDEM0213B74_BW",
+      "display_name": "GDEM0213B74 2.13英寸黑白屏",
+      "brand": "Good Display",
+      "size_inch": "2.13",
+      "physical_color": "bw",
+      "resolution": "122x250 (driver width 128)",
+      "panel_code": "GDEM0213B74",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_213_B74；本项目固件已加入后端，未做实屏验证。"
+    },
+    {
+      "panel_id": "GDEW042T2_BW",
+      "display_name": "GDEW042T2 4.2英寸黑白屏",
+      "brand": "Good Display",
+      "size_inch": "4.2",
+      "physical_color": "bw",
+      "resolution": "400x300",
+      "panel_code": "GDEW042T2",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_420；本项目固件已加入后端，未做实屏验证。"
     }
   ]
 }
