@@ -1160,6 +1160,7 @@ void displayFileList() {
 
         u8g2Fonts.setForegroundColor(GxEPD_BLACK);
         u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+        // 16px monochrome glyphs keep the three-column cards readable without SD bitmap loads.
         drawReaderIcon16(classifyFileIcon(displayStr, fullPath, isDir),
                          x + 4, y + (cardH - 16) / 2);
 
