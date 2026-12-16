@@ -42,11 +42,20 @@ struct DisplayPairCapabilities {
 // Unknown is deliberately treated as unavailable. Color panels do not inherit
 // the B/W policy; partial modes require explicit pair-specific validation.
 inline DisplayRefreshMode resolveRefreshMode(
-    const DisplayPairCapabilities& pair) {
-  if (pair.fastPartialRefresh == CapabilityState::Supported)
+    const DisplayPairCapabilities& pair,
+    bool driverHasPartialUpdate,
+    bool driverHasFastPartialUpdate) {
+  // Both sides must agree: the driver exposes the API and this exact
+  // panel+driver pair has evidence that the refresh mode actually works.
+  if (driverHasPartialUpdate &&
+      driverHasFastPartialUpdate &&
+      pair.fastPartialRefresh == CapabilityState::Supported)
     return DisplayRefreshMode::FastDifferential;
-  if (pair.partialRefresh == CapabilityState::Supported)
+
+  if (driverHasPartialUpdate &&
+      pair.partialRefresh == CapabilityState::Supported)
     return DisplayRefreshMode::PartialPreferred;
+
   return DisplayRefreshMode::FullOnly;
 }
 
