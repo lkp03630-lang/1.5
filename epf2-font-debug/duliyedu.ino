@@ -2279,50 +2279,73 @@ void handleDownKey() {
     needRefresh = true;
     return;
   }
-  if (currentMode == FILE_LIST) {
-    if (fileCo  // Stable panel_id + driver_id are authoritative; legacy model is migration fallback.
-  uint8_t displayModel=DISPLAY_DEFAULT_MODEL;
-  uint8_t displayRefresh=DISPLAY_DEFAULT_REFRESH;
-  uint16_t displayPanelId=0xFFFF, displayDriverId=0xFFFF;
+  if (currentMode == FILE_LIST && fileCount > 0) {
+    if (selectedFileIndex < fileCount - 1) selectedFileIndex++;
+    else selectedFileIndex = 0;
+    needRefresh = true;
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(100);
+
+  pinMode(KEY_MODE, INPUT_PULLUP);
+  pinMode(KEY_UP, INPUT_PULLUP);
+  pinMode(KEY_DOWN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(KEY_MODE), onModeKeyChange, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(KEY_UP), onUpKeyChange, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
+
+  // SD must be mounted before resolving a persisted external panel ID.
+  SPI.begin(EPD_SCK, EPD_MISO, EPD_MOSI, EPD_CS);
+  initSDCard();
+
+  uint8_t displayModel = DISPLAY_DEFAULT_MODEL;
+  uint8_t displayRefresh = DISPLAY_DEFAULT_REFRESH;
+  uint16_t displayPanelId = 0xFFFF, displayDriverId = 0xFFFF;
   Preferences displayPrefs;
-  displayPrefs.begin(DISPLAY_CONFIG_NAMESPACE,false);
-  displayRefresh=displayPrefs.getUChar("refresh",DISPLAY_DEFAULT_REFRESH);
-  displayPanelId=displayPrefs.getUShort("panel",0xFFFF);
-  displayDriverId=displayPrefs.getUShort("driver",0xFFFF);
-  if(displayRefresh>DISPLAY_REFRESH_FORCE_FULL) displayRefresh=DISPLAY_DEFAULT_REFRESH;
+  displayPrefs.begin(DISPLAY_CONFIG_NAMESPACE, false);
+  displayRefresh = displayPrefs.getUChar("refresh", DISPLAY_DEFAULT_REFRESH);
+  displayPanelId = displayPrefs.getUShort("panel", 0xFFFF);
+  displayDriverId = displayPrefs.getUShort("driver", 0xFFFF);
+  if (displayRefresh > DISPLAY_REFRESH_FORCE_FULL)
+    displayRefresh = DISPLAY_DEFAULT_REFRESH;
 
   // Migrate only when stable IDs are absent. Preserve unknown future IDs for later firmware versions.
-  if(displayPanelId==0xFFFF || displayDriverId==0xFFFF) {
-    displayModel=displayPrefs.getUChar("model",DISPLAY_DEFAULT_MODEL);
-    if(displayModel>DISPLAY_MODEL_T5) displayModel=DISPLAY_DEFAULT_MODEL;
-    legacyDisplayModelToPair(displayModel,displayPanelId,displayDriverId);
-    displayPrefs.putUShort("panel",displayPanelId);
-    displayPrefs.putUShort("driver",displayDriverId);
+  if (displayPanelId == 0xFFFF || displayDriverId == 0xFFFF) {
+    displayModel = displayPrefs.getUChar("model", DISPLAY_DEFAULT_MODEL);
+    if (displayModel > DISPLAY_MODEL_T5) displayModel = DISPLAY_DEFAULT_MODEL;
+    legacyDisplayModelToPair(displayModel, displayPanelId, displayDriverId);
+    displayPrefs.putUShort("panel", displayPanelId);
+    displayPrefs.putUShort("driver", displayDriverId);
   } else {
-    uint8_t legacyModel=pairToLegacyDisplayModel(displayPanelId,displayDriverId);
-    displayModel=(legacyModel==0xFF)?DISPLAY_DEFAULT_MODEL:legacyModel;
+    uint8_t legacyModel = pairToLegacyDisplayModel(displayPanelId, displayDriverId);
+    displayModel = (legacyModel == 0xFF) ? DISPLAY_DEFAULT_MODEL : legacyModel;
   }
-  displayPrefs.putUChar("cfgver",DISPLAY_CONFIG_VERSION);
-  displayPrefs.putUChar("model",displayModel);
-  displayPrefs.putUChar("refresh",displayRefresh);
+  displayPrefs.putUChar("cfgver", DISPLAY_CONFIG_VERSION);
+  displayPrefs.putUChar("model", displayModel);
+  displayPrefs.putUChar("refresh", displayRefresh);
   displayPrefs.end();
 
-  bool displayConfigured=display.configureRelation((EpaperPanelId)displayPanelId,
-      (EpaperDriverId)displayDriverId,displayRefresh);
-  if(!displayConfigured) {
-    Serial.printf("[DISPLAY] unsupported pair %04X/%04X; fallback to T5D\n",displayPanelId,displayDriverId);
-    displayPanelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite;
-    displayDriverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5D;
-    display.configureRelation((EpaperPanelId)displayPanelId,(EpaperDriverId)displayDriverId,DISPLAY_REFRESH_AUTO);
+  bool displayConfigured = display.configureRelation(
+      (EpaperPanelId)displayPanelId, (EpaperDriverId)displayDriverId, displayRefresh);
+  if (!displayConfigured) {
+    Serial.printf("[DISPLAY] unsupported pair %04X/%04X; fallback to T5D\\n",
+                  displayPanelId, displayDriverId);
+    displayPanelId = (uint16_t)EpaperPanelId::Weifeng290BlackWhite;
+    displayDriverId = (uint16_t)EpaperDriverId::GxEPD2_290_T5D;
+    display.configureRelation((EpaperPanelId)displayPanelId,
+                              (EpaperDriverId)displayDriverId,
+                              DISPLAY_REFRESH_AUTO);
   }
-  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\n",
-      displayPanelId,displayDriverId,displayModel,display.profileName(),display.refreshMode());
+  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\\n",
+                displayPanelId, displayDriverId, displayModel,
+                display.profileName(), display.refreshMode());
   display.init(115200, true, 10, false);
   display.setRotation(1);
 
-  initSDCard();
   migrateBookmarkToSD();
-
   prefs.begin("reading", false);
   int nvsVer = prefs.getInt("nvs_ver", 0);
   if (nvsVer < 2) {
