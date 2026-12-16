@@ -48,4 +48,4 @@ jobs:
 
       - name: Compile for ESP32-C3 Dev Module
         run: |
-          arduino-cli compile --fqbn esp32:esp32:esp32c3 --warnings all /tmp/arduino-build/duliyedu
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:PartitionScheme=huge_app --warnings all /tmp/arduino-build/duliyedu
