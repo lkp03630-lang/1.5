@@ -1185,27 +1185,47 @@ void showDisplayChangeNotice() {
   Serial.println("[DISPLAY CFG] saved and verified; screen cleared; waiting for panel replacement and manual restart");
 }
 
-void saveDisplaySettingsAndRestart() {
-  Preferences cfg;
-  cfg.begin(DISPLAY_CONFIG_NAMESPACE, false);
-  cfg.putUChar("cfgver", DISPLAY_CONFIG_VERSION);
-  size_t modelWritten = cfg.putUChar("model", pendingDisplayModel);
-  size_t refreshWritten = cfg.putUChar("refresh", pendingDisplayRefresh);
-  uint8_t savedModel = cfg.getUChar("model", 0xFF);
-  uint8_t savedRefresh = cfg.getUChar("refresh", 0xFF);
-  cfg.end();
-  Serial.printf("[DISPLAY CFG] write modelBytes=%u refreshBytes=%u readback model=%u refresh=%u\n",
-                (unsigned)modelWritten, (unsigned)refreshWritten, savedModel, savedRefresh);
-  if (savedModel != pendingDisplayModel || savedRefresh != pendingDisplayRefresh) {
-    Serial.println("[DISPLAY CFG] SAVE VERIFY FAILED; restart cancelled");
-    displaySavePrompt = false;
-    needRefresh = true;
-    return;
+static bool legacyDisplayModelToPair(uint8_t model, uint16_t& panelId, uint16_t& driverId) {
+  switch (model) {
+    case DISPLAY_MODEL_T5: panelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite; driverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5; return true;
+    case DISPLAY_MODEL_T5D: panelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite; driverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5D; return true;
+    case DISPLAY_MODEL_T94: panelId=(uint16_t)EpaperPanelId::Hanshu290ThreeColor; driverId=(uint16_t)EpaperDriverId::GxEPD2_290_T94; return true;
+    default: return false;
   }
-  Serial.println("[DISPLAY CFG] save verified; showing panel replacement notice");
-  showDisplayChangeNotice();
 }
 
+static uint8_t pairToLegacyDisplayModel(uint16_t panelId, uint16_t driverId) {
+  if (panelId==(uint16_t)EpaperPanelId::Weifeng290BlackWhite && driverId==(uint16_t)EpaperDriverId::GxEPD2_290_T5) return DISPLAY_MODEL_T5;
+  if (panelId==(uint16_t)EpaperPanelId::Weifeng290BlackWhite && driverId==(uint16_t)EpaperDriverId::GxEPD2_290_T5D) return DISPLAY_MODEL_T5D;
+  if (panelId==(uint16_t)EpaperPanelId::Hanshu290ThreeColor && driverId==(uint16_t)EpaperDriverId::GxEPD2_290_T94) return DISPLAY_MODEL_T94;
+  return 0xFF;
+}
+
+void saveDisplaySettingsAndRestart() {
+  uint16_t panelId=0, driverId=0;
+  if (!legacyDisplayModelToPair(pendingDisplayModel,panelId,driverId)) {
+    Serial.println("[DISPLAY CFG] unsupported pair; save cancelled");
+    displaySavePrompt=false; needRefresh=true; return;
+  }
+  Preferences cfg;
+  cfg.begin(DISPLAY_CONFIG_NAMESPACE,false);
+  cfg.putUChar("cfgver",DISPLAY_CONFIG_VERSION);
+  size_t pw=cfg.putUShort("panel",panelId);
+  size_t dw=cfg.putUShort("driver",driverId);
+  cfg.putUChar("model",pendingDisplayModel); // legacy fallback
+  size_t rw=cfg.putUChar("refresh",pendingDisplayRefresh);
+  uint16_t sp=cfg.getUShort("panel",0xFFFF), sd=cfg.getUShort("driver",0xFFFF);
+  uint8_t sr=cfg.getUChar("refresh",0xFF);
+  cfg.end();
+  Serial.printf("[DISPLAY CFG] panel=%04X(%uB) driver=%04X(%uB) refresh=%u(%uB) readback=%04X/%04X/%u\n",
+                panelId,(unsigned)pw,driverId,(unsigned)dw,pendingDisplayRefresh,(unsigned)rw,sp,sd,sr);
+  if(sp!=panelId||sd!=driverId||sr!=pendingDisplayRefresh) {
+    Serial.println("[DISPLAY CFG] SAVE VERIFY FAILED; restart cancelled");
+    displaySavePrompt=false; needRefresh=true; return;
+  }
+  Serial.println("[DISPLAY CFG] stable pair saved; showing panel replacement notice");
+  showDisplayChangeNotice();
+}
 void displayReaderContent() {
   if (!txtFile || !sdCardAvailable) return;
 
@@ -2122,46 +2142,40 @@ void handleDownKey() {
     return;
   }
   if (currentMode == FILE_LIST) {
-    if (fileCount > 0) {
-      if (selectedFileIndex < fileCount - 1) selectedFileIndex++;
-      else selectedFileIndex = 0;
-      needRefresh = true;
-    }
+    if (fileCo  // Stable panel_id + driver_id are authoritative; legacy model is migration fallback.
+  uint8_t displayModel=DISPLAY_DEFAULT_MODEL;
+  uint8_t displayRefresh=DISPLAY_DEFAULT_REFRESH;
+  uint16_t displayPanelId=0, displayDriverId=0;
+  Preferences displayPrefs;
+  displayPrefs.begin(DISPLAY_CONFIG_NAMESPACE,false);
+  displayRefresh=displayPrefs.getUChar("refresh",DISPLAY_DEFAULT_REFRESH);
+  displayPanelId=displayPrefs.getUShort("panel",0xFFFF);
+  displayDriverId=displayPrefs.getUShort("driver",0xFFFF);
+  if(displayRefresh>DISPLAY_REFRESH_FORCE_FULL) displayRefresh=DISPLAY_DEFAULT_REFRESH;
+  displayModel=pairToLegacyDisplayModel(displayPanelId,displayDriverId);
+  if(displayModel==0xFF) {
+    displayModel=displayPrefs.getUChar("model",DISPLAY_DEFAULT_MODEL);
+    if(displayModel>DISPLAY_MODEL_T5) displayModel=DISPLAY_DEFAULT_MODEL;
+    legacyDisplayModelToPair(displayModel,displayPanelId,displayDriverId);
+    displayPrefs.putUShort("panel",displayPanelId);
+    displayPrefs.putUShort("driver",displayDriverId);
   }
-}
+  displayPrefs.putUChar("cfgver",DISPLAY_CONFIG_VERSION);
+  displayPrefs.putUChar("model",displayModel);
+  displayPrefs.putUChar("refresh",displayRefresh);
+  displayPrefs.end();
 
-// ==================== 主循环控制 ====================
-void updateDisplay() {
-  if (displayChangeNotice) return;
-  if (askContinueReading) return;
-  if (needRefresh || needFullRefresh) {
-    switch (currentMode) {
-      case FILE_LIST:
-        if (displaySettingsMode) displayDisplaySettings();
-        else displayFileList();
-        break;
-      case READER:
-        if (showingChapters) displayChapterList();
-        else displayReaderContent();
-        break;
-    }
-    needRefresh = false;
+  bool displayConfigured=display.configureRelation((EpaperPanelId)displayPanelId,
+      (EpaperDriverId)displayDriverId,displayRefresh);
+  if(!displayConfigured) {
+    Serial.printf("[DISPLAY] invalid pair %04X/%04X; fallback to T5D\n",displayPanelId,displayDriverId);
+    displayPanelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite;
+    displayDriverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5D;
+    display.configureRelation((EpaperPanelId)displayPanelId,(EpaperDriverId)displayDriverId,DISPLAY_REFRESH_AUTO);
   }
-}
-
-void setup() {
-  Serial.begin(115200);
-  delay(200);
-  Serial.println("\n===== GxEPD2 REFRESH DEBUG BUILD START =====");
-
-  pinMode(8, OUTPUT);
-  digitalWrite(8, HIGH);
-  setCpuFrequencyMhz(160);
-  pinMode(KEY_MODE, INPUT_PULLUP);
-  pinMode(KEY_UP, INPUT_PULLUP);
-  pinMode(KEY_DOWN, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(KEY_MODE), onModeKeyChange, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(KEY_UP), onUpKeyChange, CHANGE);
+  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\n",
+      displayPanelId,displayDriverId,displayModel,display.profileName(),display.refreshMode());
+rupt(digitalPinToInterrupt(KEY_UP), onUpKeyChange, CHANGE);
   attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
   // 新增：检查按键初始化后的实际电平
   Serial.printf("[KEY INIT] MODE=%d UP=%d DOWN=%d\n",
