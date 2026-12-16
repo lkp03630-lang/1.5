@@ -17,12 +17,12 @@ constexpr size_t DISPLAY_STORAGE_SIZE = maxSize(
   maxSize(maxSize(sizeof(T5DisplayType), sizeof(T5DDisplayType)),
           maxSize(sizeof(T94DisplayType), sizeof(BW154D67DisplayType))),
   maxSize(maxSize(sizeof(BW213B74DisplayType), sizeof(BW420DisplayType)),
-          maxSize(sizeof(BW154T8DisplayType), maxSize(sizeof(BW213B72DisplayType), sizeof(BW420M01DisplayType)))));
+          maxSize(sizeof(BW154T8DisplayType), maxSize(sizeof(BW213B72DisplayType), maxSize(sizeof(BW420M01DisplayType), maxSize(sizeof(BW154M09DisplayType), maxSize(sizeof(BW154M10DisplayType), maxSize(sizeof(BW213B73DisplayType), maxSize(sizeof(BW213BNDisplayType), sizeof(BW420GDEY042T81DisplayType))))))))));
 constexpr size_t DISPLAY_STORAGE_ALIGN = maxSize(
   maxSize(maxSize(alignof(T5DisplayType), alignof(T5DDisplayType)),
           maxSize(alignof(T94DisplayType), alignof(BW154D67DisplayType))),
   maxSize(maxSize(alignof(BW213B74DisplayType), alignof(BW420DisplayType)),
-          maxSize(alignof(BW154T8DisplayType), maxSize(alignof(BW213B72DisplayType), alignof(BW420M01DisplayType)))));
+          maxSize(alignof(BW154T8DisplayType), maxSize(alignof(BW213B72DisplayType), maxSize(alignof(BW420M01DisplayType), maxSize(alignof(BW154M09DisplayType), maxSize(alignof(BW154M10DisplayType), maxSize(alignof(BW213B73DisplayType), maxSize(alignof(BW213BNDisplayType), alignof(BW420GDEY042T81DisplayType))))))))));
 alignas(DISPLAY_STORAGE_ALIGN) uint8_t displayStorage[DISPLAY_STORAGE_SIZE];
 }
 
@@ -117,6 +117,16 @@ void DisplayAdapter::destroyBackend() {
     reinterpret_cast<BW213B72DisplayType*>(backend())->~BW213B72DisplayType();
   else if (_model == DISPLAY_MODEL_420_M01)
     reinterpret_cast<BW420M01DisplayType*>(backend())->~BW420M01DisplayType();
+  else if (_model == DISPLAY_MODEL_154_M09)
+    reinterpret_cast<BW154M09DisplayType*>(backend())->~BW154M09DisplayType();
+  else if (_model == DISPLAY_MODEL_154_M10)
+    reinterpret_cast<BW154M10DisplayType*>(backend())->~BW154M10DisplayType();
+  else if (_model == DISPLAY_MODEL_213_B73)
+    reinterpret_cast<BW213B73DisplayType*>(backend())->~BW213B73DisplayType();
+  else if (_model == DISPLAY_MODEL_213_BN)
+    reinterpret_cast<BW213BNDisplayType*>(backend())->~BW213BNDisplayType();
+  else if (_model == DISPLAY_MODEL_420_GDEY042T81)
+    reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->~BW420GDEY042T81DisplayType();
   _configured = false;
 }
 
@@ -151,6 +161,16 @@ bool DisplayAdapter::configure(uint8_t model, uint8_t refreshMode) {
     case DISPLAY_MODEL_420_M01:
       return configureRelation(EpaperPanelId::GDEW042M01_BW,
                                EpaperDriverId::GxEPD2_420_M01, refreshMode);
+    case DISPLAY_MODEL_154_M09:
+      return configureRelation(EpaperPanelId::GDEW0154M09_BW, EpaperDriverId::GxEPD2_154_M09, refreshMode);
+    case DISPLAY_MODEL_154_M10:
+      return configureRelation(EpaperPanelId::GDEW0154M10_BW, EpaperDriverId::GxEPD2_154_M10, refreshMode);
+    case DISPLAY_MODEL_213_B73:
+      return configureRelation(EpaperPanelId::GDEH0213B73_BW, EpaperDriverId::GxEPD2_213_B73, refreshMode);
+    case DISPLAY_MODEL_213_BN:
+      return configureRelation(EpaperPanelId::DEPG0213BN_BW, EpaperDriverId::GxEPD2_213_BN, refreshMode);
+    case DISPLAY_MODEL_420_GDEY042T81:
+      return configureRelation(EpaperPanelId::GDEY042T81_BW, EpaperDriverId::GxEPD2_420_GDEY042T81, refreshMode);
     default:
       return false;
   }
@@ -172,6 +192,11 @@ bool DisplayAdapter::configureRelation(EpaperPanelId panelId, EpaperDriverId dri
     case EpaperDriverId::GxEPD2_154_T8: backendModel = DISPLAY_MODEL_154_T8; break;
     case EpaperDriverId::GxEPD2_213_B72: backendModel = DISPLAY_MODEL_213_B72; break;
     case EpaperDriverId::GxEPD2_420_M01: backendModel = DISPLAY_MODEL_420_M01; break;
+    case EpaperDriverId::GxEPD2_154_M09: backendModel = DISPLAY_MODEL_154_M09; break;
+    case EpaperDriverId::GxEPD2_154_M10: backendModel = DISPLAY_MODEL_154_M10; break;
+    case EpaperDriverId::GxEPD2_213_B73: backendModel = DISPLAY_MODEL_213_B73; break;
+    case EpaperDriverId::GxEPD2_213_BN: backendModel = DISPLAY_MODEL_213_BN; break;
+    case EpaperDriverId::GxEPD2_420_GDEY042T81: backendModel = DISPLAY_MODEL_420_GDEY042T81; break;
     default: return false;
   }
   return configurePair(backendModel, refreshMode, relation->physicalColor,
@@ -191,7 +216,9 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
       model != DISPLAY_MODEL_T94 && model != DISPLAY_MODEL_154_D67 &&
       model != DISPLAY_MODEL_213_B74 && model != DISPLAY_MODEL_420 &&
       model != DISPLAY_MODEL_154_T8 && model != DISPLAY_MODEL_213_B72 &&
-      model != DISPLAY_MODEL_420_M01) return false;
+      model != DISPLAY_MODEL_420_M01 && model != DISPLAY_MODEL_154_M09 &&
+      model != DISPLAY_MODEL_154_M10 && model != DISPLAY_MODEL_213_B73 &&
+      model != DISPLAY_MODEL_213_BN && model != DISPLAY_MODEL_420_GDEY042T81) return false;
   if (refreshMode > DISPLAY_REFRESH_FORCE_FULL) return false;
   destroyBackend();
   _model = model;
@@ -220,9 +247,24 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
   } else if (_model == DISPLAY_MODEL_213_B72) {
     new (backend()) BW213B72DisplayType(GxEPD2_213_B72(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
     WIDTH = GxEPD2_213_B72::WIDTH; HEIGHT = GxEPD2_213_B72::HEIGHT;
-  } else {
+  } else if (_model == DISPLAY_MODEL_420_M01) {
     new (backend()) BW420M01DisplayType(GxEPD2_420_M01(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
     WIDTH = GxEPD2_420_M01::WIDTH; HEIGHT = GxEPD2_420_M01::HEIGHT;
+  } else if (_model == DISPLAY_MODEL_154_M09) {
+    new (backend()) BW154M09DisplayType(GxEPD2_154_M09(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_154_M09::WIDTH; HEIGHT = GxEPD2_154_M09::HEIGHT;
+  } else if (_model == DISPLAY_MODEL_154_M10) {
+    new (backend()) BW154M10DisplayType(GxEPD2_154_M10(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_154_M10::WIDTH; HEIGHT = GxEPD2_154_M10::HEIGHT;
+  } else if (_model == DISPLAY_MODEL_213_B73) {
+    new (backend()) BW213B73DisplayType(GxEPD2_213_B73(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_213_B73::WIDTH_VISIBLE; HEIGHT = GxEPD2_213_B73::HEIGHT;
+  } else if (_model == DISPLAY_MODEL_213_BN) {
+    new (backend()) BW213BNDisplayType(GxEPD2_213_BN(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_213_BN::WIDTH_VISIBLE; HEIGHT = GxEPD2_213_BN::HEIGHT;
+  } else {
+    new (backend()) BW420GDEY042T81DisplayType(GxEPD2_420_GDEY042T81(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_420_GDEY042T81::WIDTH; HEIGHT = GxEPD2_420_GDEY042T81::HEIGHT;
   }
   if (_model == DISPLAY_MODEL_T5 || _model == DISPLAY_MODEL_T5D || _model == DISPLAY_MODEL_T94) {
     WIDTH = GxEPD2_290_T5D::WIDTH;
@@ -240,6 +282,11 @@ const char* DisplayAdapter::profileName() const {
   if (_model == DISPLAY_MODEL_154_D67) return "1.54 D67 (FULL ONLY)";
   if (_model == DISPLAY_MODEL_213_B74) return "2.13 B74 (FULL ONLY)";
   if (_model == DISPLAY_MODEL_420_M01) return "4.2 M01 (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_154_M09) return "1.54 M09 (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_154_M10) return "1.54 M10 (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_213_B73) return "2.13 B73 (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_213_BN) return "2.13 BN (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_420_GDEY042T81) return "4.2 T81 (FULL ONLY)";
   if (_model == DISPLAY_MODEL_154_T8) return "1.54 T8 (FULL ONLY)";
   if (_model == DISPLAY_MODEL_213_B72) return "2.13 B72 (FULL ONLY)";
   return "4.2 420 (FULL ONLY)";
@@ -271,8 +318,18 @@ void DisplayAdapter::init(uint32_t bitrate, bool initial, uint16_t resetDuration
     reinterpret_cast<BW154T8DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
   else if (_model == DISPLAY_MODEL_213_B72)
     reinterpret_cast<BW213B72DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
-  else
+  else if (_model == DISPLAY_MODEL_420_M01)
     reinterpret_cast<BW420M01DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else if (_model == DISPLAY_MODEL_154_M09)
+    reinterpret_cast<BW154M09DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else if (_model == DISPLAY_MODEL_154_M10)
+    reinterpret_cast<BW154M10DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else if (_model == DISPLAY_MODEL_213_B73)
+    reinterpret_cast<BW213B73DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else if (_model == DISPLAY_MODEL_213_BN)
+    reinterpret_cast<BW213BNDisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else
+    reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
 }
 
 void DisplayAdapter::setRotation(uint8_t r) {
@@ -287,7 +344,12 @@ void DisplayAdapter::setRotation(uint8_t r) {
   else if (_model == DISPLAY_MODEL_420) reinterpret_cast<BW420DisplayType*>(backend())->setRotation(_rotation);
   else if (_model == DISPLAY_MODEL_154_T8) reinterpret_cast<BW154T8DisplayType*>(backend())->setRotation(_rotation);
   else if (_model == DISPLAY_MODEL_213_B72) reinterpret_cast<BW213B72DisplayType*>(backend())->setRotation(_rotation);
-  else reinterpret_cast<BW420M01DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_420_M01) reinterpret_cast<BW420M01DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_154_M09) reinterpret_cast<BW154M09DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_154_M10) reinterpret_cast<BW154M10DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_213_B73) reinterpret_cast<BW213B73DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_213_BN) reinterpret_cast<BW213BNDisplayType*>(backend())->setRotation(_rotation);
+  else reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->setRotation(_rotation);
 }
 
 #define DISPLAY_FORWARD_VOID(method, ...) \
@@ -300,7 +362,12 @@ void DisplayAdapter::setRotation(uint8_t r) {
     else if (_model == DISPLAY_MODEL_420) reinterpret_cast<BW420DisplayType*>(backend())->method(__VA_ARGS__); \
     else if (_model == DISPLAY_MODEL_154_T8) reinterpret_cast<BW154T8DisplayType*>(backend())->method(__VA_ARGS__); \
     else if (_model == DISPLAY_MODEL_213_B72) reinterpret_cast<BW213B72DisplayType*>(backend())->method(__VA_ARGS__); \
-    else reinterpret_cast<BW420M01DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_420_M01) reinterpret_cast<BW420M01DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_154_M09) reinterpret_cast<BW154M09DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_154_M10) reinterpret_cast<BW154M10DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_213_B73) reinterpret_cast<BW213B73DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_213_BN) reinterpret_cast<BW213BNDisplayType*>(backend())->method(__VA_ARGS__); \
+    else reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->method(__VA_ARGS__); \
   } while (0)
 
 void DisplayAdapter::setFullWindow() { DISPLAY_FORWARD_VOID(setFullWindow); }
@@ -316,7 +383,12 @@ bool DisplayAdapter::nextPage() {
   if (_model == DISPLAY_MODEL_420) return reinterpret_cast<BW420DisplayType*>(backend())->nextPage();
   if (_model == DISPLAY_MODEL_154_T8) return reinterpret_cast<BW154T8DisplayType*>(backend())->nextPage();
   if (_model == DISPLAY_MODEL_213_B72) return reinterpret_cast<BW213B72DisplayType*>(backend())->nextPage();
-  return reinterpret_cast<BW420M01DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_420_M01) return reinterpret_cast<BW420M01DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_154_M09) return reinterpret_cast<BW154M09DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_154_M10) return reinterpret_cast<BW154M10DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_213_B73) return reinterpret_cast<BW213B73DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_213_BN) return reinterpret_cast<BW213BNDisplayType*>(backend())->nextPage();
+  return reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->nextPage();
 }
 void DisplayAdapter::powerOff() { DISPLAY_FORWARD_VOID(powerOff); }
 void DisplayAdapter::fillScreen(uint16_t c) { DISPLAY_FORWARD_VOID(fillScreen, c); }
