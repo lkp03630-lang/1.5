@@ -5,6 +5,7 @@
 #include <GxEPD2_BW.h>
 #include "DisplayConfig.h"
 #include "DisplayAdapter.h"
+#include "WqyEpf2Font.h"
 #include <U8g2_for_Adafruit_GFX.h>
 #include <driver/gpio.h>
 #include <esp_sleep.h>
@@ -1344,8 +1345,11 @@ void displayReaderContent() {
           String sub = rawLine.substring(lineStart, i);
           globalScreenLine++;
           if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
-            u8g2Fonts.setCursor(leftMargin, y + 16);
-            u8g2Fonts.print(sub);
+            if (wqyEpf2.ready()) wqyEpf2.drawUtf8(display, u8g2Fonts, sub.c_str(), leftMargin, y + 16);
+            else {
+              u8g2Fonts.setCursor(leftMargin, y + 16);
+              u8g2Fonts.print(sub);
+            }
             y += lineHeight;
             drawnLines++;
           }
@@ -1506,7 +1510,11 @@ void initSDCard() {
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
   delay(50);
-  if (SD.begin(SD_CS)) sdCardAvailable = true;
+  if (SD.begin(SD_CS)) {
+    sdCardAvailable = true;
+    wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf");
+    if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf");
+  }
 }
 
 void scanFilesInDirectory(String path) {
