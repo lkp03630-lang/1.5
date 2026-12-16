@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "relation_model": "many_to_many",
+  "capability_status_values": [
+    "supported",
+    "not_supported",
+    "unknown"
+  ],
+  "evidence_values": [
+    "user_reported",
+    "source_declared",
+    "bench_verified",
+    "unknown"
+  ],
+  "capability_definitions": {
+    "normal_display": "能正常初始化并显示内容",
+    "full_refresh": "整屏刷新",
+    "partial_window_addressing": "能设置局部窗口地址；本项本身不代表能局刷",
+    "partial_refresh": "面板与驱动组合实际支持局部刷新",
+    "fast_partial_refresh": "面板与驱动组合实际支持快速/差分局刷",
+    "black_white_differential": "在彩色物理面板上，仅黑白内容/通道的差分更新能力",
+    "color_plane_partial_refresh": "彩色平面本身支持局部刷新"
+  },
+  "safety_policy": {
+    "unknown_capability_is_usable": false,
+    "require_pair_specific_evidence_for_partial": true,
+    "require_pair_specific_evidence_for_fast_partial": true,
+    "fallback_mode": "full",
+    "note": "驱动头文件的能力标志只是驱动声明，不足以证明具体面板组合可用；必须同时检查本文件中的面板-驱动关系及验证证据。"
+  },
+  "relations": [
+    {
+      "relation_id": "HANSHU_290_3C__T94",
+      "panel_id": "HANSHU_290_3C",
+      "driver_id": "GxEPD2_290_T94",
+      "compatibility": "user_reported_works",
+      "evidence": "user_reported",
+      "capabilities": {
+        "normal_display": "supported",
+        "full_refresh": "supported",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "not_supported",
+        "fast_partial_refresh": "not_supported",
+        "black_white_differential": "not_supported",
+        "color_plane_partial_refresh": "not_supported"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": true
+      },
+      "notes": "按用户反馈：汉塑2.9三色实物屏只能全刷；不因T94驱动类本身可能声明局部更新而开放局刷。"
+    },
+    {
+      "relation_id": "HANSHU_290_3C__T94_V2",
+      "panel_id": "HANSHU_290_3C",
+      "driver_id": "GxEPD2_290_T94_V2",
+      "compatibility": "user_reported_works",
+      "evidence": "user_reported",
+      "capabilities": {
+        "normal_display": "supported",
+        "full_refresh": "supported",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "not_supported",
+        "fast_partial_refresh": "not_supported",
+        "black_white_differential": "not_supported",
+        "color_plane_partial_refresh": "not_supported"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": true
+      },
+      "notes": "按用户反馈：汉塑2.9三色实物屏只能全刷；T94_V2能驱动屏幕不代表其局刷波形适用于该面板。"
+    },
+    {
+      "relation_id": "WEIFENG_290__T5",
+      "panel_id": "WEIFENG_290_UNSPECIFIED",
+      "driver_id": "GxEPD2_290_T5",
+      "compatibility": "user_reported_works",
+      "evidence": "user_reported",
+      "capabilities": {
+        "normal_display": "supported",
+        "full_refresh": "unknown",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "unknown",
+        "fast_partial_refresh": "unknown",
+        "black_white_differential": "unknown",
+        "color_plane_partial_refresh": "unknown"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": false
+      },
+      "notes": "用户确认驱动可用；未将T5驱动类声明的局刷能力直接认定为这块威锋屏可用。"
+    },
+    {
+      "relation_id": "WEIFENG_290__T5D",
+      "panel_id": "WEIFENG_290_UNSPECIFIED",
+      "driver_id": "GxEPD2_290_T5D",
+      "compatibility": "user_reported_works",
+      "evidence": "user_reported",
+      "capabilities": {
+        "normal_display": "supported",
+        "full_refresh": "unknown",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "unknown",
+        "fast_partial_refresh": "unknown",
+        "black_white_differential": "unknown",
+        "color_plane_partial_refresh": "unknown"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": false
+      },
+      "notes": "用户确认驱动可用；未将T5D驱动类声明的局刷能力直接认定为这块威锋屏可用。"
+    }
+  ]
+}
