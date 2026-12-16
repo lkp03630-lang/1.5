@@ -31,6 +31,8 @@ bool WqyEpf2Font::begin(const char *path) {
   _ready = false;
   _sparseCount = 0;
   _cachedBlock = 0xFFFF;
+  _bitmapCacheNext = 0;
+  for (uint8_t i = 0; i < 32; ++i) _bitmapCache[i].valid = false;
   if (_file) _file.close();
   _file = SD.open(path, FILE_READ);
   if (!_file) {
@@ -136,9 +138,24 @@ bool WqyEpf2Font::findGlyph(uint32_t cp, GlyphEntry &glyph) {
 
 bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
                             int16_t cursorX, int16_t baseline) {
-  uint8_t bits[64];
-  if (g.length > sizeof(bits) || !_file.seek(g.offset) ||
-      _file.read(bits, g.length) != g.length) return false;
+  if (g.length > 32) return false;
+  const uint8_t *bits = nullptr;
+  uint8_t localBits[32];
+  for (uint8_t i = 0; i < 32; ++i) {
+    if (_bitmapCache[i].valid && _bitmapCache[i].codepoint == g.codepoint) {
+      bits = _bitmapCache[i].bits;
+      break;
+    }
+  }
+  if (!bits) {
+    if (!_file.seek(g.offset) || _file.read(localBits, g.length) != g.length) return false;
+    BitmapCacheEntry &slot = _bitmapCache[_bitmapCacheNext++ & 31];
+    slot.codepoint = g.codepoint;
+    slot.length = (uint8_t)g.length;
+    memcpy(slot.bits, localBits, g.length);
+    slot.valid = true;
+    bits = slot.bits;
+  }
   const uint8_t stride = (g.width + 7) / 8;
   const int16_t left = cursorX + g.bx;
   const int16_t top = baseline - g.height + g.by;
