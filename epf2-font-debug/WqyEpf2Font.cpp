@@ -241,7 +241,8 @@ int WqyEpf2Font::drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallba
       char ascii[2] = { (char)*p, 0 };
       fallback.setCursor(cursor, baseline);
       fallback.print(ascii);
-      cursor += fallback.getUTF8Width(ascii);
+      const int16_t asciiWidth = fallback.getUTF8Width(ascii);
+      cursor += (asciiWidth > 0) ? asciiWidth : 8;
     } else {
       GlyphEntry glyph;
       if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
