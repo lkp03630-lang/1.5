@@ -117,3 +117,14 @@ https://github.com/ZinggJM/GxEPD2/tree/1.6.9
 - 彩色屏上的黑白差分能力单独使用 `blackWhiteDifferential` 标记，不能与彩色平面局刷混为一谈。
 
 当前提交完成了接口和注册表字段调整；尚未连接旧阅读器 `DisplayAdapter`/真实 GxEPD2 实例工厂，也未做 ESP32-C3 完整工程编译和实屏测试。
+
+## 阅读器 DisplayAdapter 接入进度
+
+已在旧阅读器目录新增 `epf2-font-debug/EpaperPairRefresh.h`，并给 `DisplayAdapter` 增加 `configurePair()` 接口。它接收物理屏颜色、驱动 API 类别、渲染路径和具体面板+驱动能力，不再把“BW 驱动”直接等同于“BW 面板”。
+
+- 真正黑白面板：只有该面板+驱动关系明确支持窗口寻址和局刷，才允许局刷。
+- 多色面板使用 BW API：必须额外明确支持该关系的黑白差分刷新；没有证据时全刷。
+- 驱动类的 partial/fast 声明只是必要条件，不足以单独授权。
+- 旧版 `configure(model, refreshMode)` 暂时保留兼容行为，仍把现有两个旧菜单项视为原生黑白配置。主程序菜单、NVS 稳定 panel/driver ID 和驱动工厂尚未切换到新关系表，因此这不是完整换屏流程。
+
+新增 `epaper_compatibility/tests/pair_refresh_resolver_test.cpp`，覆盖真正黑白局刷、多色屏 BW 路径默认全刷、明确验证 BW 差分后允许局刷，以及驱动 API 声明不能单独授权等情况。已用主机 GCC 的 C++11 模式执行等价断言测试；尚未执行 ESP32-C3 / Arduino / GxEPD2 完整工程编译，也未进行实屏验证。
