@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "relation_model": "many_to_many",
   "capability_status_values": [
     "supported",
@@ -19,14 +19,16 @@
     "partial_refresh": "面板与驱动组合实际支持局部刷新",
     "fast_partial_refresh": "面板与驱动组合实际支持快速/差分局刷",
     "black_white_differential": "在彩色物理面板上，仅黑白内容/通道的差分更新能力",
-    "color_plane_partial_refresh": "彩色平面本身支持局部刷新"
+    "color_plane_partial_refresh": "彩色平面本身支持局部刷新",
+    "driver_api_color_class": "驱动模板/API类别（BW/3C/4C），不是实际面板物理颜色",
+    "rendering_scope": "驱动在该面板上实际控制的内容范围，例如 monochrome_content_on_color_panel"
   },
   "safety_policy": {
     "unknown_capability_is_usable": false,
     "require_pair_specific_evidence_for_partial": true,
     "require_pair_specific_evidence_for_fast_partial": true,
     "fallback_mode": "full",
-    "note": "驱动头文件的能力标志只是驱动声明，不足以证明具体面板组合可用；必须同时检查本文件中的面板-驱动关系及验证证据。"
+    "note": "能力判断必须绑定具体面板-驱动组合及渲染范围。禁止因三色/多色面板使用BW驱动而全局关闭BW驱动在真正黑白面板上的原有功能；也禁止把BW驱动在黑白面板上的能力自动套用到彩色面板。未知能力按该组合的安全策略回退全刷。"
   },
   "relations": [
     {
@@ -50,7 +52,11 @@
         "allow_fast_partial": false,
         "force_full_refresh": true
       },
-      "notes": "按用户反馈：汉塑2.9三色实物屏只能全刷；不因T94驱动类本身可能声明局部更新而开放局刷。"
+      "notes": "按用户反馈：汉塑2.9三色实物屏只能全刷；不因T94驱动类本身可能声明局部更新而开放局刷。 此限制只作用于汉塑三色屏+该BW驱动组合，不会改变同一BW驱动用于真正黑白屏时的局刷能力。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "3c",
+      "rendering_scope": "monochrome_content_on_color_panel",
+      "capability_scope": "this_panel_driver_pair_only"
     },
     {
       "relation_id": "HANSHU_290_3C__T94_V2",
@@ -73,7 +79,11 @@
         "allow_fast_partial": false,
         "force_full_refresh": true
       },
-      "notes": "按用户反馈：汉塑2.9三色实物屏只能全刷；T94_V2能驱动屏幕不代表其局刷波形适用于该面板。"
+      "notes": "按用户反馈：汉塑2.9三色实物屏只能全刷；T94_V2能驱动屏幕不代表其局刷波形适用于该面板。 此限制只作用于汉塑三色屏+该BW驱动组合，不会改变同一BW驱动用于真正黑白屏时的局刷能力。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "3c",
+      "rendering_scope": "monochrome_content_on_color_panel",
+      "capability_scope": "this_panel_driver_pair_only"
     },
     {
       "relation_id": "WEIFENG_290__T5",
@@ -96,7 +106,11 @@
         "allow_fast_partial": false,
         "force_full_refresh": true
       },
-      "notes": "用户确认驱动可用；未将T5驱动类声明的局刷能力直接认定为这块威锋屏可用。"
+      "notes": "用户确认驱动可用；未将T5驱动类声明的局刷能力直接认定为这块威锋屏可用。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "unknown",
+      "rendering_scope": "panel_native_or_unconfirmed",
+      "capability_scope": "this_panel_driver_pair_only"
     },
     {
       "relation_id": "WEIFENG_290__T5D",
@@ -119,7 +133,18 @@
         "allow_fast_partial": false,
         "force_full_refresh": true
       },
-      "notes": "用户确认驱动可用；未将T5D驱动类声明的局刷能力直接认定为这块威锋屏可用。"
+      "notes": "用户确认驱动可用；未将T5D驱动类声明的局刷能力直接认定为这块威锋屏可用。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "unknown",
+      "rendering_scope": "panel_native_or_unconfirmed",
+      "capability_scope": "this_panel_driver_pair_only"
     }
+  ],
+  "global_inheritance_rules": [
+    "物理面板颜色与驱动API颜色类别是两个独立字段，不能混为一谈。",
+    "BW驱动用于真正BW面板：按该BW面板+驱动组合原有能力判断，保留已验证的局刷/快速局刷，不受彩色屏兼容规则影响。",
+    "BW驱动用于3C/4C物理面板：视为彩色面板上的黑白内容/单色驱动路径；该组合可能只能全刷，必须单独记录，不能继承BW面板的局刷能力。",
+    "3C/4C驱动用于彩色面板：也按具体面板+驱动组合判断；不能仅凭驱动类别推断支持或不支持局刷。",
+    "局部窗口寻址、普通局部刷新、快速/差分局刷、黑白内容差分刷新、彩色平面局刷分别记录，不能合并为一个partial标志。"
   ]
 }
