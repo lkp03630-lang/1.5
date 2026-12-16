@@ -5,6 +5,7 @@
 #include <GxEPD2_BW.h>
 #include "DisplayConfig.h"
 #include "DisplayAdapter.h"
+#include "KeyEvent.h"
 #include "WqyEpf2Font.h"
 #include <U8g2_for_Adafruit_GFX.h>
 #include <driver/gpio.h>
@@ -99,7 +100,12 @@ static bool displayMenuBackendAvailable(EpaperDriverId driverId) {
          driverId == EpaperDriverId::GxEPD2_420 ||
          driverId == EpaperDriverId::GxEPD2_154_T8 ||
          driverId == EpaperDriverId::GxEPD2_213_B72 ||
-         driverId == EpaperDriverId::GxEPD2_420_M01;
+         driverId == EpaperDriverId::GxEPD2_420_M01 ||
+         driverId == EpaperDriverId::GxEPD2_154_M09 ||
+         driverId == EpaperDriverId::GxEPD2_154_M10 ||
+         driverId == EpaperDriverId::GxEPD2_213_B73 ||
+         driverId == EpaperDriverId::GxEPD2_213_BN ||
+         driverId == EpaperDriverId::GxEPD2_420_GDEY042T81;
 }
 static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
   static const EpaperPanelDriverRelation* items[24];
@@ -185,13 +191,6 @@ bool readerWaitingForScan = false;
 // 刷新期间中断只记录事件；刷新完成后在主循环处理。
 // 每条事件记录发生时是否处于屏幕刷新窗口，用于合并刷新期间同方向的重复短按。
 #define KEY_EVENT_QUEUE_SIZE 256
-struct KeyEvent {
-  uint8_t key;    // 0=MODE, 1=UP, 2=DOWN
-  uint8_t level;  // LOW=按下，HIGH=松开
-  uint32_t timeMs;
-  uint8_t duringRefresh;
-};
-
 volatile KeyEvent keyEventQueue[KEY_EVENT_QUEUE_SIZE];
 volatile uint8_t keyEventHead = 0;
 volatile uint8_t keyEventTail = 0;
@@ -2289,6 +2288,24 @@ void handleDownKey() {
     if (selectedFileIndex < fileCount - 1) selectedFileIndex++;
     else selectedFileIndex = 0;
     needRefresh = true;
+  }
+}
+
+void updateDisplay() {
+  if (displayChangeNotice) return;
+  if (askContinueReading) return;
+  if (needRefresh || needFullRefresh) {
+    switch (currentMode) {
+      case FILE_LIST:
+        if (displaySettingsMode) displayDisplaySettings();
+        else displayFileList();
+        break;
+      case READER:
+        if (showingChapters) displayChapterList();
+        else displayReaderContent();
+        break;
+    }
+    needRefresh = false;
   }
 }
 
