@@ -10,7 +10,10 @@
 enum DisplayModel : uint8_t {
   DISPLAY_MODEL_T5D = 0,
   DISPLAY_MODEL_T94 = 1,
-  DISPLAY_MODEL_T5 = 2
+  DISPLAY_MODEL_T5 = 2,
+  DISPLAY_MODEL_154_D67 = 3,
+  DISPLAY_MODEL_213_B74 = 4,
+  DISPLAY_MODEL_420 = 5
 };
 
 enum DisplayRefreshMode : uint8_t {
