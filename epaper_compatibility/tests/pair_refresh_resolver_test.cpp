@@ -34,5 +34,22 @@ int main() {
   assert(resolveEpaperPairRefresh(
       bw, EpaperPhysicalColor::BW, EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel, true, false) == EpaperResolvedRefresh::Partial);
+  const EpaperPanelDriverRelation* bw154 =
+      findEpaperRelation(EpaperPanelId::GDEH0154D67_BW, EpaperDriverId::GxEPD2_154_D67);
+  const EpaperPanelDriverRelation* bw213 =
+      findEpaperRelation(EpaperPanelId::GDEM0213B74_BW, EpaperDriverId::GxEPD2_213_B74);
+  const EpaperPanelDriverRelation* bw420 =
+      findEpaperRelation(EpaperPanelId::GDEW042T2_BW, EpaperDriverId::GxEPD2_420);
+  assert(bw154 && bw213 && bw420);
+  assert(bw154->physicalColor == EpaperPhysicalColor::BW);
+  assert(bw213->physicalColor == EpaperPhysicalColor::BW);
+  assert(bw420->physicalColor == EpaperPhysicalColor::BW);
+  assert(resolveEpaperRelationRefresh(*bw154) == EpaperResolvedRefresh::FullOnly);
+  assert(resolveEpaperRelationRefresh(*bw213) == EpaperResolvedRefresh::FullOnly);
+  assert(resolveEpaperRelationRefresh(*bw420) == EpaperResolvedRefresh::FullOnly);
+  assert(bw154->capabilities.partialRefresh == EpaperCapability::Unknown);
+  assert(bw213->capabilities.partialRefresh == EpaperCapability::Unknown);
+  assert(bw420->capabilities.partialRefresh == EpaperCapability::Unknown);
+
   return 0;
 }
