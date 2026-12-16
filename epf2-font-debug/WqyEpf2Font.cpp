@@ -11,19 +11,37 @@ uint32_t WqyEpf2Font::le32(const uint8_t *p) {
 }
 
 int32_t WqyEpf2Font::decodeUtf8(const uint8_t *s, uint8_t &bytes) {
-  if (s[0] < 0x80) { bytes = 1; return s[0]; }
-  if ((s[0] & 0xE0) == 0xC0 && (s[1] & 0xC0) == 0x80) {
-    bytes = 2; return ((s[0] & 0x1F) << 6) | (s[1] & 0x3F);
-  }
-  if ((s[0] & 0xF0) == 0xE0 && (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80) {
-    bytes = 3; return ((s[0] & 0x0F) << 12) | ((s[1] & 0x3F) << 6) | (s[2] & 0x3F);
-  }
-  if ((s[0] & 0xF8) == 0xF0 && (s[1] & 0xC0) == 0x80 &&
-      (s[2] & 0xC0) == 0x80 && (s[3] & 0xC0) == 0x80) {
-    bytes = 4; return ((s[0] & 7) << 18) | ((s[1] & 0x3F) << 12) |
-                       ((s[2] & 0x3F) << 6) | (s[3] & 0x3F);
-  }
   bytes = 1;
+  if (!s || s[0] == 0) return -1;
+  if (s[0] < 0x80) return s[0];
+
+  // Check each continuation byte only after confirming the preceding byte
+  // exists. This keeps truncated UTF-8 at the end of a C string in bounds.
+  if (s[0] >= 0xC2 && s[0] <= 0xDF) {
+    if (s[1] == 0 || (s[1] & 0xC0) != 0x80) return -1;
+    bytes = 2;
+    return ((s[0] & 0x1F) << 6) | (s[1] & 0x3F);
+  }
+  if (s[0] >= 0xE0 && s[0] <= 0xEF) {
+    if (s[1] == 0 || (s[1] & 0xC0) != 0x80 ||
+        s[2] == 0 || (s[2] & 0xC0) != 0x80) return -1;
+    const uint32_t cp = ((uint32_t)(s[0] & 0x0F) << 12) |
+                        ((uint32_t)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);
+    if (cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF)) return -1;
+    bytes = 3;
+    return (int32_t)cp;
+  }
+  if (s[0] >= 0xF0 && s[0] <= 0xF4) {
+    if (s[1] == 0 || (s[1] & 0xC0) != 0x80 ||
+        s[2] == 0 || (s[2] & 0xC0) != 0x80 ||
+        s[3] == 0 || (s[3] & 0xC0) != 0x80) return -1;
+    const uint32_t cp = ((uint32_t)(s[0] & 0x07) << 18) |
+                        ((uint32_t)(s[1] & 0x3F) << 12) |
+                        ((uint32_t)(s[2] & 0x3F) << 6) | (s[3] & 0x3F);
+    if (cp < 0x10000 || cp > 0x10FFFF) return -1;
+    bytes = 4;
+    return (int32_t)cp;
+  }
   return -1;
 }
 
