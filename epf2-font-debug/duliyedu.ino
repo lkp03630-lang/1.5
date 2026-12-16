@@ -1604,7 +1604,7 @@ static void loadSdEpaperCompatibility() {
     Serial.println("[EPAPER SD] rejected: file size must be 1..2048 bytes");
     f.close(); return;
   }
-  String header = f.readStringUntil('\\n');
+  String header = f.readStringUntil('\n');
   header.trim();
   if (header != "EPAPER_COMPAT_V1") {
     Serial.println("[EPAPER SD] rejected: unsupported header/schema");
@@ -1612,7 +1612,7 @@ static void loadSdEpaperCompatibility() {
   }
   uint8_t accepted = 0;
   while (f.available() && accepted < 8) {
-    String line = f.readStringUntil('\\n');
+    String line = f.readStringUntil('\n');
     line.trim();
     if (!line.length() || line[0] == '#') continue;
     String fields[5];
@@ -1644,12 +1644,12 @@ static void loadSdEpaperCompatibility() {
     if (!displayMenuBackendAvailable((EpaperDriverId)driverId)) continue;
     if (registerExternalEpaperRelation(panelId, driverId, fields[2].c_str(), color)) {
       ++accepted;
-      Serial.printf("[EPAPER SD] registered panel=%04X driver=%04X color=%s (FULL ONLY)\\n",
+      Serial.printf("[EPAPER SD] registered panel=%04X driver=%04X color=%s (FULL ONLY)\n",
                     panelId, driverId, fields[3].c_str());
     }
   }
   f.close();
-  Serial.printf("[EPAPER SD] accepted %u external relation(s)\\n", accepted);
+  Serial.printf("[EPAPER SD] accepted %u external relation(s)\n", accepted);
 }
 
 void initSDCard() {
