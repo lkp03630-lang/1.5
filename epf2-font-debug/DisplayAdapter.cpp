@@ -67,8 +67,9 @@ bool DisplayAdapter::shouldUseFullRefresh(bool forceFull, bool needFull, int par
   if (forceFull || needFull || _model == DISPLAY_MODEL_T94 || _refreshMode == DISPLAY_REFRESH_FORCE_FULL) return true;
   // 优先局刷模式：保留显式全刷请求，但不按 10 次局刷周期自动插入全刷。
   if (_refreshMode == DISPLAY_REFRESH_PREFER_PARTIAL && _model == DISPLAY_MODEL_T5D) return false;
-  // 自动模式：T5D 沿用原来的 10 次局刷后转全刷策略。
-  return partialCount >= FULL_REFRESH_INTERVAL;
+  // 黑白屏自动模式同样以局刷为主；不按固定次数插入全刷。
+  // 仅显式请求全刷、页面切换或型号策略可触发全刷。
+  return false;
 }
 
 void DisplayAdapter::init(uint32_t bitrate, bool initial, uint16_t resetDuration, bool pulldown) {
