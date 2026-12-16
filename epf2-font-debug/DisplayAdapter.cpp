@@ -125,6 +125,15 @@ bool DisplayAdapter::configure(uint8_t model, uint8_t refreshMode) {
     case DISPLAY_MODEL_T94:
       return configureRelation(EpaperPanelId::Hanshu290ThreeColor,
                                EpaperDriverId::GxEPD2_290_T94, refreshMode);
+    case DISPLAY_MODEL_154_D67:
+      return configureRelation(EpaperPanelId::GDEH0154D67_BW,
+                               EpaperDriverId::GxEPD2_154_D67, refreshMode);
+    case DISPLAY_MODEL_213_B74:
+      return configureRelation(EpaperPanelId::GDEM0213B74_BW,
+                               EpaperDriverId::GxEPD2_213_B74, refreshMode);
+    case DISPLAY_MODEL_420:
+      return configureRelation(EpaperPanelId::GDEW042T2_BW,
+                               EpaperDriverId::GxEPD2_420, refreshMode);
     default:
       return false;
   }
