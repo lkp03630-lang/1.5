@@ -1,0 +1,47 @@
+name: Build ESP32-C3 reader
+
+on:
+  push:
+    paths:
+      - "epf2-font-debug/duliyedu.ino"
+      - "epf2-font-debug/*.h"
+      - "epf2-font-debug/*.cpp"
+      - ".github/workflows/build-esp32-reader.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh
+          sudo install -m 0755 bin/arduino-cli /usr/local/bin/arduino-cli
+          arduino-cli version
+
+      - name: Install ESP32 platform and libraries
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.12 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib update-index
+          arduino-cli lib install "GxEPD2@1.6.9"
+          arduino-cli lib install "Adafruit GFX Library"
+          arduino-cli lib install "Adafruit BusIO"
+          arduino-cli lib install "U8g2"
+          arduino-cli lib install "U8g2_for_Adafruit_GFX"
+
+      - name: Prepare Arduino sketch directory
+        run: |
+          mkdir -p /tmp/arduino-build/duliyedu
+          cp epf2-font-debug/duliyedu.ino /tmp/arduino-build/duliyedu/
+          cp epf2-font-debug/*.h /tmp/arduino-build/duliyedu/
+          cp epf2-font-debug/*.cpp /tmp/arduino-build/duliyedu/
+
+      - name: Compile for ESP32-C3 Dev Module
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32c3 --warnings all /tmp/arduino-build/duliyedu
