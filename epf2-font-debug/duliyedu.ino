@@ -74,7 +74,7 @@ bool isLowPower = false;
 File txtFile;
 String currentFileName;
 int currentPage = 0, totalPages = 5000;
-String fileList[MAX_FILES];
+String fileList[MAX_FILES + 2];
 int fileCount = 0;
 int selectedFileIndex = 0;
 bool displaySettingsMode = false;
@@ -1760,10 +1760,10 @@ void scanFilesInDirectory(String path) {
   }
   dir.close();
   // 根目录固定追加入口：系统文件夹与屏幕设置；内部目录本身不混入普通书籍列表。
-  if (path == "/" && fileCount < MAX_FILES) {
+  if (path == "/" && fileCount < MAX_FILES + 2) {
     fileList[fileCount++] = "系统文件夹/|@systemfolders";
   }
-  if (path == "/" && fileCount < MAX_FILES) {
+  if (path == "/" && fileCount < MAX_FILES + 2) {
     fileList[fileCount++] = "屏幕设置|@displaycfg";
   }
   selectedFileIndex = 0;
