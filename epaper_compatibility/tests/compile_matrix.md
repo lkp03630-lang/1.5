@@ -53,3 +53,16 @@ GitHub Actions： [Build ESP32-C3 reader #49795595615](https://github.com/lkp036
 - 本结果只证明云端编译与链接成功，不证明开发板烧录、启动、SD 读取、按键、刷新或任何具体面板实屏通过。
 
 兼容关系解析测试：[E-paper compatibility resolver tests #49795610523](https://github.com/lkp03630-lang/1.5/actions/runs/49795610523)，结论 `success`。
+
+
+## 2026-12-16 固件产物自动交付验证
+
+GitHub Actions run [49798293387](https://github.com/lkp03630-lang/1.5/actions/runs/49798293387) 最终状态 `success`。在 ESP32-C3 `huge_app` 分区完整编译成功后，`actions/upload-artifact@v4` 成功上传二进制固件。
+
+- Artifact：`ESP32-C3-Reader-Huge-APP`
+- Artifact ID：`17000505264`
+- Artifact 大小：1,797,178 bytes（ZIP 包）
+- 下载入口：[Run 49798293387 / Artifacts](https://github.com/lkp03630-lang/1.5/actions/runs/49798293387)
+- GitHub 默认保留至 2027-01-15（30天）。
+
+该产物是可用于烧录测试的云端构建二进制；尚未在用户的 ESP32-C3 实物板上烧录或验证启动、SD 卡、按键及屏幕刷新。
