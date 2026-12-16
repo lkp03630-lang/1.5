@@ -79,7 +79,7 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperRelationId::Weifeng_T5,
       EpaperPanelId::Weifeng290UnknownColor,
       EpaperDriverId::GxEPD2_290_T5,
-      EpaperPhysicalColor::BW,
+      EpaperPhysicalColor::Unknown,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel,
       EpaperPairCapabilities(),
