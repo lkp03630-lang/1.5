@@ -23,7 +23,6 @@ static constexpr const char* DISPLAY_CONFIG_NAMESPACE = "displaycfg";
 static constexpr uint8_t DISPLAY_CONFIG_VERSION = 1;
 static constexpr uint8_t DISPLAY_DEFAULT_MODEL = DISPLAY_MODEL_T5D;
 static constexpr uint8_t DISPLAY_DEFAULT_REFRESH = DISPLAY_REFRESH_AUTO;
-static constexpr int FULL_REFRESH_INTERVAL = 10;
 
 #define MAX_DISPLAY_BUFFER_SIZE 65536ul
 #ifndef MAX_HEIGHT
