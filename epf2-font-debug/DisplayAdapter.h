@@ -15,7 +15,7 @@ public:
   bool isConfigured() const { return _configured; }
   uint8_t model() const { return _model; }
   uint8_t refreshMode() const { return _refreshMode; }
-  bool supportsPartial() const { return _model == DISPLAY_MODEL_T5D; }
+  bool supportsPartial() const { return true; } // Both configured T5D and T94 drivers are monochrome partial-update drivers.
   const char* profileName() const;
   bool shouldUseFullRefresh(bool forceFull, bool needFull, int partialCount) const;
 
