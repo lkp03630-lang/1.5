@@ -1,0 +1,177 @@
+#include "WqyEpf2Font.h"
+
+WqyEpf2Font wqyEpf2;
+
+uint16_t WqyEpf2Font::le16(const uint8_t *p) {
+  return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+uint32_t WqyEpf2Font::le32(const uint8_t *p) {
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+         ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+int32_t WqyEpf2Font::decodeUtf8(const uint8_t *s, uint8_t &bytes) {
+  if (s[0] < 0x80) { bytes = 1; return s[0]; }
+  if ((s[0] & 0xE0) == 0xC0 && (s[1] & 0xC0) == 0x80) {
+    bytes = 2; return ((s[0] & 0x1F) << 6) | (s[1] & 0x3F);
+  }
+  if ((s[0] & 0xF0) == 0xE0 && (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80) {
+    bytes = 3; return ((s[0] & 0x0F) << 12) | ((s[1] & 0x3F) << 6) | (s[2] & 0x3F);
+  }
+  if ((s[0] & 0xF8) == 0xF0 && (s[1] & 0xC0) == 0x80 &&
+      (s[2] & 0xC0) == 0x80 && (s[3] & 0xC0) == 0x80) {
+    bytes = 4; return ((s[0] & 7) << 18) | ((s[1] & 0x3F) << 12) |
+                       ((s[2] & 0x3F) << 6) | (s[3] & 0x3F);
+  }
+  bytes = 1;
+  return -1;
+}
+
+bool WqyEpf2Font::begin(const char *path) {
+  _ready = false;
+  _sparseCount = 0;
+  _cachedBlock = 0xFFFF;
+  if (_file) _file.close();
+  _file = SD.open(path, FILE_READ);
+  if (!_file) {
+    Serial.printf("[WQY EPF2] missing: %s (copy font to SD card)\n", path);
+    return false;
+  }
+
+  uint8_t h[HEADER_SIZE];
+  if (_file.size() < HEADER_SIZE || !_file.seek(0) ||
+      _file.read(h, sizeof(h)) != sizeof(h)) {
+    Serial.println("[WQY EPF2] header read failed");
+    _file.close(); return false;
+  }
+  const uint32_t count = le32(h + 12);
+  _indexOffset = le32(h + 16);
+  _dataOffset = le32(h + 20);
+  const uint16_t entrySize = le16(h + 24);
+  if (memcmp(h, "EPF2", 4) != 0 || le16(h + 4) != 1 ||
+      le16(h + 6) != HEADER_SIZE || count != GLYPH_COUNT ||
+      entrySize != ENTRY_SIZE || _indexOffset != HEADER_SIZE ||
+      _dataOffset != HEADER_SIZE + GLYPH_COUNT * ENTRY_SIZE ||
+      _file.size() < _dataOffset) {
+    Serial.println("[WQY EPF2] unsupported/corrupt header");
+    _file.close(); return false;
+  }
+
+  // 单次顺序扫描索引，仅保存每32字一个检查点；不把162KB索引载入RAM。
+  if (!_file.seek(_indexOffset)) { _file.close(); return false; }
+  uint8_t raw[ENTRY_SIZE];
+  for (uint16_t i = 0; i < GLYPH_COUNT; ++i) {
+    if (_file.read(raw, ENTRY_SIZE) != ENTRY_SIZE) {
+      Serial.println("[WQY EPF2] truncated index");
+      _file.close(); return false;
+    }
+    if ((i % BLOCK_SIZE) == 0) {
+      if (_sparseCount >= MAX_BLOCKS) { _file.close(); return false; }
+      _sparse[_sparseCount++] = { le32(raw), i };
+    }
+  }
+  _ready = true;
+  Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, RAM index=%u bytes\n",
+                (unsigned)GLYPH_COUNT, (unsigned)_sparseCount,
+                (unsigned)(_sparseCount * sizeof(SparseEntry) + sizeof(_block)));
+  return true;
+}
+
+bool WqyEpf2Font::loadBlock(uint16_t block) {
+  if (block == _cachedBlock) return true;
+  if (block >= _sparseCount) return false;
+  const uint16_t first = _sparse[block].firstIndex;
+  const uint16_t count = min((uint16_t)BLOCK_SIZE, (uint16_t)(GLYPH_COUNT - first));
+  uint8_t raw[ENTRY_SIZE];
+  if (!_file.seek(_indexOffset + (uint32_t)first * ENTRY_SIZE)) return false;
+  for (uint16_t i = 0; i < count; ++i) {
+    if (_file.read(raw, ENTRY_SIZE) != ENTRY_SIZE) return false;
+    GlyphEntry &g = _block[i];
+    g.codepoint = le32(raw);
+    g.offset = le32(raw + 4);
+    g.length = le32(raw + 8);
+    g.width = le16(raw + 12);
+    g.height = le16(raw + 14);
+    g.advance = (int16_t)le16(raw + 16);
+    g.bx = (int16_t)le16(raw + 18);
+    g.by = (int16_t)le16(raw + 20);
+    if (g.width == 0 || g.height == 0 || g.width > 16 || g.height > 16 ||
+        g.length != ((g.width + 7) / 8) * g.height ||
+        g.offset < _dataOffset || g.offset + g.length > _file.size()) return false;
+  }
+  _cachedBlock = block;
+  _cachedCount = count;
+  return true;
+}
+
+bool WqyEpf2Font::findGlyph(uint32_t cp, GlyphEntry &glyph) {
+  if (!_ready || !_sparseCount || cp < _sparse[0].codepoint) return false;
+  uint16_t lo = 0, hi = _sparseCount;
+  while (lo + 1 < hi) {
+    uint16_t mid = lo + (hi - lo) / 2;
+    if (_sparse[mid].codepoint <= cp) lo = mid;
+    else hi = mid;
+  }
+  if (!loadBlock(lo)) return false;
+  uint16_t left = 0, right = _cachedCount;
+  while (left < right) {
+    uint16_t mid = left + (right - left) / 2;
+    if (_block[mid].codepoint < cp) left = mid + 1;
+    else right = mid;
+  }
+  if (left >= _cachedCount || _block[left].codepoint != cp) return false;
+  glyph = _block[left];
+  return true;
+}
+
+bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
+                            int16_t cursorX, int16_t baseline) {
+  uint8_t bits[64];
+  if (g.length > sizeof(bits) || !_file.seek(g.offset) ||
+      _file.read(bits, g.length) != g.length) return false;
+  const uint8_t stride = (g.width + 7) / 8;
+  const int16_t left = cursorX + g.bx;
+  const int16_t top = baseline - g.height + g.by;
+  for (uint16_t y = 0; y < g.height; ++y) {
+    for (uint16_t x = 0; x < g.width; ++x) {
+      if (bits[y * stride + (x >> 3)] & (0x80 >> (x & 7))) {
+        const int16_t px = left + x, py = top + y;
+        if (px >= 0 && py >= 0 && px < display.width() && py < display.height())
+          display.drawPixel(px, py, GxEPD_BLACK);
+      }
+    }
+  }
+  return true;
+}
+
+int WqyEpf2Font::drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallback,
+                          const char *text, int16_t x, int16_t baseline) {
+  if (!text) return x;
+  const uint8_t *p = (const uint8_t *)text;
+  int16_t cursor = x;
+  while (*p) {
+    uint8_t bytes = 1;
+    int32_t cp = decodeUtf8(p, bytes);
+    if (cp >= 0 && cp < 0x80) {
+      char ascii[2] = { (char)*p, 0 };
+      fallback.setCursor(cursor, baseline);
+      fallback.print(ascii);
+      cursor += fallback.getUTF8Width(ascii);
+    } else {
+      GlyphEntry glyph;
+      if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
+        if (!drawGlyph(display, glyph, cursor, baseline)) {
+          Serial.printf("[WQY EPF2] bitmap read failed U+%04lX\n", (unsigned long)cp);
+          cursor += glyph.advance;
+        } else cursor += glyph.advance;
+      } else {
+        const char replacement[] = "?";
+        fallback.setCursor(cursor, baseline);
+        fallback.print(replacement);
+        cursor += fallback.getUTF8Width(replacement);
+      }
+    }
+    p += bytes;
+  }
+  return cursor;
+}
