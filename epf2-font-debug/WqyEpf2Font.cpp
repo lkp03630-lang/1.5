@@ -59,16 +59,26 @@ bool WqyEpf2Font::begin(const char *path) {
 
   // 单次顺序扫描索引，仅保存每32字一个检查点；不把162KB索引载入RAM。
   if (!_file.seek(_indexOffset)) { _file.close(); return false; }
-  uint8_t raw[ENTRY_SIZE];
-  for (uint16_t i = 0; i < GLYPH_COUNT; ++i) {
-    if (_file.read(raw, ENTRY_SIZE) != ENTRY_SIZE) {
+  // 16条索引一批读取，避免逐条调用 SD 文件接口。
+  constexpr uint16_t ENTRIES_PER_READ = 16;
+  uint8_t raw[ENTRY_SIZE * ENTRIES_PER_READ];
+  uint16_t parsed = 0;
+  while (parsed < GLYPH_COUNT) {
+    const uint16_t batchCount = min((uint16_t)ENTRIES_PER_READ,
+                                    (uint16_t)(GLYPH_COUNT - parsed));
+    const size_t batchBytes = (size_t)batchCount * ENTRY_SIZE;
+    if (_file.read(raw, batchBytes) != batchBytes) {
       Serial.println("[WQY EPF2] truncated index");
       _file.close(); return false;
     }
-    if ((i % BLOCK_SIZE) == 0) {
-      if (_sparseCount >= MAX_BLOCKS) { _file.close(); return false; }
-      _sparse[_sparseCount++] = { le32(raw), i };
+    for (uint16_t j = 0; j < batchCount; ++j) {
+      const uint16_t i = parsed + j;
+      if ((i % BLOCK_SIZE) == 0) {
+        if (_sparseCount >= MAX_BLOCKS) { _file.close(); return false; }
+        _sparse[_sparseCount++] = { le32(raw + (size_t)j * ENTRY_SIZE), i };
+      }
     }
+    parsed += batchCount;
   }
   _ready = true;
   Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, RAM index=%u bytes\n",
@@ -133,11 +143,21 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
   const int16_t left = cursorX + g.bx;
   const int16_t top = baseline - g.height + g.by;
   for (uint16_t y = 0; y < g.height; ++y) {
-    for (uint16_t x = 0; x < g.width; ++x) {
-      if (bits[y * stride + (x >> 3)] & (0x80 >> (x & 7))) {
-        const int16_t px = left + x, py = top + y;
-        if (px >= 0 && py >= 0 && px < display.width() && py < display.height())
-          display.drawPixel(px, py, GxEPD_BLACK);
+    uint16_t x = 0;
+    while (x < g.width) {
+      while (x < g.width &&
+             !(bits[y * stride + (x >> 3)] & (0x80 >> (x & 7)))) ++x;
+      const uint16_t runStart = x;
+      while (x < g.width &&
+             (bits[y * stride + (x >> 3)] & (0x80 >> (x & 7)))) ++x;
+      if (x > runStart) {
+        const int16_t px = left + runStart, py = top + y;
+        if (py >= 0 && py < display.height() && px < display.width() && px + (x - runStart) > 0) {
+          const int16_t clippedX = max((int16_t)0, px);
+          const int16_t clippedRight = min((int16_t)display.width(), (int16_t)(px + (x - runStart)));
+          if (clippedRight > clippedX)
+            display.drawFastHLine(clippedX, py, clippedRight - clippedX, GxEPD_BLACK);
+        }
       }
     }
   }
