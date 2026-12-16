@@ -12,10 +12,15 @@
 #endif
 
 namespace {
-constexpr size_t DISPLAY_STORAGE_SIZE =
-  sizeof(T5DisplayType) > sizeof(T5DDisplayType) ? (sizeof(T5DisplayType) > sizeof(T94DisplayType) ? sizeof(T5DisplayType) : sizeof(T94DisplayType)) : (sizeof(T5DDisplayType) > sizeof(T94DisplayType) ? sizeof(T5DDisplayType) : sizeof(T94DisplayType));
-constexpr size_t DISPLAY_STORAGE_ALIGN =
-  alignof(T5DisplayType) > alignof(T5DDisplayType) ? (alignof(T5DisplayType) > alignof(T94DisplayType) ? alignof(T5DisplayType) : alignof(T94DisplayType)) : (alignof(T5DDisplayType) > alignof(T94DisplayType) ? alignof(T5DDisplayType) : alignof(T94DisplayType));
+constexpr size_t maxSize(size_t a, size_t b) { return a > b ? a : b; }
+constexpr size_t DISPLAY_STORAGE_SIZE = maxSize(
+  maxSize(maxSize(sizeof(T5DisplayType), sizeof(T5DDisplayType)),
+          maxSize(sizeof(T94DisplayType), sizeof(BW154D67DisplayType))),
+  maxSize(sizeof(BW213B74DisplayType), sizeof(BW420DisplayType)));
+constexpr size_t DISPLAY_STORAGE_ALIGN = maxSize(
+  maxSize(maxSize(alignof(T5DisplayType), alignof(T5DDisplayType)),
+          maxSize(alignof(T94DisplayType), alignof(BW154D67DisplayType))),
+  maxSize(alignof(BW213B74DisplayType), alignof(BW420DisplayType)));
 alignas(DISPLAY_STORAGE_ALIGN) uint8_t displayStorage[DISPLAY_STORAGE_SIZE];
 }
 
@@ -96,8 +101,14 @@ void DisplayAdapter::destroyBackend() {
     reinterpret_cast<T5DDisplayType*>(backend())->~T5DDisplayType();
   else if (_model == DISPLAY_MODEL_T5)
     reinterpret_cast<T5DisplayType*>(backend())->~T5DisplayType();
-  else
+  else if (_model == DISPLAY_MODEL_T94)
     reinterpret_cast<T94DisplayType*>(backend())->~T94DisplayType();
+  else if (_model == DISPLAY_MODEL_154_D67)
+    reinterpret_cast<BW154D67DisplayType*>(backend())->~BW154D67DisplayType();
+  else if (_model == DISPLAY_MODEL_213_B74)
+    reinterpret_cast<BW213B74DisplayType*>(backend())->~BW213B74DisplayType();
+  else if (_model == DISPLAY_MODEL_420)
+    reinterpret_cast<BW420DisplayType*>(backend())->~BW420DisplayType();
   _configured = false;
 }
 
@@ -129,6 +140,9 @@ bool DisplayAdapter::configureRelation(EpaperPanelId panelId, EpaperDriverId dri
     case EpaperDriverId::GxEPD2_290_T94: backendModel = DISPLAY_MODEL_T94; break;
     case EpaperDriverId::GxEPD2_290_T5: backendModel = DISPLAY_MODEL_T5; break;
     case EpaperDriverId::GxEPD2_290_T5D: backendModel = DISPLAY_MODEL_T5D; break;
+    case EpaperDriverId::GxEPD2_154_D67: backendModel = DISPLAY_MODEL_154_D67; break;
+    case EpaperDriverId::GxEPD2_213_B74: backendModel = DISPLAY_MODEL_213_B74; break;
+    case EpaperDriverId::GxEPD2_420: backendModel = DISPLAY_MODEL_420; break;
     default: return false;
   }
   return configurePair(backendModel, refreshMode, relation->physicalColor,
@@ -144,7 +158,9 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
                                    const EpaperPairCapabilities& pairCapabilities,
                                    bool driverHasPartialUpdate,
                                    bool driverHasFastPartialUpdate) {
-  if (model != DISPLAY_MODEL_T5 && model != DISPLAY_MODEL_T5D && model != DISPLAY_MODEL_T94) return false;
+  if (model != DISPLAY_MODEL_T5 && model != DISPLAY_MODEL_T5D &&
+      model != DISPLAY_MODEL_T94 && model != DISPLAY_MODEL_154_D67 &&
+      model != DISPLAY_MODEL_213_B74 && model != DISPLAY_MODEL_420) return false;
   if (refreshMode > DISPLAY_REFRESH_FORCE_FULL) return false;
   destroyBackend();
   _model = model;
@@ -156,8 +172,21 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
     new (backend()) T5DisplayType(GxEPD2_290_T5(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
   } else if (_model == DISPLAY_MODEL_T5D) {
     new (backend()) T5DDisplayType(GxEPD2_290_T5D(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
-  } else {
+  } else if (_model == DISPLAY_MODEL_T94) {
     new (backend()) T94DisplayType(GxEPD2_290_T94(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+  } else if (_model == DISPLAY_MODEL_154_D67) {
+    new (backend()) BW154D67DisplayType(GxEPD2_154_D67(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_154_D67::WIDTH; HEIGHT = GxEPD2_154_D67::HEIGHT;
+  } else if (_model == DISPLAY_MODEL_213_B74) {
+    new (backend()) BW213B74DisplayType(GxEPD2_213_B74(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_213_B74::WIDTH; HEIGHT = GxEPD2_213_B74::HEIGHT;
+  } else {
+    new (backend()) BW420DisplayType(GxEPD2_420(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+    WIDTH = GxEPD2_420::WIDTH; HEIGHT = GxEPD2_420::HEIGHT;
+  }
+  if (_model == DISPLAY_MODEL_T5 || _model == DISPLAY_MODEL_T5D || _model == DISPLAY_MODEL_T94) {
+    WIDTH = GxEPD2_290_T5D::WIDTH;
+    HEIGHT = GxEPD2_290_T5D::HEIGHT;
   }
   _configured = true;
   Adafruit_GFX::setRotation(_rotation);
@@ -167,7 +196,10 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
 const char* DisplayAdapter::profileName() const {
   if (_model == DISPLAY_MODEL_T5) return supportsPartial() ? "T5 (PARTIAL)" : "T5 (FULL ONLY)";
   if (_model == DISPLAY_MODEL_T5D) return supportsPartial() ? "T5D (PARTIAL)" : "T5D (FULL ONLY)";
-  return supportsPartial() ? "T94 (PARTIAL)" : "T94 (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_T94) return supportsPartial() ? "T94 (PARTIAL)" : "T94 (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_154_D67) return "1.54 D67 (FULL ONLY)";
+  if (_model == DISPLAY_MODEL_213_B74) return "2.13 B74 (FULL ONLY)";
+  return "4.2 420 (FULL ONLY)";
 }
 
 bool DisplayAdapter::shouldUseFullRefresh(bool forceFull, bool needFull, int partialCount) const {
@@ -184,8 +216,14 @@ void DisplayAdapter::init(uint32_t bitrate, bool initial, uint16_t resetDuration
     reinterpret_cast<T5DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
   else if (_model == DISPLAY_MODEL_T5D)
     reinterpret_cast<T5DDisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
-  else
+  else if (_model == DISPLAY_MODEL_T94)
     reinterpret_cast<T94DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else if (_model == DISPLAY_MODEL_154_D67)
+    reinterpret_cast<BW154D67DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else if (_model == DISPLAY_MODEL_213_B74)
+    reinterpret_cast<BW213B74DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else
+    reinterpret_cast<BW420DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
 }
 
 void DisplayAdapter::setRotation(uint8_t r) {
@@ -194,7 +232,10 @@ void DisplayAdapter::setRotation(uint8_t r) {
   if (!_configured) return;
   if (_model == DISPLAY_MODEL_T5) reinterpret_cast<T5DisplayType*>(backend())->setRotation(_rotation);
   else if (_model == DISPLAY_MODEL_T5D) reinterpret_cast<T5DDisplayType*>(backend())->setRotation(_rotation);
-  else reinterpret_cast<T94DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_T94) reinterpret_cast<T94DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_154_D67) reinterpret_cast<BW154D67DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_213_B74) reinterpret_cast<BW213B74DisplayType*>(backend())->setRotation(_rotation);
+  else reinterpret_cast<BW420DisplayType*>(backend())->setRotation(_rotation);
 }
 
 #define DISPLAY_FORWARD_VOID(method, ...) \
@@ -211,7 +252,10 @@ bool DisplayAdapter::nextPage() {
   if (!_configured) return false;
   if (_model == DISPLAY_MODEL_T5) return reinterpret_cast<T5DisplayType*>(backend())->nextPage();
   if (_model == DISPLAY_MODEL_T5D) return reinterpret_cast<T5DDisplayType*>(backend())->nextPage();
-  return reinterpret_cast<T94DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_T94) return reinterpret_cast<T94DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_154_D67) return reinterpret_cast<BW154D67DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_213_B74) return reinterpret_cast<BW213B74DisplayType*>(backend())->nextPage();
+  return reinterpret_cast<BW420DisplayType*>(backend())->nextPage();
 }
 void DisplayAdapter::powerOff() { DISPLAY_FORWARD_VOID(powerOff); }
 void DisplayAdapter::fillScreen(uint16_t c) { DISPLAY_FORWARD_VOID(fillScreen, c); }
