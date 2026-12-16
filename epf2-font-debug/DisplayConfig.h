@@ -20,7 +20,7 @@ enum DisplayRefreshMode : uint8_t {
 };
 
 static constexpr const char* DISPLAY_CONFIG_NAMESPACE = "displaycfg";
-static constexpr uint8_t DISPLAY_CONFIG_VERSION = 1;
+static constexpr uint8_t DISPLAY_CONFIG_VERSION = 2;
 static constexpr uint8_t DISPLAY_DEFAULT_MODEL = DISPLAY_MODEL_T5D;
 static constexpr uint8_t DISPLAY_DEFAULT_REFRESH = DISPLAY_REFRESH_AUTO;
 
