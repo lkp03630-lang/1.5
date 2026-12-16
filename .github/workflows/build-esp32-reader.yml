@@ -9,6 +9,10 @@ on:
       - ".github/workflows/build-esp32-reader.yml"
   workflow_dispatch:
 
+concurrency:
+  group: esp32-reader-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
