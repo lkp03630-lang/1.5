@@ -1007,6 +1007,7 @@ void displayFileList() {
 
     String titleStr = "";
     if (currentPath == "/") titleStr = "知识的海洋";
+    else if (currentPath == "@systemfolders") titleStr = "系统文件夹";
     else {
       bool hasBook = false;
       for (int i = 0; i < fileCount; i++) {
@@ -1714,6 +1715,28 @@ static bool isInternalRootDirectory(const String &name) {
 
 void scanFilesInDirectory(String path) {
   fileCount = 0;
+
+  // 系统目录集中放在一个入口中，避免占据书架首页，同时仍可从设备上直接查找。
+  if (path == "@systemfolders") {
+    fileList[fileCount++] = "..|/";
+    struct SystemFolderEntry {
+      const char* label;
+      const char* path;
+    };
+    static const SystemFolderEntry folders[] = {
+      {"字体文件夹/", "/fonts"},
+      {"章节索引/", "/index"},
+      {"阅读记录/", "/system"},
+      {"屏幕配置/", "/epaper"}
+    };
+    for (uint8_t i = 0; i < sizeof(folders) / sizeof(folders[0]) &&
+                         fileCount < MAX_FILES; ++i) {
+      fileList[fileCount++] = String(folders[i].label) + "|" + folders[i].path;
+    }
+    selectedFileIndex = 0;
+    return;
+  }
+
   if (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
   File dir = SD.open(path);
   if (!dir) return;
@@ -1736,7 +1759,10 @@ void scanFilesInDirectory(String path) {
     entry.close();
   }
   dir.close();
-  // 根目录固定追加屏幕设置入口，不占用 SD 卡文件名空间。
+  // 根目录固定追加入口：系统文件夹与屏幕设置；内部目录本身不混入普通书籍列表。
+  if (path == "/" && fileCount < MAX_FILES) {
+    fileList[fileCount++] = "系统文件夹/|@systemfolders";
+  }
   if (path == "/" && fileCount < MAX_FILES) {
     fileList[fileCount++] = "屏幕设置|@displaycfg";
   }
@@ -1749,6 +1775,13 @@ void openSelectedFile() {
   int sep = entry.indexOf('|');
   String displayName = (sep != -1) ? entry.substring(0, sep) : entry;
   String fullPath = (sep != -1) ? entry.substring(sep + 1) : "";
+
+  if (fullPath == "@systemfolders") {
+    currentPath = "@systemfolders";
+    scanFilesInDirectory(currentPath);
+    REQUEST_FULL_REFRESH();
+    return;
+  }
 
   if (fullPath == "@displaycfg") {
     Preferences cfg;
@@ -1785,6 +1818,10 @@ void openSelectedFile() {
     return;
   }
   stopAsyncScan();
+  // 系统文件夹可能尚未由固件创建（例如首次放入字体前），进入时按需创建。
+  if (currentPath == "@systemfolders" && !SD.exists(fullPath)) {
+    if (!SD.mkdir(fullPath)) return;
+  }
   File file = SD.open(fullPath);
   if (!file) return;
   if (file.isDirectory()) {
