@@ -1096,7 +1096,7 @@ void displayDisplaySettings() {
     u8g2Fonts.setCursor(10, 68);
     u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T5D ? "> [X] T5D黑白" : "  [ ] T5D黑白");
     u8g2Fonts.setCursor(10, 94);
-    u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T94 ? "> [X] T94黑白" : "  [ ] T94黑白");
+    u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T94 ? "> [X] 汉塑三色 T94" : "  [ ] 汉塑三色 T94");
     u8g2Fonts.setCursor(10, 120);
     u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T5 ? "> [X] T5黑白" : "  [ ] T5黑白");
 
