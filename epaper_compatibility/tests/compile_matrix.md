@@ -33,3 +33,10 @@
 ## 第二批黑白后端（2026-12-16）
 
 新增源码类型：`GxEPD2_154_T8`、`GxEPD2_213_B72`、`GxEPD2_420_M01`。对应面板分别为 GDEW0154T8、GDEH0213B72、GDEW042M01；独立模板实例、存储尺寸/对齐、析构、构造、初始化、旋转、分页和绘图转发均已加入源码。三者刷新能力均未知，运行策略全刷。当前状态仍为“源码接入、未完成 ESP32-C3 编译和实屏验证”。
+
+
+## 2026-12-16 ESP32-C3 Flash 容量检查
+
+GitHub Actions 已运行完整编译（Arduino-ESP32 3.3.12、GxEPD2 1.6.9）。编译器通过源码编译阶段，但默认 4MB 分区仅允许 1,310,720 bytes，生成固件 1,338,904 bytes（102%），最终因 `text section exceeds available space in board` 失败；静态全局 RAM 为 42,516 bytes（12%），不是本次失败原因。固件比默认 APP 分区超出 28,184 bytes。
+
+工作流改用 ESP32-C3 官方 `huge_app` 分区（3MB 单 APP、无 OTA、约 1MB SPIFFS）重新验证。适用前提是开发板确有 4MB Flash；用户本地 Arduino IDE 也必须选择 **Huge APP (3MB No OTA/1MB SPIFFS)**。更改分区表会清除/重排 Flash 分区，首次切换建议完整烧录，不保留旧 SPIFFS 数据。该调整扩大程序区，不代表已优化固件体积；后续仍应关注 Flash 占用。
