@@ -26,7 +26,8 @@ extern portMUX_TYPE keyEventMux;
 DisplayAdapter::DisplayAdapter()
   : Adafruit_GFX(GxEPD2_290_T5D::WIDTH, GxEPD2_290_T5D::HEIGHT),
     _configured(false), _model(DISPLAY_DEFAULT_MODEL),
-    _refreshMode(DISPLAY_DEFAULT_REFRESH), _rotation(0) {}
+    _refreshMode(DISPLAY_DEFAULT_REFRESH), _rotation(0),
+    _resolvedRefresh(EpaperResolvedRefresh::FullOnly) {}
 
 DisplayAdapter::~DisplayAdapter() { destroyBackend(); }
 
@@ -43,11 +44,31 @@ void DisplayAdapter::destroyBackend() {
 }
 
 bool DisplayAdapter::configure(uint8_t model, uint8_t refreshMode) {
+  // Legacy menu entries represent native monochrome panel configurations.
+  // New panel records must call configurePair() with exact pair capabilities.
+  EpaperPairCapabilities caps;
+  caps.partialWindowAddressing = EpaperCapability::Supported;
+  caps.partialRefresh = EpaperCapability::Supported;
+  return configurePair(model, refreshMode, EpaperPhysicalColor::BW,
+                       EpaperDriverApiColor::BW, EpaperRenderingScope::NativePanel,
+                       caps, true, false);
+}
+
+bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
+                                   EpaperPhysicalColor physicalColor,
+                                   EpaperDriverApiColor driverApiColor,
+                                   EpaperRenderingScope renderingScope,
+                                   const EpaperPairCapabilities& pairCapabilities,
+                                   bool driverHasPartialUpdate,
+                                   bool driverHasFastPartialUpdate) {
   if (model != DISPLAY_MODEL_T5D && model != DISPLAY_MODEL_T94) return false;
   if (refreshMode > DISPLAY_REFRESH_FORCE_FULL) return false;
   destroyBackend();
   _model = model;
   _refreshMode = refreshMode;
+  _resolvedRefresh = resolveEpaperPairRefresh(
+      pairCapabilities, physicalColor, driverApiColor, renderingScope,
+      driverHasPartialUpdate, driverHasFastPartialUpdate);
   if (_model == DISPLAY_MODEL_T5D) {
     new (backend()) T5DDisplayType(GxEPD2_290_T5D(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
   } else {
@@ -64,10 +85,10 @@ const char* DisplayAdapter::profileName() const {
 
 bool DisplayAdapter::shouldUseFullRefresh(bool forceFull, bool needFull, int partialCount) const {
   (void)partialCount;
-  // 两个已接入型号都是黑白局刷驱动；显式全刷请求仍然优先。
+  // Pair-specific capabilities decide whether partial refresh is legal.
+  // Explicit full requests remain authoritative; no periodic full-refresh injection.
   if (forceFull || needFull || _refreshMode == DISPLAY_REFRESH_FORCE_FULL) return true;
-  // 自动/优先局刷模式均不按固定次数插入全刷。
-  return false;
+  return _resolvedRefresh == EpaperResolvedRefresh::FullOnly;
 }
 
 void DisplayAdapter::init(uint32_t bitrate, bool initial, uint16_t resetDuration, bool pulldown) {
