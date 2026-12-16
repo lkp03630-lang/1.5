@@ -598,11 +598,11 @@ void enterSleep() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
 
-  // 恢复原始上传版本的板载灯/引脚休眠状态，避免 GPIO8 被持续拉高
-  pinMode(8, INPUT);
-  pinMode(2, INPUT);
-  pinMode(3, INPUT);
-  pinMode(4, INPUT);
+  // Match the original uploaded firmware's GPIO state before deep sleep.
+  pinMode(8, OUTPUT);
+  digitalWrite(8, HIGH);
+  pinMode(9, OUTPUT);
+  digitalWrite(9, HIGH);
 
   esp_deep_sleep_enable_gpio_wakeup((1ULL << KEY_DOWN) | (1ULL << KEY_MODE), ESP_GPIO_WAKEUP_GPIO_LOW);
   esp_deep_sleep_start();
@@ -2355,6 +2355,10 @@ void updateDisplay() {
 void setup() {
   Serial.begin(115200);
   delay(100);
+
+  // Match the original uploaded firmware's idle state for the onboard indicator pin.
+  pinMode(8, OUTPUT);
+  digitalWrite(8, HIGH);
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
