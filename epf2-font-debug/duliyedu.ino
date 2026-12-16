@@ -80,7 +80,7 @@ int selectedFileIndex = 0;
 bool displaySettingsMode = false;
 uint8_t selectedDisplaySetting = 0; // 0=屏幕型号，1=刷新模式
 bool displaySavePrompt = false;
-uint8_t displaySavePromptChoice = 0; // 0=取消，1=保存并重启
+uint8_t displaySavePromptChoice = 0; // 0=取消，1=保存并断电更换
 bool displayChangeNotice = false; // 保存成功后保持提示，等待更换屏幕后手动重启
 uint16_t pendingDisplayPanelId = (uint16_t)EpaperPanelId::Weifeng290BlackWhite;
 uint16_t pendingDisplayDriverId = (uint16_t)EpaperDriverId::GxEPD2_290_T5D;
@@ -1228,7 +1228,7 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(cancelText) / 2, dialogY + 49);
       u8g2Fonts.print(cancelText);
 
-      const char* saveText = (displaySavePromptChoice == 1) ? " > 保存并断电更换" : "  保存并断电更换";
+      const char* saveText = (displaySavePromptChoice == 1) ? "> 保存并断电更换" : "  保存并断电更换";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
       u8g2Fonts.print(saveText);
 
@@ -2018,7 +2018,7 @@ void processKeyEvent(const KeyEvent &event) {
       }
     } else if (event.key == 1 || event.key == 2) {
       if (displaySavePrompt) {
-        // 两个方向都循环切换：UP或DOWN均可在“取消/保存并重启”间移动。
+        // 两个方向都循环切换：UP或DOWN均可在“取消/保存并断电更换”间移动。
         displaySavePromptChoice = (displaySavePromptChoice + 1) % 2;
       } else if (selectedDisplaySetting == 0) {
         uint8_t relationCount = 0;
