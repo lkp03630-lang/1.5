@@ -94,7 +94,7 @@
         "default_mode": "full",
         "allow_partial": false,
         "allow_fast_partial": false,
-        "force_full_refresh": false
+        "force_full_refresh": true
       },
       "notes": "用户确认驱动可用；未将T5驱动类声明的局刷能力直接认定为这块威锋屏可用。"
     },
@@ -117,7 +117,7 @@
         "default_mode": "full",
         "allow_partial": false,
         "allow_fast_partial": false,
-        "force_full_refresh": false
+        "force_full_refresh": true
       },
       "notes": "用户确认驱动可用；未将T5D驱动类声明的局刷能力直接认定为这块威锋屏可用。"
     }
