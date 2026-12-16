@@ -93,20 +93,20 @@
       "evidence": "user_reported",
       "capabilities": {
         "normal_display": "supported",
-        "full_refresh": "unknown",
-        "partial_window_addressing": "unknown",
-        "partial_refresh": "unknown",
+        "full_refresh": "supported",
+        "partial_window_addressing": "supported",
+        "partial_refresh": "supported",
         "fast_partial_refresh": "unknown",
         "black_white_differential": "unknown",
         "color_plane_partial_refresh": "unknown"
       },
       "refresh_policy": {
-        "default_mode": "full",
-        "allow_partial": false,
+        "default_mode": "partial",
+        "allow_partial": true,
         "allow_fast_partial": false,
-        "force_full_refresh": true
+        "force_full_refresh": false
       },
-      "notes": "用户确认威锋2.9黑白屏可由T5驱动显示；仍未将T5驱动类声明的局刷能力直接认定为此面板可用。",
+      "notes": "用户明确确认：威锋2.9黑白屏使用此驱动支持局刷。该确认只授权普通局刷；快速/差分局刷仍未确认，不开放。",
       "driver_api_color_class": "bw",
       "physical_panel_color": "bw",
       "rendering_scope": "native_bw_panel",
@@ -120,20 +120,20 @@
       "evidence": "user_reported",
       "capabilities": {
         "normal_display": "supported",
-        "full_refresh": "unknown",
-        "partial_window_addressing": "unknown",
-        "partial_refresh": "unknown",
+        "full_refresh": "supported",
+        "partial_window_addressing": "supported",
+        "partial_refresh": "supported",
         "fast_partial_refresh": "unknown",
         "black_white_differential": "unknown",
         "color_plane_partial_refresh": "unknown"
       },
       "refresh_policy": {
-        "default_mode": "full",
-        "allow_partial": false,
+        "default_mode": "partial",
+        "allow_partial": true,
         "allow_fast_partial": false,
-        "force_full_refresh": true
+        "force_full_refresh": false
       },
-      "notes": "用户确认威锋2.9黑白屏可由T5D驱动显示；仍未将T5D驱动类声明的局刷能力直接认定为此面板可用。",
+      "notes": "用户明确确认：威锋2.9黑白屏使用此驱动支持局刷。该确认只授权普通局刷；快速/差分局刷仍未确认，不开放。",
       "driver_api_color_class": "bw",
       "physical_panel_color": "unknown",
       "rendering_scope": "panel_native_or_unconfirmed",
