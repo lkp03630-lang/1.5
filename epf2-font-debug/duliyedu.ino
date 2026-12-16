@@ -1097,6 +1097,8 @@ void displayDisplaySettings() {
     u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T5D ? "> [X] T5D黑白" : "  [ ] T5D黑白");
     u8g2Fonts.setCursor(10, 94);
     u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T94 ? "> [X] T94黑白" : "  [ ] T94黑白");
+    u8g2Fonts.setCursor(10, 120);
+    u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T5 ? "> [X] T5黑白" : "  [ ] T5黑白");
 
     // 右栏：刷新模式
     const int rightX = midX + 8;
@@ -1828,7 +1830,8 @@ void processKeyEvent(const KeyEvent &event) {
         displaySavePromptChoice = (displaySavePromptChoice + 1) % 2;
       } else if (selectedDisplaySetting == 0) {
         pendingDisplayModel = (pendingDisplayModel == DISPLAY_MODEL_T5D)
-                                ? DISPLAY_MODEL_T94 : DISPLAY_MODEL_T5D;
+                                ? DISPLAY_MODEL_T94
+                                : (pendingDisplayModel == DISPLAY_MODEL_T94 ? DISPLAY_MODEL_T5 : DISPLAY_MODEL_T5D);
       } else {
         if (event.key == 1) {
           pendingDisplayRefresh = (pendingDisplayRefresh + 2) % 3;
@@ -2175,7 +2178,7 @@ void setup() {
   displayPrefs.begin(DISPLAY_CONFIG_NAMESPACE, false);
   displayModel = displayPrefs.getUChar("model", DISPLAY_DEFAULT_MODEL);
   displayRefresh = displayPrefs.getUChar("refresh", DISPLAY_DEFAULT_REFRESH);
-  if (displayModel > DISPLAY_MODEL_T94) displayModel = DISPLAY_DEFAULT_MODEL;
+  if (displayModel > DISPLAY_MODEL_T5) displayModel = DISPLAY_DEFAULT_MODEL;
   if (displayRefresh > DISPLAY_REFRESH_FORCE_FULL) displayRefresh = DISPLAY_DEFAULT_REFRESH;
   displayPrefs.putUChar("cfgver", DISPLAY_CONFIG_VERSION);
   displayPrefs.putUChar("model", displayModel);
