@@ -48,4 +48,13 @@ jobs:
 
       - name: Compile for ESP32-C3 Dev Module
         run: |
-          arduino-cli compile --fqbn esp32:esp32:esp32c3:PartitionScheme=huge_app --warnings all /tmp/arduino-build/duliyedu
+          mkdir -p /tmp/arduino-output
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:PartitionScheme=huge_app --warnings all --output-dir /tmp/arduino-output /tmp/arduino-build/duliyedu
+
+      - name: Upload ESP32-C3 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: ESP32-C3-Reader-Huge-APP
+          path: /tmp/arduino-output/*.bin
+          if-no-files-found: error
+          retention-days: 30
