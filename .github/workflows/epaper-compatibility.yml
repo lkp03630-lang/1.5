@@ -1,0 +1,25 @@
+name: E-paper compatibility resolver tests
+
+on:
+  push:
+    paths:
+      - "epf2-font-debug/EpaperPairRefresh.h"
+      - "epf2-font-debug/EpaperPanelRegistry.h"
+      - "epaper_compatibility/tests/**"
+      - ".github/workflows/epaper-compatibility.yml"
+  pull_request:
+    paths:
+      - "epf2-font-debug/EpaperPairRefresh.h"
+      - "epf2-font-debug/EpaperPanelRegistry.h"
+      - "epaper_compatibility/tests/**"
+      - ".github/workflows/epaper-compatibility.yml"
+
+jobs:
+  pair-refresh-resolver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile resolver tests
+        run: g++ -std=c++11 -Wall -Wextra -Werror epaper_compatibility/tests/pair_refresh_resolver_test.cpp -o /tmp/pair_refresh_resolver_test
+      - name: Run resolver tests
+        run: /tmp/pair_refresh_resolver_test
