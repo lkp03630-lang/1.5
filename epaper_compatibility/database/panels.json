@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "model": "physical_panel_catalog",
+  "note": "面板记录物理屏幕属性；颜色不由GxEPD2驱动目录决定。缺失的型号、批次、FPC和分辨率保持待补，不推断。",
+  "panels": [
+    {
+      "panel_id": "HANSHU_290_3C",
+      "display_name": "汉塑 2.9 英寸三色屏",
+      "brand": "汉塑",
+      "size_inch": "2.9",
+      "physical_color": "3c",
+      "resolution": null,
+      "panel_code": null,
+      "fpc_revision": null,
+      "evidence": "user_reported",
+      "notes": "用户明确反馈此实物屏可由多个T94系列驱动工作；该屏刷新方式只能使用全刷。"
+    },
+    {
+      "panel_id": "WEIFENG_290_UNSPECIFIED",
+      "display_name": "威锋 2.9 英寸屏（颜色/面板待确认）",
+      "brand": "威锋",
+      "size_inch": "2.9",
+      "physical_color": "unknown",
+      "resolution": null,
+      "panel_code": null,
+      "fpc_revision": null,
+      "evidence": "user_reported",
+      "notes": "用户明确反馈T5与T5D驱动均可用；刷新能力尚未逐项确认。"
+    }
+  ]
+}
