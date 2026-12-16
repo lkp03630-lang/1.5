@@ -62,7 +62,7 @@ https://github.com/ZinggJM/GxEPD2/tree/1.6.9
 
 `compatibility.json` 对每个面板-驱动关系记录 `supported`、`not_supported`、`unknown`。未知按不支持处理。不能把某个驱动类的能力位复制给所有使用该驱动的面板。
 
-当前用户反馈已记录：汉塑 2.9 三色屏可使用 `GxEPD2_290_T94` 和 `GxEPD2_290_T94_V2`，但该屏只能全刷；这两组关系均禁止局刷和快速局刷。威锋 2.9 黑白屏可使用 T5/T5D，但其刷新能力尚未逐项确认，因此固件仍默认全刷。
+当前用户反馈已记录：汉塑 2.9 三色屏可使用 `GxEPD2_290_T94` 和 `GxEPD2_290_T94_V2`，但该屏只能全刷；这两组关系均禁止局刷和快速局刷。威锋 2.9 黑白屏可使用 T5/T5D，且用户已明确确认两者均支持普通局刷；快速/差分局刷仍未知并关闭。
 
 ## 刷新策略
 
@@ -132,7 +132,7 @@ https://github.com/ZinggJM/GxEPD2/tree/1.6.9
 
 ## 固件关系注册表（本轮新增）
 
-`epf2-font-debug/EpaperPanelRegistry.h` 将现有四条用户实测兼容关系转换为稳定的 panel / driver / relation ID，可供 NVS 持久化，不依赖 JSON 数组顺序。汉塑 T94、T94_V2 各自独立登记为三色物理屏 + BW API + 单色内容路径，并明确全刷；威锋 T5、T5D 均登记为黑白物理屏 + BW API + 原生黑白路径；刷新能力仍未知，未知时安全回退全刷。
+`epf2-font-debug/EpaperPanelRegistry.h` 将现有四条用户实测兼容关系转换为稳定的 panel / driver / relation ID，可供 NVS 持久化，不依赖 JSON 数组顺序。汉塑 T94、T94_V2 各自独立登记为三色物理屏 + BW API + 单色内容路径，并明确全刷；威锋 T5、T5D 均登记为黑白物理屏 + BW API + 原生黑白路径；用户已确认两者支持普通局刷，快速/差分局刷仍未知并关闭。
 
 `DisplayAdapter::configureRelation(panelId, driverId, refreshMode)` 已接入关系查找，并只接受当前固件确实编译进来的后端：当前旧阅读器已分别编译 T94、T5D、T5 三个独立后端；T94_V2 仍未接入，不能错误别名到 T94。设备设置页目前提供 T5D、汉塑三色 T94、T5 三项；T94 旧菜单入口已按汉塑三色组合强制全刷，T5/T5D 按原生黑白路径处理。旧菜单和 NVS 仍保存兼容用的 `model` 编号，尚未改为直接保存稳定 `panel_id/driver_id`。不过主程序调用的 `configure(model, refreshMode)` 已在内部按型号转到 `configureRelation()`：T5/T5D 精确绑定威锋2.9黑白屏，T94精确绑定汉塑2.9三色屏；刷新能力必须经过对应关系解析。
 
@@ -144,3 +144,8 @@ https://github.com/ZinggJM/GxEPD2/tree/1.6.9
 已新增 `T5DisplayType`，与 T5D、T94 使用独立模板类型；`DisplayAdapter` 的静态 placement-new 存储按三种类型的最大 `sizeof/alignof` 重新计算，析构、初始化、旋转、分页和绘图转发均按实际型号分派。`configureRelation(Weifeng290BlackWhite, GxEPD2_290_T5)` 现在可创建真正的 T5 后端，不再返回未支持，也不会把 T5 映射成 T5D。
 
 GxEPD2 1.6.9 的 `GxEPD2_290_T5.h` 已核对：尺寸为 128×296，`hasPartialUpdate=true`、`hasFastPartialUpdate=true`。这只是驱动源码能力声明；威锋 T5 组合仍因实物刷新验证未完成而默认全刷。设置页当前为兼容旧配置的三项型号选择（威锋黑白 T5D、汉塑三色 T94、威锋黑白 T5），还不是最终的“物理面板→候选驱动”菜单。ESP32-C3 完整工程编译仍未完成。
+
+
+## 威锋 T5/T5D 普通局刷已确认
+
+用户明确确认威锋 2.9 黑白屏使用 `GxEPD2_290_T5` 与 `GxEPD2_290_T5D` 均支持普通局刷。固件关系表和兼容数据库已按具体组合开放普通局刷，不会因此开放快速/差分局刷；汉塑 2.9 三色屏 + T94/T94_V2 仍严格全刷。该能力依据用户实物反馈记录，尚未由本项目独立完成 ESP32-C3 全工程编译和实屏复测。
