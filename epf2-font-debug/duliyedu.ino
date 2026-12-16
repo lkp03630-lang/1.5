@@ -1618,13 +1618,17 @@ static void loadSdEpaperCompatibility() {
     String fields[5];
     uint8_t field = 0;
     int start = 0;
+    uint8_t separatorCount = 0;
+    for (int i = 0; i < line.length(); ++i)
+      if (line[i] == ';') ++separatorCount;
+    if (separatorCount != 4) continue;
     while (field < 5) {
       int sep = line.indexOf(';', start);
       if (sep < 0) { fields[field++] = line.substring(start); break; }
       fields[field++] = line.substring(start, sep);
       start = sep + 1;
     }
-    if (field != 5 || line.indexOf(';', start) >= 0) continue;
+    if (field != 5) continue;
     fields[2].trim();
     if (fields[2].length() == 0 || fields[2].length() > 24 ||
         fields[2].indexOf(';') >= 0 || fields[4] != "1") continue;
