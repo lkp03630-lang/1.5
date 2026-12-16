@@ -105,3 +105,15 @@ https://github.com/ZinggJM/GxEPD2/tree/1.6.9
 必须区分两个维度：**物理面板颜色**与**驱动API类别**。例如汉塑2.9三色屏使用 `GxEPD2_290_T94` / `GxEPD2_290_T94_V2`（上游归类为BW驱动）时，用户反馈该组合只能全刷。这条限制只属于“汉塑2.9三色面板 + 对应BW驱动”的组合。若同一BW驱动用于它原本适配的黑白面板，黑白面板原有且经过验证的局刷功能照常保留，不能被全局关闭。
 
 因此固件不能写成 `if (driver_is_bw) disable_partial();` 或 `if (panel_is_color) disable_all_bw_features();`。应按 `panel_id + driver_id + rendering_scope` 查询能力。多色面板走BW驱动时可将渲染范围标记为 `monochrome_content_on_color_panel`，其刷新能力独立于真正BW面板的 `native_bw_panel` 路径。
+
+## 固件刷新判定接口（实现约束）
+
+`DisplayConfig.h` 已提供 `resolveRefreshMode()`，刷新模式必须同时满足驱动 API 声明和该面板-驱动-渲染路径的能力记录。特别注意：
+
+- 汉塑三色屏 + T94/T94_V2：物理颜色为3C、驱动API类别为BW、渲染路径为 `MonochromeOnColorPanel`，按该组合配置为全刷。
+- 真正黑白屏 + BW驱动：使用独立的 `NativePanel` 关系记录。若该关系已验证局刷，仍可局刷。
+- 不允许写全局的 `if (driverApiColor == BW) disablePartial()`。
+- `defaultRefreshProfile()` 中黑白屏的局刷是偏好，不是无条件授权；最终仍由 `resolveRefreshMode()` 的组合能力判断批准。
+- 彩色屏上的黑白差分能力单独使用 `blackWhiteDifferential` 标记，不能与彩色平面局刷混为一谈。
+
+当前提交完成了接口和注册表字段调整；尚未连接旧阅读器 `DisplayAdapter`/真实 GxEPD2 实例工厂，也未做 ESP32-C3 完整工程编译和实屏测试。
