@@ -48,3 +48,8 @@ EPF2 文件结构沿用原转换器 v15.3 的 EPF2 v1 定义。字库生成已�
 参考：  
 - https://github.com/ZinggJM/GxEPD2/blob/master/src/epd/GxEPD2_290_T94.h  
 - https://github.com/ZinggJM/GxEPD2/blob/master/src/epd/GxEPD2_290_T94_V2.h
+
+
+## ESP32-C3 固件分区要求
+
+当前多尺寸 BW 驱动固件在 Arduino-ESP32 3.3.12 + GxEPD2 1.6.9 下，使用默认 `Default 4MB with spiffs` 分区时程序区只有 1,310,720 bytes，无法容纳全部已接入后端。4MB Flash 的 ESP32-C3 开发板请在 Arduino IDE 的 **Tools → Partition Scheme** 选择 **Huge APP (3MB No OTA/1MB SPIFFS)**，再编译/烧录。此方案提供 3,145,728 bytes APP 空间，但不支持 OTA 双分区升级；固件更新需通过 USB/串口烧录。阅读器书籍与 EPF2 字库仍存放 SD 卡，不依赖 SPIFFS。若开发板 Flash 不是 4MB，必须先核实实际容量，不能直接套用此分区方案。
