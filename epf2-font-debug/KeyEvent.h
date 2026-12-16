@@ -9,3 +9,4 @@ struct KeyEvent {
   uint32_t timeMs;
   uint8_t duringRefresh;
 };
+// Packaging trigger: keep this header in the Arduino IDE compile package.
