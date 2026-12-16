@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "evidence_note": "以下兼容关系来自用户的实物测试/使用反馈，不是仅凭控制器或分辨率推断。因尚未提供每块屏幕的完整面板丝印、FPC版本、批次和各驱动下的逐项测试结果，证据等级记录为 user_reported_works，后续可补充逐项测试数据。",
+  "relation_model": "many_to_many",
+  "reports": [
+    {
+      "report_id": "USER-HANSHU-290-3C-001",
+      "physical_panel": {
+        "brand": "汉塑",
+        "size_inch": "2.9",
+        "color": "3c",
+        "resolution": "待补充确认",
+        "panel_code": "未提供",
+        "fpc": "未提供"
+      },
+      "compatible_drivers": [
+        "GxEPD2_290_T94",
+        "GxEPD2_290_T94_V2"
+      ],
+      "evidence_level": "user_reported_works",
+      "source": "用户明确反馈：汉塑2.9三色屏这块屏能用多个T94，也能用T94_V2。",
+      "notes": "必须保留面板物理颜色为三色；GxEPD2类名/上游驱动目录归属不应覆盖面板颜色分类。需分别记录黑白图像是否正常、红色平面是否保留/刷新、全刷/局刷行为。"
+    },
+    {
+      "report_id": "USER-WEIFENG-290-001",
+      "physical_panel": {
+        "brand": "威锋",
+        "size_inch": "2.9",
+        "color": "待确认",
+        "resolution": "待补充确认",
+        "panel_code": "未提供",
+        "fpc": "未提供"
+      },
+      "compatible_drivers": [
+        "GxEPD2_290_T5",
+        "GxEPD2_290_T5D"
+      ],
+      "evidence_level": "user_reported_works",
+      "source": "用户明确反馈：威锋的那个屏也有几个驱动能用，T5和T5D也能用。",
+      "notes": "用户描述的威锋屏物理颜色及具体面板批次尚未明确；先记录为多驱动可用关系，不把它强行归入汉塑面板或推断为三色。"
+    }
+  ],
+  "model_changes": [
+    "面板物理属性（尺寸/黑白三色四色）与GxEPD2驱动类目录属性分开保存。",
+    "一个物理面板可以关联多个经验证可工作的驱动；一个驱动也可关联多个面板。",
+    "兼容关系保存证据来源、证据等级、面板批次/FPC、驱动版本、功能测试结果。",
+    "设备菜单显示面板/屏幕选项；固件内部根据该面板关联的候选驱动提供选择，不按驱动类名决定屏幕颜色。",
+    "若多个驱动都已确认可用，优先级应由完整刷新、局刷、温度适应、BUSY稳定性和残影表现决定，不应简单固定为某一个驱动。"
+  ]
+}
