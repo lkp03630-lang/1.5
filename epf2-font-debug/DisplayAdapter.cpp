@@ -63,12 +63,10 @@ const char* DisplayAdapter::profileName() const {
 }
 
 bool DisplayAdapter::shouldUseFullRefresh(bool forceFull, bool needFull, int partialCount) const {
-  // 用户明确请求全刷、页面切换要求全刷、强制全刷模式均优先。
+  (void)partialCount;
+  // 两个已接入型号都是黑白局刷驱动；显式全刷请求仍然优先。
   if (forceFull || needFull || _refreshMode == DISPLAY_REFRESH_FORCE_FULL) return true;
-  // 优先局刷模式：保留显式全刷请求，但不按 10 次局刷周期自动插入全刷。
-  if (_refreshMode == DISPLAY_REFRESH_PREFER_PARTIAL && _model == DISPLAY_MODEL_T5D) return false;
-  // 黑白屏自动模式同样以局刷为主；不按固定次数插入全刷。
-  // 仅显式请求全刷、页面切换或型号策略可触发全刷。
+  // 自动/优先局刷模式均不按固定次数插入全刷。
   return false;
 }
 
