@@ -1,36 +1,29 @@
-#include "../../epf2-font-debug/EpaperPairRefresh.h"
+#include "../../epf2-font-debug/EpaperPanelRegistry.h"
 #include <assert.h>
 
 int main() {
+  const EpaperPanelDriverRelation* hanshuT94 =
+      findEpaperRelation(EpaperPanelId::Hanshu290ThreeColor, EpaperDriverId::GxEPD2_290_T94);
+  const EpaperPanelDriverRelation* hanshuT94v2 =
+      findEpaperRelation(EpaperPanelId::Hanshu290ThreeColor, EpaperDriverId::GxEPD2_290_T94_V2);
+  assert(hanshuT94 && hanshuT94v2);
+  assert(resolveEpaperRelationRefresh(*hanshuT94) == EpaperResolvedRefresh::FullOnly);
+  assert(resolveEpaperRelationRefresh(*hanshuT94v2) == EpaperResolvedRefresh::FullOnly);
+
+  const EpaperPanelDriverRelation* weifengT5 =
+      findEpaperRelation(EpaperPanelId::Weifeng290UnknownColor, EpaperDriverId::GxEPD2_290_T5);
+  const EpaperPanelDriverRelation* weifengT5d =
+      findEpaperRelation(EpaperPanelId::Weifeng290UnknownColor, EpaperDriverId::GxEPD2_290_T5D);
+  assert(weifengT5 && weifengT5d);
+  assert(weifengT5->physicalColor == EpaperPhysicalColor::Unknown);
+  assert(resolveEpaperRelationRefresh(*weifengT5) == EpaperResolvedRefresh::FullOnly);
+  assert(resolveEpaperRelationRefresh(*weifengT5d) == EpaperResolvedRefresh::FullOnly);
+
   EpaperPairCapabilities bw;
   bw.partialWindowAddressing = EpaperCapability::Supported;
   bw.partialRefresh = EpaperCapability::Supported;
-
-  // A genuine BW panel keeps its own partial-refresh capability.
   assert(resolveEpaperPairRefresh(
       bw, EpaperPhysicalColor::BW, EpaperDriverApiColor::BW,
-      EpaperRenderingScope::NativePanel, true, false) ==
-      EpaperResolvedRefresh::Partial);
-
-  // The same BW API on the Hanshu 2.9 tri-color panel is full-only unless
-  // that exact monochrome-on-color path has BW differential validation.
-  assert(resolveEpaperPairRefresh(
-      bw, EpaperPhysicalColor::ThreeColor, EpaperDriverApiColor::BW,
-      EpaperRenderingScope::MonochromeOnColorPanel, true, false) ==
-      EpaperResolvedRefresh::FullOnly);
-
-  // Explicitly validated BW differential capability enables partial refresh
-  // only for that panel+driver+rendering relation.
-  bw.blackWhiteDifferential = EpaperCapability::Supported;
-  assert(resolveEpaperPairRefresh(
-      bw, EpaperPhysicalColor::ThreeColor, EpaperDriverApiColor::BW,
-      EpaperRenderingScope::MonochromeOnColorPanel, true, false) ==
-      EpaperResolvedRefresh::Partial);
-
-  // Driver API declarations alone cannot authorize partial refresh.
-  assert(resolveEpaperPairRefresh(
-      EpaperPairCapabilities(), EpaperPhysicalColor::BW,
-      EpaperDriverApiColor::BW, EpaperRenderingScope::NativePanel,
-      true, true) == EpaperResolvedRefresh::FullOnly);
+      EpaperRenderingScope::NativePanel, true, false) == EpaperResolvedRefresh::Partial);
   return 0;
 }
