@@ -1365,8 +1365,11 @@ void displayReaderContent() {
         String sub = rawLine.substring(lineStart);
         globalScreenLine++;
         if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
-          u8g2Fonts.setCursor(leftMargin, y + 16);
-          u8g2Fonts.print(sub);
+          if (wqyEpf2.ready()) wqyEpf2.drawUtf8(display, u8g2Fonts, sub.c_str(), leftMargin, y + 16);
+          else {
+            u8g2Fonts.setCursor(leftMargin, y + 16);
+            u8g2Fonts.print(sub);
+          }
           y += lineHeight;
           drawnLines++;
         }
