@@ -10,6 +10,7 @@
 #include <driver/gpio.h>
 #include <esp_sleep.h>
 #include <esp_timer.h>
+#include <stdlib.h>
 
 // ==================== 硬件引脚 ====================
 #define EPD_SCK 4
@@ -101,6 +102,10 @@ static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
   const EpaperPanelDriverRelation* all = epaperPanelDriverRelations(relationCount);
   for (uint8_t i = 0; i < relationCount && count < 16; ++i) {
     if (displayMenuBackendAvailable(all[i].driverId)) items[count++] = &all[i];
+  }
+  for (uint8_t i = 0; i < epaperExternalRelationCount() && count < 16; ++i) {
+    const EpaperPanelDriverRelation* ext = epaperExternalRelationAt(i);
+    if (ext && displayMenuBackendAvailable(ext->driverId)) items[count++] = ext;
   }
   return items;
 }
@@ -1579,12 +1584,77 @@ void displayAskContinue() {
 }
 
 // ==================== 文件操作 ====================
+// /epaper/compatibility.csv is intentionally tiny and bounded. Format:
+// EPAPER_COMPAT_V1
+// panelHex;driverHex;displayName;BW|3C|4C;confirmed(1)
+// Only confirmed rows are admitted; all SD-added relations are FULL ONLY.
+static bool parseHex16(const String& value, uint16_t& out) {
+  if (value.length() < 1 || value.length() > 4) return false;
+  char* end = 0;
+  unsigned long parsed = strtoul(value.c_str(), &end, 16);
+  if (!end || *end || parsed == 0 || parsed > 0xFFFF) return false;
+  out = (uint16_t)parsed;
+  return true;
+}
+static void loadSdEpaperCompatibility() {
+  if (!sdCardAvailable || !SD.exists("/epaper/compatibility.csv")) return;
+  File f = SD.open("/epaper/compatibility.csv", FILE_READ);
+  if (!f) return;
+  if (f.size() == 0 || f.size() > 2048) {
+    Serial.println("[EPAPER SD] rejected: file size must be 1..2048 bytes");
+    f.close(); return;
+  }
+  String header = f.readStringUntil('\\n');
+  header.trim();
+  if (header != "EPAPER_COMPAT_V1") {
+    Serial.println("[EPAPER SD] rejected: unsupported header/schema");
+    f.close(); return;
+  }
+  uint8_t accepted = 0;
+  while (f.available() && accepted < 8) {
+    String line = f.readStringUntil('\\n');
+    line.trim();
+    if (!line.length() || line[0] == '#') continue;
+    String fields[5];
+    uint8_t field = 0;
+    int start = 0;
+    while (field < 5) {
+      int sep = line.indexOf(';', start);
+      if (sep < 0) { fields[field++] = line.substring(start); break; }
+      fields[field++] = line.substring(start, sep);
+      start = sep + 1;
+    }
+    if (field != 5 || line.indexOf(';', start) >= 0) continue;
+    fields[2].trim();
+    if (fields[2].length() == 0 || fields[2].length() > 24 ||
+        fields[2].indexOf(';') >= 0 || fields[4] != "1") continue;
+    uint16_t panelId = 0, driverId = 0;
+    if (!parseHex16(fields[0], panelId) || panelId < 0x8000 ||
+        !parseHex16(fields[1], driverId)) continue;
+    EpaperPhysicalColor color = EpaperPhysicalColor::Unknown;
+    if (fields[3] == "BW") color = EpaperPhysicalColor::BW;
+    else if (fields[3] == "3C") color = EpaperPhysicalColor::ThreeColor;
+    else if (fields[3] == "4C") color = EpaperPhysicalColor::FourColor;
+    else continue;
+    // Never trust a driver ID from SD unless this exact backend exists in firmware.
+    if (!displayMenuBackendAvailable((EpaperDriverId)driverId)) continue;
+    if (registerExternalEpaperRelation(panelId, driverId, fields[2].c_str(), color)) {
+      ++accepted;
+      Serial.printf("[EPAPER SD] registered panel=%04X driver=%04X color=%s (FULL ONLY)\\n",
+                    panelId, driverId, fields[3].c_str());
+    }
+  }
+  f.close();
+  Serial.printf("[EPAPER SD] accepted %u external relation(s)\\n", accepted);
+}
+
 void initSDCard() {
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
   delay(50);
   if (SD.begin(SD_CS)) {
     sdCardAvailable = true;
+    loadSdEpaperCompatibility();
     wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf");
     if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf");
   }
