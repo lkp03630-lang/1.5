@@ -5,7 +5,7 @@
 // Stable IDs are persisted in NVS; never persist enum array positions from JSON.
 enum class EpaperPanelId : uint16_t {
   Hanshu290ThreeColor = 0x2901,
-  Weifeng290UnknownColor = 0x2902
+  Weifeng290BlackWhite = 0x2902
 };
 
 enum class EpaperDriverId : uint16_t {
@@ -77,9 +77,9 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
     },
     {
       EpaperRelationId::Weifeng_T5,
-      EpaperPanelId::Weifeng290UnknownColor,
+      EpaperPanelId::Weifeng290BlackWhite,
       EpaperDriverId::GxEPD2_290_T5,
-      EpaperPhysicalColor::Unknown,
+      EpaperPhysicalColor::BW,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel,
       EpaperPairCapabilities(),
@@ -87,7 +87,7 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
     },
     {
       EpaperRelationId::Weifeng_T5D,
-      EpaperPanelId::Weifeng290UnknownColor,
+      EpaperPanelId::Weifeng290BlackWhite,
       EpaperDriverId::GxEPD2_290_T5D,
       EpaperPhysicalColor::BW,
       EpaperDriverApiColor::BW,
