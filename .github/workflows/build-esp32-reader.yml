@@ -57,34 +57,26 @@ jobs:
           cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/duliyedu/
           cp epf2-font-debug/*.h /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/duliyedu/
-          cat > /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/编译说明.txt <<'EOF'
-ESP32-C3 电子纸阅读器 - Arduino IDE 源码包
-
-目录结构：
-  duliyedu/
-    duliyedu.ino
-    *.h
-    *.cpp
-
-请在 Arduino IDE 中打开 duliyedu/duliyedu.ino。
-不要把 .h/.cpp 移出 duliyedu 文件夹。
-
-开发板：
-  ESP32C3 Dev Module
-  Arduino ESP32 Core 3.3.12
-  Partition Scheme: Huge APP
-
-所需库（与 CI 编译环境一致）：
-  GxEPD2 1.6.9
-  Adafruit GFX Library
-  Adafruit BusIO
-  U8g2
-  U8g2_for_Adafruit_GFX
-
-源码包只包含编译所需的主程序及本地头文件/源文件。
-不包含无关测试文本、字体源 ZIP、历史 BIN 和构建缓存。
-EPF2 字体不是编译依赖；运行时请按项目说明放入 SD 卡 /fonts/ 目录。
-EOF
+          printf '%s\n' \
+            'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
+            '' \
+            '目录结构：duliyedu/duliyedu.ino、*.h、*.cpp' \
+            '请在 Arduino IDE 中打开 duliyedu/duliyedu.ino，不要移动同目录头文件和源文件。' \
+            '' \
+            '开发板：ESP32C3 Dev Module' \
+            'Arduino ESP32 Core：3.3.12' \
+            'Partition Scheme：Huge APP' \
+            '' \
+            '所需库（与 CI 编译环境一致）：' \
+            'GxEPD2 1.6.9' \
+            'Adafruit GFX Library' \
+            'Adafruit BusIO' \
+            'U8g2' \
+            'U8g2_for_Adafruit_GFX' \
+            '' \
+            '本包只含编译所需主程序、本地头文件和源文件；不含测试文本、字体源 ZIP、历史 BIN 和构建缓存。' \
+            'EPF2 字体不是编译依赖；运行时按项目说明放入 SD 卡 /fonts/ 目录。' \
+            > /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/编译说明.txt
           cd /tmp/arduino-source
           zip -qr /tmp/ESP32C3_Reader_ArduinoIDE_Source.zip ESP32C3_Reader_ArduinoIDE
 
