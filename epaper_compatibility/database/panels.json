@@ -98,6 +98,66 @@
       "fpc_revision": null,
       "evidence": "official_selection",
       "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_420_M01；本项目源码已接入后端，未做实屏验证。"
+    },
+    {
+      "panel_id": "GDEW0154M09_BW",
+      "display_name": "GDEW0154M09 1.54英寸黑白屏",
+      "brand": "Good Display",
+      "size_inch": "1.54",
+      "physical_color": "bw",
+      "resolution": "200x200",
+      "panel_code": "GDEW0154M09",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_154_M09；驱动头文件声明支持局部更新，但本项目组合能力未实测，默认全刷。"
+    },
+    {
+      "panel_id": "GDEW0154M10_BW",
+      "display_name": "GDEW0154M10 1.54英寸黑白屏",
+      "brand": "Good Display",
+      "size_inch": "1.54",
+      "physical_color": "bw",
+      "resolution": "152x152",
+      "panel_code": "GDEW0154M10",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_154_M10；驱动头文件声明支持局部更新，但本项目组合能力未实测，默认全刷。"
+    },
+    {
+      "panel_id": "GDEH0213B73_BW",
+      "display_name": "GDEH0213B73 2.13英寸黑白屏",
+      "brand": "Good Display",
+      "size_inch": "2.13",
+      "physical_color": "bw",
+      "resolution": "122x250 (driver width 128)",
+      "panel_code": "GDEH0213B73",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_213_B73；SSD1675B；本项目组合能力未实测，默认全刷。"
+    },
+    {
+      "panel_id": "DEPG0213BN_BW",
+      "display_name": "DEPG0213BN 2.13英寸黑白屏",
+      "brand": "DKE",
+      "size_inch": "2.13",
+      "physical_color": "bw",
+      "resolution": "122x250 (driver width 128)",
+      "panel_code": "DEPG0213BN",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_213_BN；SSD1680；本项目组合能力未实测，默认全刷。"
+    },
+    {
+      "panel_id": "GDEY042T81_BW",
+      "display_name": "GDEY042T81 4.2英寸黑白屏",
+      "brand": "Good Display",
+      "size_inch": "4.2",
+      "physical_color": "bw",
+      "resolution": "400x300",
+      "panel_code": "GDEY042T81",
+      "fpc_revision": null,
+      "evidence": "official_selection",
+      "notes": "GxEPD2 1.6.9官方选择表对应GxEPD2_420_GDEY042T81；SSD1683；本项目组合能力未实测，默认全刷。"
     }
   ]
 }
