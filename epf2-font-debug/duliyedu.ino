@@ -80,10 +80,55 @@ uint8_t selectedDisplaySetting = 0; // 0=屏幕型号，1=刷新模式
 bool displaySavePrompt = false;
 uint8_t displaySavePromptChoice = 0; // 0=取消，1=保存并重启
 bool displayChangeNotice = false; // 保存成功后保持提示，等待更换屏幕后手动重启
-uint8_t pendingDisplayModel = DISPLAY_DEFAULT_MODEL;
+uint16_t pendingDisplayPanelId = (uint16_t)EpaperPanelId::Weifeng290BlackWhite;
+uint16_t pendingDisplayDriverId = (uint16_t)EpaperDriverId::GxEPD2_290_T5D;
 uint8_t pendingDisplayRefresh = DISPLAY_DEFAULT_REFRESH;
 bool sdCardAvailable = false;
+
 String currentPath = "/";
+
+// Settings menu is generated from the compatibility relation registry.
+// Only drivers with an actual compiled DisplayAdapter backend are selectable.
+static bool displayMenuBackendAvailable(EpaperDriverId driverId) {
+  return driverId == EpaperDriverId::GxEPD2_290_T5 ||
+         driverId == EpaperDriverId::GxEPD2_290_T5D ||
+         driverId == EpaperDriverId::GxEPD2_290_T94;
+}
+static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
+  static const EpaperPanelDriverRelation* items[16];
+  count = 0;
+  uint8_t relationCount = 0;
+  const EpaperPanelDriverRelation* all = epaperPanelDriverRelations(relationCount);
+  for (uint8_t i = 0; i < relationCount && count < 16; ++i) {
+    if (displayMenuBackendAvailable(all[i].driverId)) items[count++] = &all[i];
+  }
+  return items;
+}
+static const char* displayMenuRelationLabel(const EpaperPanelDriverRelation& relation) {
+  switch (relation.relationId) {
+    case EpaperRelationId::Hanshu_T94: return "汉塑三色 T94";
+    case EpaperRelationId::Weifeng_T5: return "威锋黑白 T5";
+    case EpaperRelationId::Weifeng_T5D: return "威锋黑白 T5D";
+    default: return "已适配屏幕";
+  }
+}
+static int displayMenuSelectedIndex() {
+  uint8_t count = 0;
+  const EpaperPanelDriverRelation** items = displayMenuRelations(count);
+  for (uint8_t i = 0; i < count; ++i) {
+    if ((uint16_t)items[i]->panelId == pendingDisplayPanelId &&
+        (uint16_t)items[i]->driverId == pendingDisplayDriverId) return i;
+  }
+  return count ? 0 : -1;
+}
+static bool displayMenuSelectIndex(uint8_t index) {
+  uint8_t count = 0;
+  const EpaperPanelDriverRelation** items = displayMenuRelations(count);
+  if (index >= count) return false;
+  pendingDisplayPanelId = (uint16_t)items[index]->panelId;
+  pendingDisplayDriverId = (uint16_t)items[index]->driverId;
+  return true;
+}
 
 // 书签与询问
 bool askContinueReading = false;
@@ -1092,13 +1137,22 @@ void displayDisplaySettings() {
     u8g2Fonts.setCursor(refreshTitleX, 42);
     u8g2Fonts.print(refreshTitle);
 
-    // 左栏：已接入驱动的屏幕型号
-    u8g2Fonts.setCursor(10, 68);
-    u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T5D ? "> [X] T5D黑白" : "  [ ] T5D黑白");
-    u8g2Fonts.setCursor(10, 94);
-    u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T94 ? "> [X] 汉塑三色 T94" : "  [ ] 汉塑三色 T94");
-    u8g2Fonts.setCursor(10, 120);
-    u8g2Fonts.print(pendingDisplayModel == DISPLAY_MODEL_T5 ? "> [X] T5黑白" : "  [ ] T5黑白");
+    // 左栏：由面板-驱动兼容关系表生成，只显示已有编译后端的组合。
+    uint8_t menuRelationCount = 0;
+    const EpaperPanelDriverRelation** menuRelations = displayMenuRelations(menuRelationCount);
+    int selectedRelation = displayMenuSelectedIndex();
+    int firstVisible = (selectedRelation > 2) ? selectedRelation - 2 : 0;
+    for (uint8_t row = 0; row < 3 && firstVisible + row < menuRelationCount; ++row) {
+      const uint8_t index = (uint8_t)(firstVisible + row);
+      const bool selected = (index == selectedRelation);
+      u8g2Fonts.setCursor(10, 68 + row * 26);
+      u8g2Fonts.print(selected ? "> [X] " : "  [ ] ");
+      u8g2Fonts.print(displayMenuRelationLabel(*menuRelations[index]));
+    }
+    if (menuRelationCount == 0) {
+      u8g2Fonts.setCursor(10, 82);
+      u8g2Fonts.print("暂无可用驱动");
+    }
 
     // 右栏：刷新模式
     const int rightX = midX + 8;
@@ -1202,9 +1256,11 @@ static uint8_t pairToLegacyDisplayModel(uint16_t panelId, uint16_t driverId) {
 }
 
 void saveDisplaySettingsAndRestart() {
-  uint16_t panelId=0, driverId=0;
-  if (!legacyDisplayModelToPair(pendingDisplayModel,panelId,driverId)) {
-    Serial.println("[DISPLAY CFG] unsupported pair; save cancelled");
+  const uint16_t panelId = pendingDisplayPanelId;
+  const uint16_t driverId = pendingDisplayDriverId;
+  if (!findEpaperRelation((EpaperPanelId)panelId, (EpaperDriverId)driverId) ||
+      !displayMenuBackendAvailable((EpaperDriverId)driverId)) {
+    Serial.println("[DISPLAY CFG] unsupported/uncompiled panel-driver pair; save cancelled");
     displaySavePrompt=false; needRefresh=true; return;
   }
   Preferences cfg;
@@ -1212,7 +1268,7 @@ void saveDisplaySettingsAndRestart() {
   cfg.putUChar("cfgver",DISPLAY_CONFIG_VERSION);
   size_t pw=cfg.putUShort("panel",panelId);
   size_t dw=cfg.putUShort("driver",driverId);
-  cfg.putUChar("model",pendingDisplayModel); // legacy fallback
+  cfg.putUChar("model",pairToLegacyDisplayModel(panelId,driverId)); // legacy fallback
   size_t rw=cfg.putUChar("refresh",pendingDisplayRefresh);
   uint16_t sp=cfg.getUShort("panel",0xFFFF), sd=cfg.getUShort("driver",0xFFFF);
   uint8_t sr=cfg.getUChar("refresh",0xFF);
@@ -1582,7 +1638,17 @@ void openSelectedFile() {
   if (fullPath == "@displaycfg") {
     Preferences cfg;
     cfg.begin(DISPLAY_CONFIG_NAMESPACE, true);
-    pendingDisplayModel = cfg.getUChar("model", DISPLAY_DEFAULT_MODEL);
+    pendingDisplayPanelId = cfg.getUShort("panel", 0xFFFF);
+    pendingDisplayDriverId = cfg.getUShort("driver", 0xFFFF);
+    if (pendingDisplayPanelId == 0xFFFF || pendingDisplayDriverId == 0xFFFF ||
+        !findEpaperRelation((EpaperPanelId)pendingDisplayPanelId,
+                            (EpaperDriverId)pendingDisplayDriverId)) {
+      uint8_t legacyModel = cfg.getUChar("model", DISPLAY_DEFAULT_MODEL);
+      if (!legacyDisplayModelToPair(legacyModel, pendingDisplayPanelId, pendingDisplayDriverId)) {
+        pendingDisplayPanelId = (uint16_t)EpaperPanelId::Weifeng290BlackWhite;
+        pendingDisplayDriverId = (uint16_t)EpaperDriverId::GxEPD2_290_T5D;
+      }
+    }
     pendingDisplayRefresh = cfg.getUChar("refresh", DISPLAY_DEFAULT_REFRESH);
     cfg.end();
     displaySettingsMode = true;
@@ -1849,9 +1915,15 @@ void processKeyEvent(const KeyEvent &event) {
         // 两个方向都循环切换：UP或DOWN均可在“取消/保存并重启”间移动。
         displaySavePromptChoice = (displaySavePromptChoice + 1) % 2;
       } else if (selectedDisplaySetting == 0) {
-        pendingDisplayModel = (pendingDisplayModel == DISPLAY_MODEL_T5D)
-                                ? DISPLAY_MODEL_T94
-                                : (pendingDisplayModel == DISPLAY_MODEL_T94 ? DISPLAY_MODEL_T5 : DISPLAY_MODEL_T5D);
+        uint8_t relationCount = 0;
+        displayMenuRelations(relationCount);
+        int selectedIndex = displayMenuSelectedIndex();
+        if (relationCount && selectedIndex >= 0) {
+          uint8_t nextIndex = (event.key == 1)
+              ? (uint8_t)((selectedIndex + relationCount - 1) % relationCount)
+              : (uint8_t)((selectedIndex + 1) % relationCount);
+          displayMenuSelectIndex(nextIndex);
+        }
       } else {
         if (event.key == 1) {
           pendingDisplayRefresh = (pendingDisplayRefresh + 2) % 3;
