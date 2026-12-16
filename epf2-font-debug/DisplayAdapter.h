@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Adafruit_GFX.h>
 #include "DisplayConfig.h"
+#include "EpaperPairRefresh.h"
 
 // 统一绘图门面：同时满足 GxEPD2 分页接口和 U8g2 的 Adafruit_GFX& 要求。
 // 内部仅构造当前型号的一个后端，避免两份 framebuffer 同时占用 RAM。
@@ -12,10 +13,17 @@ public:
   ~DisplayAdapter();
 
   bool configure(uint8_t model, uint8_t refreshMode);
+  bool configurePair(uint8_t model, uint8_t refreshMode,
+                     EpaperPhysicalColor physicalColor,
+                     EpaperDriverApiColor driverApiColor,
+                     EpaperRenderingScope renderingScope,
+                     const EpaperPairCapabilities& pairCapabilities,
+                     bool driverHasPartialUpdate,
+                     bool driverHasFastPartialUpdate);
   bool isConfigured() const { return _configured; }
   uint8_t model() const { return _model; }
   uint8_t refreshMode() const { return _refreshMode; }
-  bool supportsPartial() const { return true; } // Both configured T5D and T94 drivers are monochrome partial-update drivers.
+  bool supportsPartial() const { return _resolvedRefresh != EpaperResolvedRefresh::FullOnly; }
   const char* profileName() const;
   bool shouldUseFullRefresh(bool forceFull, bool needFull, int partialCount) const;
 
@@ -46,6 +54,7 @@ private:
   uint8_t _model;
   uint8_t _refreshMode;
   uint8_t _rotation;
+  EpaperResolvedRefresh _resolvedRefresh;
 };
 
 bool beginDisplayRefresh(bool forceFull = false);
