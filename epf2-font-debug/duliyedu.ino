@@ -169,7 +169,7 @@ enum EReaderIcon16 : uint8_t {
 };
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
-static void drawReaderIcon16(EReaderIcon16 icon, int16_t x, int16_t y) {
+static void drawReaderIcon16(uint8_t icon, int16_t x, int16_t y) {
   const uint16_t c = GxEPD_BLACK;
   switch (icon) {
     case READER_ICON_BOOK:
@@ -230,7 +230,7 @@ static void drawReaderIcon16(EReaderIcon16 icon, int16_t x, int16_t y) {
   }
 }
 
-static EReaderIcon16 classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
+static uint8_t classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
   if (displayName == "..") return READER_ICON_BACK;
   if (fullPath == "@systemfolders") return READER_ICON_BOOKSHELF;
   if (fullPath == "@displaycfg") return READER_ICON_SETTINGS;
