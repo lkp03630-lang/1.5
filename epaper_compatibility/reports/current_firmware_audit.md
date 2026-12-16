@@ -53,3 +53,8 @@
 主程序现已在 displaycfg namespace 保存 16 位 panel 与 driver 稳定 ID，并在启动时优先通过 DisplayAdapter::configureRelation(panelId, driverId, refreshMode) 创建精确后端。旧配置迁移路径会读取原 model，转换为当前对应的 panel/driver ID 后写回 NVS；旧 model 字段继续保留用于兼容现有设置页。配置版本为 2，保存过程会回读校验稳定 ID 和刷新模式。
 
 当前 UI 仍是三项兼容入口，并非完整尺寸/颜色/品牌动态目录；T94_V2 关系虽登记在关系表中，但真实后端尚未编译接入，因此不能从菜单选择。尚未完成 ESP32-C3 全工程编译、旧 NVS 迁移实机验证或实屏验证。
+
+
+## 2026-12-16 后续更新：关系表驱动的屏幕候选菜单
+
+主程序设置页现遍历 EpaperPanelRegistry.h 的 relation 列表，按实际编译后端过滤候选，显示名称由 relation ID 映射。菜单选择状态改为稳定 panel ID + driver ID；保存前检查关系存在且后端可用。新关系在已有后端支持时不需要再改逐项 UI 绘制和按键循环逻辑。T94_V2 因尚无独立后端继续隐藏。当前尚未实现 SD 卡数据库加载，也未完成 ESP32-C3 编译或实机菜单验证。
