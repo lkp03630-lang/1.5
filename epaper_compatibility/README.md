@@ -134,6 +134,13 @@ https://github.com/ZinggJM/GxEPD2/tree/1.6.9
 
 `epf2-font-debug/EpaperPanelRegistry.h` 将现有四条用户实测兼容关系转换为稳定的 panel / driver / relation ID，可供 NVS 持久化，不依赖 JSON 数组顺序。汉塑 T94、T94_V2 各自独立登记为三色物理屏 + BW API + 单色内容路径，并明确全刷；威锋 T5、T5D 均登记为黑白物理屏 + BW API + 原生黑白路径；刷新能力仍未知，未知时安全回退全刷。
 
-`DisplayAdapter::configureRelation(panelId, driverId, refreshMode)` 已接入关系查找，并只接受当前固件确实编译进来的后端：当前旧阅读器只接通 T94 与 T5D。T94_V2 和 T5 虽然已登记兼容关系，但不会错误别名到 T94/T5D，当前调用会安全返回失败，必须先增加独立 GxEPD2 后端类型后才能实例化。
+`DisplayAdapter::configureRelation(panelId, driverId, refreshMode)` 已接入关系查找，并只接受当前固件确实编译进来的后端：当前旧阅读器已分别编译 T94、T5D、T5 三个独立后端；T94_V2 仍未接入，不能错误别名到 T94。设备设置页目前提供 T5D、汉塑三色 T94、T5 三项；T94 旧菜单入口已按汉塑三色组合强制全刷，T5/T5D 按原生黑白路径处理。菜单和启动流程尚未完全迁移到稳定 panel/driver ID，`configureRelation()` 已支持威锋 T5/T5D 精确关系，但主程序尚未调用它。
 
 主程序菜单和 NVS 尚未迁移到 stable panel/driver ID；目前仍走旧设置项。主机 C++11 测试覆盖注册关系、未知能力全刷和独立 BW 屏局刷判定。ESP32-C3 完整编译与实屏验证仍未完成。
+
+
+## T5 独立后端接入记录
+
+已新增 `T5DisplayType`，与 T5D、T94 使用独立模板类型；`DisplayAdapter` 的静态 placement-new 存储按三种类型的最大 `sizeof/alignof` 重新计算，析构、初始化、旋转、分页和绘图转发均按实际型号分派。`configureRelation(Weifeng290BlackWhite, GxEPD2_290_T5)` 现在可创建真正的 T5 后端，不再返回未支持，也不会把 T5 映射成 T5D。
+
+GxEPD2 1.6.9 的 `GxEPD2_290_T5.h` 已核对：尺寸为 128×296，`hasPartialUpdate=true`、`hasFastPartialUpdate=true`。这只是驱动源码能力声明；威锋 T5 组合仍因实物刷新验证未完成而默认全刷。设置页当前为兼容旧配置的三项型号选择，不是最终的“物理面板→候选驱动”菜单。ESP32-C3 完整工程编译仍未完成。
