@@ -185,10 +185,12 @@ int WqyEpf2Font::drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallba
           cursor += glyph.advance;
         } else cursor += glyph.advance;
       } else {
-        const char replacement[] = "?";
+        // WQY EPF2 字库只含6763个汉字；中文标点、拉丁扩展符号等交给原 U8g2 字体补齐。
+        char fallbackText[5] = { 0, 0, 0, 0, 0 };
+        for (uint8_t i = 0; i < bytes && i < 4; ++i) fallbackText[i] = (char)p[i];
         fallback.setCursor(cursor, baseline);
-        fallback.print(replacement);
-        cursor += fallback.getUTF8Width(replacement);
+        fallback.print(fallbackText);
+        cursor += fallback.getUTF8Width(fallbackText);
       }
     }
     p += bytes;
