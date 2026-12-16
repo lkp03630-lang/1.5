@@ -96,7 +96,10 @@ static bool displayMenuBackendAvailable(EpaperDriverId driverId) {
          driverId == EpaperDriverId::GxEPD2_290_T94 ||
          driverId == EpaperDriverId::GxEPD2_154_D67 ||
          driverId == EpaperDriverId::GxEPD2_213_B74 ||
-         driverId == EpaperDriverId::GxEPD2_420;
+         driverId == EpaperDriverId::GxEPD2_420 ||
+         driverId == EpaperDriverId::GxEPD2_154_T8 ||
+         driverId == EpaperDriverId::GxEPD2_213_B72 ||
+         driverId == EpaperDriverId::GxEPD2_420_M01;
 }
 static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
   static const EpaperPanelDriverRelation* items[16];
