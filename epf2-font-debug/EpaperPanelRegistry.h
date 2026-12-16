@@ -6,21 +6,30 @@
 // Stable IDs are persisted in NVS; never persist enum array positions from JSON.
 enum class EpaperPanelId : uint16_t {
   Hanshu290ThreeColor = 0x2901,
-  Weifeng290BlackWhite = 0x2902
+  Weifeng290BlackWhite = 0x2902,
+  GDEH0154D67_BW = 0x1541,
+  GDEM0213B74_BW = 0x2131,
+  GDEW042T2_BW = 0x4201
 };
 
 enum class EpaperDriverId : uint16_t {
   GxEPD2_290_T94 = 0x9401,
   GxEPD2_290_T94_V2 = 0x9402,
   GxEPD2_290_T5 = 0x0501,
-  GxEPD2_290_T5D = 0x0502
+  GxEPD2_290_T5D = 0x0502,
+  GxEPD2_154_D67 = 0x1541,
+  GxEPD2_213_B74 = 0x2131,
+  GxEPD2_420 = 0x4201
 };
 
 enum class EpaperRelationId : uint16_t {
   Hanshu_T94 = 0x2941,
   Hanshu_T94_V2 = 0x2942,
   Weifeng_T5 = 0x2951,
-  Weifeng_T5D = 0x2952
+  Weifeng_T5D = 0x2952,
+  GDEH0154D67 = 0x3154,
+  GDEM0213B74 = 0x3213,
+  GDEW042T2 = 0x3420
 };
 
 struct EpaperPanelDriverRelation {
@@ -111,6 +120,39 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
         return c;
       }(),
       true, false, true
+    },
+    {
+      EpaperRelationId::GDEH0154D67,
+      EpaperPanelId::GDEH0154D67_BW,
+      EpaperDriverId::GxEPD2_154_D67,
+      "GDEH0154D67", "154_D67",
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      true, false, false
+    },
+    {
+      EpaperRelationId::GDEM0213B74,
+      EpaperPanelId::GDEM0213B74_BW,
+      EpaperDriverId::GxEPD2_213_B74,
+      "GDEM0213B74", "213_B74",
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      true, false, false
+    },
+    {
+      EpaperRelationId::GDEW042T2,
+      EpaperPanelId::GDEW042T2_BW,
+      EpaperDriverId::GxEPD2_420,
+      "GDEW042T2", "420",
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      true, false, false
     }
   };
   count = static_cast<uint8_t>(sizeof(relations) / sizeof(relations[0]));
