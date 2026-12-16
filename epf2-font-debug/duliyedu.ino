@@ -115,7 +115,7 @@ static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
   for (uint8_t i = 0; i < relationCount && count < 24; ++i) {
     if (displayMenuBackendAvailable(all[i].driverId)) items[count++] = &all[i];
   }
-  for (uint8_t i = 0; i < epaperExternalRelationCount() && count < 16; ++i) {
+  for (uint8_t i = 0; i < epaperExternalRelationCount() && count < 24; ++i) {
     const EpaperPanelDriverRelation* ext = epaperExternalRelationAt(i);
     if (ext && displayMenuBackendAvailable(ext->driverId)) items[count++] = ext;
   }
@@ -1149,7 +1149,9 @@ void displayDisplaySettings() {
       const bool selected = (index == selectedRelation);
       u8g2Fonts.setCursor(10, 68 + row * 26);
       u8g2Fonts.print(selected ? "> [X] " : "  [ ] ");
-      u8g2Fonts.print(menuRelations[index]->panelDisplayName);\n      u8g2Fonts.print(" ");\n      u8g2Fonts.print(menuRelations[index]->driverDisplayName);
+      u8g2Fonts.print(menuRelations[index]->panelDisplayName);
+      u8g2Fonts.print(" ");
+      u8g2Fonts.print(menuRelations[index]->driverDisplayName);
     }
     if (menuRelationCount == 0) {
       u8g2Fonts.setCursor(10, 82);
