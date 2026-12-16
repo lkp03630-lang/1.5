@@ -210,7 +210,7 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperRenderingScope::NativePanel,
       EpaperPairCapabilities(),
       false, false, false
-    ,
+    },
     {
       EpaperRelationId::GDEW0154M09,
       EpaperPanelId::GDEW0154M09_BW,
