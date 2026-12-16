@@ -82,7 +82,12 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperPhysicalColor::BW,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel,
-      EpaperPairCapabilities(),
+      []() {
+        EpaperPairCapabilities c;
+        c.partialWindowAddressing = EpaperCapability::Supported;
+        c.partialRefresh = EpaperCapability::Supported;
+        return c;
+      }(),
       true, false, true
     },
     {
@@ -92,7 +97,12 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperPhysicalColor::BW,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel,
-      EpaperPairCapabilities(),
+      []() {
+        EpaperPairCapabilities c;
+        c.partialWindowAddressing = EpaperCapability::Supported;
+        c.partialRefresh = EpaperCapability::Supported;
+        return c;
+      }(),
       true, false, true
     }
   };
