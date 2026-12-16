@@ -39,3 +39,12 @@ EPF2 文件结构沿用原转换器 v15.3 的 EPF2 v1 定义。字库生成已�
 ## 原始来源
 
 `u8g2_wqy-master.zip` 保留为可追溯的原始 U8g2 WQY 字形源。不要用旧 NotoSerif 标注坐标覆盖 WQY 点阵。
+
+
+## 屏幕型号说明
+
+当前固件中的 `GxEPD2_290_T94` 与 `GxEPD2_290_T94_V2` 都是 GDEM029T94 黑白屏驱动，不是三色屏驱动；上游驱动属性为 `hasColor=false`、`hasPartialUpdate=true`。因此固件菜单已将 T94 更正为“黑白”，并允许 T94 使用局刷。若实际接的是红黑白/黄黑白等多色面板，不能选择此 T94 驱动，必须先接入该面板准确型号的多色驱动；多色屏仍按驱动能力决定是否允许局刷。
+
+参考：  
+- https://github.com/ZinggJM/GxEPD2/blob/master/src/epd/GxEPD2_290_T94.h  
+- https://github.com/ZinggJM/GxEPD2/blob/master/src/epd/GxEPD2_290_T94_V2.h
