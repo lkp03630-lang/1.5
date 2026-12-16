@@ -2145,20 +2145,24 @@ void handleDownKey() {
     if (fileCo  // Stable panel_id + driver_id are authoritative; legacy model is migration fallback.
   uint8_t displayModel=DISPLAY_DEFAULT_MODEL;
   uint8_t displayRefresh=DISPLAY_DEFAULT_REFRESH;
-  uint16_t displayPanelId=0, displayDriverId=0;
+  uint16_t displayPanelId=0xFFFF, displayDriverId=0xFFFF;
   Preferences displayPrefs;
   displayPrefs.begin(DISPLAY_CONFIG_NAMESPACE,false);
   displayRefresh=displayPrefs.getUChar("refresh",DISPLAY_DEFAULT_REFRESH);
   displayPanelId=displayPrefs.getUShort("panel",0xFFFF);
   displayDriverId=displayPrefs.getUShort("driver",0xFFFF);
   if(displayRefresh>DISPLAY_REFRESH_FORCE_FULL) displayRefresh=DISPLAY_DEFAULT_REFRESH;
-  displayModel=pairToLegacyDisplayModel(displayPanelId,displayDriverId);
-  if(displayModel==0xFF) {
+
+  // Migrate only when stable IDs are absent. Preserve unknown future IDs for later firmware versions.
+  if(displayPanelId==0xFFFF || displayDriverId==0xFFFF) {
     displayModel=displayPrefs.getUChar("model",DISPLAY_DEFAULT_MODEL);
     if(displayModel>DISPLAY_MODEL_T5) displayModel=DISPLAY_DEFAULT_MODEL;
     legacyDisplayModelToPair(displayModel,displayPanelId,displayDriverId);
     displayPrefs.putUShort("panel",displayPanelId);
     displayPrefs.putUShort("driver",displayDriverId);
+  } else {
+    uint8_t legacyModel=pairToLegacyDisplayModel(displayPanelId,displayDriverId);
+    displayModel=(legacyModel==0xFF)?DISPLAY_DEFAULT_MODEL:legacyModel;
   }
   displayPrefs.putUChar("cfgver",DISPLAY_CONFIG_VERSION);
   displayPrefs.putUChar("model",displayModel);
@@ -2168,42 +2172,13 @@ void handleDownKey() {
   bool displayConfigured=display.configureRelation((EpaperPanelId)displayPanelId,
       (EpaperDriverId)displayDriverId,displayRefresh);
   if(!displayConfigured) {
-    Serial.printf("[DISPLAY] invalid pair %04X/%04X; fallback to T5D\n",displayPanelId,displayDriverId);
+    Serial.printf("[DISPLAY] unsupported pair %04X/%04X; fallback to T5D\\n",displayPanelId,displayDriverId);
     displayPanelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite;
     displayDriverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5D;
     display.configureRelation((EpaperPanelId)displayPanelId,(EpaperDriverId)displayDriverId,DISPLAY_REFRESH_AUTO);
   }
-  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\n",
+  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\\n",
       displayPanelId,displayDriverId,displayModel,display.profileName(),display.refreshMode());
-rupt(digitalPinToInterrupt(KEY_UP), onUpKeyChange, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
-  // 新增：检查按键初始化后的实际电平
-  Serial.printf("[KEY INIT] MODE=%d UP=%d DOWN=%d\n",
-                digitalRead(KEY_MODE),
-                digitalRead(KEY_UP),
-                digitalRead(KEY_DOWN));
-
-  SPI.begin(EPD_SCK, EPD_MISO, EPD_MOSI);
-
-  // 屏幕配置独立存储，绝不与 reading namespace 的 prefs.clear() 混用。
-  uint8_t displayModel = DISPLAY_DEFAULT_MODEL;
-  uint8_t displayRefresh = DISPLAY_DEFAULT_REFRESH;
-  Preferences displayPrefs;
-  displayPrefs.begin(DISPLAY_CONFIG_NAMESPACE, false);
-  displayModel = displayPrefs.getUChar("model", DISPLAY_DEFAULT_MODEL);
-  displayRefresh = displayPrefs.getUChar("refresh", DISPLAY_DEFAULT_REFRESH);
-  if (displayModel > DISPLAY_MODEL_T5) displayModel = DISPLAY_DEFAULT_MODEL;
-  if (displayRefresh > DISPLAY_REFRESH_FORCE_FULL) displayRefresh = DISPLAY_DEFAULT_REFRESH;
-  displayPrefs.putUChar("cfgver", DISPLAY_CONFIG_VERSION);
-  displayPrefs.putUChar("model", displayModel);
-  displayPrefs.putUChar("refresh", displayRefresh);
-  displayPrefs.end();
-
-  if (!display.configure(displayModel, displayRefresh)) {
-    Serial.println("[DISPLAY] invalid config, fallback to T5D");
-    display.configure(DISPLAY_MODEL_T5D, DISPLAY_REFRESH_AUTO);
-  }
-  Serial.printf("[DISPLAY] selected=%s refreshMode=%u\n", display.profileName(), display.refreshMode());
   display.init(115200, true, 10, false);
   display.setRotation(1);
 
