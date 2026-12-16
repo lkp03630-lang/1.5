@@ -106,10 +106,10 @@
         "allow_fast_partial": false,
         "force_full_refresh": true
       },
-      "notes": "用户确认驱动可用；未将T5驱动类声明的局刷能力直接认定为这块威锋屏可用。",
+      "notes": "用户确认威锋2.9黑白屏可由T5驱动显示；仍未将T5驱动类声明的局刷能力直接认定为此面板可用。",
       "driver_api_color_class": "bw",
-      "physical_panel_color": "unknown",
-      "rendering_scope": "panel_native_or_unconfirmed",
+      "physical_panel_color": "bw",
+      "rendering_scope": "native_bw_panel",
       "capability_scope": "this_panel_driver_pair_only"
     },
     {
@@ -133,7 +133,7 @@
         "allow_fast_partial": false,
         "force_full_refresh": true
       },
-      "notes": "用户确认驱动可用；未将T5D驱动类声明的局刷能力直接认定为这块威锋屏可用。",
+      "notes": "用户确认威锋2.9黑白屏可由T5D驱动显示；仍未将T5D驱动类声明的局刷能力直接认定为此面板可用。",
       "driver_api_color_class": "bw",
       "physical_panel_color": "unknown",
       "rendering_scope": "panel_native_or_unconfirmed",
