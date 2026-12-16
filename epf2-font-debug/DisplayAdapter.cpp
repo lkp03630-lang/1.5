@@ -54,6 +54,23 @@ bool DisplayAdapter::configure(uint8_t model, uint8_t refreshMode) {
                        caps, true, false);
 }
 
+bool DisplayAdapter::configureRelation(EpaperPanelId panelId, EpaperDriverId driverId,
+                                          uint8_t refreshMode) {
+  const EpaperPanelDriverRelation* relation = findEpaperRelation(panelId, driverId);
+  if (!relation) return false;
+  // Never alias T94_V2 to T94 or T5 to T5D; only construct exact compiled backends.
+  uint8_t backendModel;
+  switch (driverId) {
+    case EpaperDriverId::GxEPD2_290_T94: backendModel = DISPLAY_MODEL_T94; break;
+    case EpaperDriverId::GxEPD2_290_T5D: backendModel = DISPLAY_MODEL_T5D; break;
+    default: return false;
+  }
+  return configurePair(backendModel, refreshMode, relation->physicalColor,
+                       relation->driverApiColor, relation->renderingScope,
+                       relation->capabilities, relation->driverHasPartialUpdate,
+                       relation->driverHasFastPartialUpdate);
+}
+
 bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
                                    EpaperPhysicalColor physicalColor,
                                    EpaperDriverApiColor driverApiColor,
