@@ -162,6 +162,85 @@ static int drawMainText(const char* text, int16_t x, int16_t baseline) {
   return x + u8g2Fonts.getUTF8Width(text);
 }
 
+enum EReaderIcon16 : uint8_t {
+  READER_ICON_BOOK, READER_ICON_FOLDER, READER_ICON_BOOKSHELF,
+  READER_ICON_SETTINGS, READER_ICON_DISPLAY, READER_ICON_FONT,
+  READER_ICON_CHAPTERS, READER_ICON_BOOKMARK, READER_ICON_BACK
+};
+
+// Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
+static void drawReaderIcon16(EReaderIcon16 icon, int16_t x, int16_t y) {
+  const uint16_t c = GxEPD_BLACK;
+  switch (icon) {
+    case READER_ICON_BOOK:
+      display.drawRect(x + 1, y + 2, 14, 12, c);
+      display.drawLine(x + 8, y + 3, x + 8, y + 13, c);
+      display.drawLine(x + 2, y + 4, x + 7, y + 5, c);
+      display.drawLine(x + 9, y + 5, x + 14, y + 4, c);
+      break;
+    case READER_ICON_FOLDER:
+      display.drawLine(x + 1, y + 5, x + 6, y + 5, c);
+      display.drawLine(x + 6, y + 5, x + 8, y + 7, c);
+      display.drawLine(x + 8, y + 7, x + 15, y + 7, c);
+      display.drawRect(x + 1, y + 7, 14, 7, c);
+      break;
+    case READER_ICON_BOOKSHELF:
+      display.drawFastHLine(x + 1, y + 14, 14, c);
+      display.drawRect(x + 2, y + 4, 3, 10, c);
+      display.drawRect(x + 6, y + 2, 4, 12, c);
+      display.drawRect(x + 11, y + 5, 3, 9, c);
+      break;
+    case READER_ICON_SETTINGS:
+      display.drawCircle(x + 8, y + 8, 4, c);
+      display.fillCircle(x + 8, y + 8, 1, c);
+      display.drawFastVLine(x + 8, y + 1, 3, c);
+      display.drawFastVLine(x + 8, y + 12, 3, c);
+      display.drawFastHLine(x + 1, y + 8, 3, c);
+      display.drawFastHLine(x + 12, y + 8, 3, c);
+      break;
+    case READER_ICON_DISPLAY:
+      display.drawRect(x + 1, y + 2, 14, 9, c);
+      display.drawFastVLine(x + 8, y + 11, 3, c);
+      display.drawFastHLine(x + 4, y + 14, 8, c);
+      break;
+    case READER_ICON_FONT:
+      display.drawLine(x + 2, y + 14, x + 7, y + 2, c);
+      display.drawLine(x + 7, y + 2, x + 12, y + 14, c);
+      display.drawFastHLine(x + 4, y + 10, 7, c);
+      display.drawLine(x + 11, y + 8, x + 14, y + 14, c);
+      break;
+    case READER_ICON_CHAPTERS:
+      for (int8_t row = 0; row < 3; ++row) {
+        display.fillRect(x + 1, y + 3 + row * 4, 2, 2, c);
+        display.drawFastHLine(x + 6, y + 4 + row * 4, 9, c);
+      }
+      break;
+    case READER_ICON_BOOKMARK:
+      display.drawRect(x + 3, y + 1, 10, 14, c);
+      display.drawLine(x + 3, y + 15, x + 8, y + 11, c);
+      display.drawLine(x + 8, y + 11, x + 13, y + 15, c);
+      break;
+    case READER_ICON_BACK:
+      display.drawFastHLine(x + 4, y + 4, 10, c);
+      display.drawLine(x + 4, y + 4, x + 9, y + 1, c);
+      display.drawLine(x + 4, y + 4, x + 9, y + 7, c);
+      display.drawLine(x + 14, y + 4, x + 14, y + 11, c);
+      display.drawLine(x + 14, y + 11, x + 7, y + 11, c);
+      break;
+  }
+}
+
+static EReaderIcon16 classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
+  if (displayName == "..") return READER_ICON_BACK;
+  if (fullPath == "@systemfolders") return READER_ICON_BOOKSHELF;
+  if (fullPath == "@displaycfg") return READER_ICON_SETTINGS;
+  if (fullPath == "/fonts") return READER_ICON_FONT;
+  if (fullPath == "/index") return READER_ICON_CHAPTERS;
+  if (fullPath == "/system") return READER_ICON_BOOKMARK;
+  if (fullPath == "/epaper") return READER_ICON_DISPLAY;
+  return isDir ? READER_ICON_FOLDER : READER_ICON_BOOK;
+}
+
 // 书签与询问
 bool askContinueReading = false;
 int continueChoice = 0;
@@ -1050,6 +1129,7 @@ void displayFileList() {
         String item = fileList[i];
         int sep = item.indexOf('|');
         String displayStr = (sep != -1) ? item.substring(0, sep) : item;
+        String fullPath = (sep != -1) ? item.substring(sep + 1) : "";
         bool isDir = (displayStr == ".." || displayStr.endsWith("/"));
 
         if (!isDir) {
@@ -1080,10 +1160,11 @@ void displayFileList() {
 
         u8g2Fonts.setForegroundColor(GxEPD_BLACK);
         u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-        display.drawFastVLine(x + 3, y + 3, cardH - 6, textColor);
+        drawReaderIcon16(classifyFileIcon(displayStr, fullPath, isDir),
+                         x + 4, y + (cardH - 16) / 2);
 
         u8g2Fonts.setFont(FONT_TINY);
-        int textX = x + 10, textYStart = y + 14, maxW = cardW - 16;
+        int textX = x + 23, textYStart = y + 14, maxW = cardW - 29;
         String lines[3] = { "", "", "" };
         int lineCount = 0, currentW = 0, i_char = 0;
 
