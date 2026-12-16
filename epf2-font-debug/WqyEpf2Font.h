@@ -10,6 +10,7 @@ public:
   bool ready() const { return _ready; }
   int drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallback,
                const char *text, int16_t x, int16_t baseline);
+  int measureUtf8(U8G2_FOR_ADAFRUIT_GFX &fallback, const char *text);
 
 private:
   static constexpr uint32_t HEADER_SIZE = 32;
