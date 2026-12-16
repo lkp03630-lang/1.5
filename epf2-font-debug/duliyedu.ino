@@ -2172,12 +2172,12 @@ void handleDownKey() {
   bool displayConfigured=display.configureRelation((EpaperPanelId)displayPanelId,
       (EpaperDriverId)displayDriverId,displayRefresh);
   if(!displayConfigured) {
-    Serial.printf("[DISPLAY] unsupported pair %04X/%04X; fallback to T5D\\n",displayPanelId,displayDriverId);
+    Serial.printf("[DISPLAY] unsupported pair %04X/%04X; fallback to T5D\n",displayPanelId,displayDriverId);
     displayPanelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite;
     displayDriverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5D;
     display.configureRelation((EpaperPanelId)displayPanelId,(EpaperDriverId)displayDriverId,DISPLAY_REFRESH_AUTO);
   }
-  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\\n",
+  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\n",
       displayPanelId,displayDriverId,displayModel,display.profileName(),display.refreshMode());
   display.init(115200, true, 10, false);
   display.setRotation(1);
