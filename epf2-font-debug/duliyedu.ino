@@ -1220,7 +1220,7 @@ void displayDisplaySettings() {
       display.fillRect(dialogX, dialogY, dialogW, dialogH, GxEPD_WHITE);
       display.drawRect(dialogX, dialogY, dialogW, dialogH, GxEPD_BLACK);
       u8g2Fonts.setFont(FONT_SMALL);
-      const char* promptTitle = "保存设置并重启？";
+      const char* promptTitle = "保存设置并更换屏幕？";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(promptTitle) / 2, dialogY + 23);
       u8g2Fonts.print(promptTitle);
 
@@ -1228,7 +1228,7 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(cancelText) / 2, dialogY + 49);
       u8g2Fonts.print(cancelText);
 
-      const char* saveText = (displaySavePromptChoice == 1) ? "> 保存并重启" : "  保存并重启";
+      const char* saveText = (displaySavePromptChoice == 1) ? " > 保存并断电更换" : "  保存并断电更换";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
       u8g2Fonts.print(saveText);
 
