@@ -94,19 +94,21 @@ bool WqyEpf2Font::loadBlock(uint16_t block) {
   if (block >= _sparseCount) return false;
   const uint16_t first = _sparse[block].firstIndex;
   const uint16_t count = min((uint16_t)BLOCK_SIZE, (uint16_t)(GLYPH_COUNT - first));
-  uint8_t raw[ENTRY_SIZE];
-  if (!_file.seek(_indexOffset + (uint32_t)first * ENTRY_SIZE)) return false;
+  uint8_t raw[ENTRY_SIZE * BLOCK_SIZE];
+  const size_t blockBytes = (size_t)count * ENTRY_SIZE;
+  if (!_file.seek(_indexOffset + (uint32_t)first * ENTRY_SIZE) ||
+      _file.read(raw, blockBytes) != blockBytes) return false;
   for (uint16_t i = 0; i < count; ++i) {
-    if (_file.read(raw, ENTRY_SIZE) != ENTRY_SIZE) return false;
+    const uint8_t *entry = raw + (size_t)i * ENTRY_SIZE;
     GlyphEntry &g = _block[i];
-    g.codepoint = le32(raw);
-    g.offset = le32(raw + 4);
-    g.length = le32(raw + 8);
-    g.width = le16(raw + 12);
-    g.height = le16(raw + 14);
-    g.advance = (int16_t)le16(raw + 16);
-    g.bx = (int16_t)le16(raw + 18);
-    g.by = (int16_t)le16(raw + 20);
+    g.codepoint = le32(entry);
+    g.offset = le32(entry + 4);
+    g.length = le32(entry + 8);
+    g.width = le16(entry + 12);
+    g.height = le16(entry + 14);
+    g.advance = (int16_t)le16(entry + 16);
+    g.bx = (int16_t)le16(entry + 18);
+    g.by = (int16_t)le16(entry + 20);
     if (g.width == 0 || g.height == 0 || g.width > 16 || g.height > 16 ||
         g.length != ((g.width + 7) / 8) * g.height ||
         g.offset < _dataOffset || g.offset + g.length > _file.size()) return false;
