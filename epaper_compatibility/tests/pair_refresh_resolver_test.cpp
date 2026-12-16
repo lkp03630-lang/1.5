@@ -60,5 +60,19 @@ int main() {
   assert(bw213->capabilities.partialRefresh == EpaperCapability::Unknown);
   assert(bw420->capabilities.partialRefresh == EpaperCapability::Unknown);
 
+  const EpaperPanelDriverRelation* bw154t8 =
+      findEpaperRelation(EpaperPanelId::GDEW0154T8_BW, EpaperDriverId::GxEPD2_154_T8);
+  const EpaperPanelDriverRelation* bw213b72 =
+      findEpaperRelation(EpaperPanelId::GDEH0213B72_BW, EpaperDriverId::GxEPD2_213_B72);
+  const EpaperPanelDriverRelation* bw420m01 =
+      findEpaperRelation(EpaperPanelId::GDEW042M01_BW, EpaperDriverId::GxEPD2_420_M01);
+  assert(bw154t8 && bw213b72 && bw420m01);
+  assert(resolveEpaperRelationRefresh(*bw154t8) == EpaperResolvedRefresh::FullOnly);
+  assert(resolveEpaperRelationRefresh(*bw213b72) == EpaperResolvedRefresh::FullOnly);
+  assert(resolveEpaperRelationRefresh(*bw420m01) == EpaperResolvedRefresh::FullOnly);
+  assert(bw154t8->capabilities.partialRefresh == EpaperCapability::Unknown);
+  assert(bw213b72->capabilities.partialRefresh == EpaperCapability::Unknown);
+  assert(bw420m01->capabilities.partialRefresh == EpaperCapability::Unknown);
+
   return 0;
 }
