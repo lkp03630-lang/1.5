@@ -11,11 +11,14 @@ int main() {
   assert(resolveEpaperRelationRefresh(*hanshuT94v2) == EpaperResolvedRefresh::FullOnly);
 
   const EpaperPanelDriverRelation* weifengT5 =
-      findEpaperRelation(EpaperPanelId::Weifeng290UnknownColor, EpaperDriverId::GxEPD2_290_T5);
+      findEpaperRelation(EpaperPanelId::Weifeng290BlackWhite, EpaperDriverId::GxEPD2_290_T5);
   const EpaperPanelDriverRelation* weifengT5d =
-      findEpaperRelation(EpaperPanelId::Weifeng290UnknownColor, EpaperDriverId::GxEPD2_290_T5D);
+      findEpaperRelation(EpaperPanelId::Weifeng290BlackWhite, EpaperDriverId::GxEPD2_290_T5D);
   assert(weifengT5 && weifengT5d);
-  assert(weifengT5->physicalColor == EpaperPhysicalColor::Unknown);
+  assert(weifengT5->physicalColor == EpaperPhysicalColor::BW);
+  assert(weifengT5d->physicalColor == EpaperPhysicalColor::BW);
+  assert(weifengT5->renderingScope == EpaperRenderingScope::NativePanel);
+  assert(weifengT5d->renderingScope == EpaperRenderingScope::NativePanel);
   assert(resolveEpaperRelationRefresh(*weifengT5) == EpaperResolvedRefresh::FullOnly);
   assert(resolveEpaperRelationRefresh(*weifengT5d) == EpaperResolvedRefresh::FullOnly);
 
