@@ -300,6 +300,141 @@
       "physical_panel_color": "bw",
       "rendering_scope": "native_bw_panel",
       "capability_scope": "this_panel_driver_pair_only"
+    },
+    {
+      "relation_id": "GDEW0154M09",
+      "panel_id": "GDEW0154M09_BW",
+      "driver_id": "GxEPD2_154_M09",
+      "compatibility": "official_driver_selection_only",
+      "evidence": "source_declared",
+      "capabilities": {
+        "normal_display": "unknown",
+        "full_refresh": "unknown",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "unknown",
+        "fast_partial_refresh": "unknown",
+        "black_white_differential": "unknown",
+        "color_plane_partial_refresh": "unknown"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": true
+      },
+      "notes": "GxEPD2 1.6.9官方选择表将GDEW0154M09映射到该驱动类；仅为官方选择依据，未做本项目实屏验证。刷新能力未知，设备端按全刷处理。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "bw",
+      "rendering_scope": "native_bw_panel",
+      "capability_scope": "this_panel_driver_pair_only"
+    },
+    {
+      "relation_id": "GDEW0154M10",
+      "panel_id": "GDEW0154M10_BW",
+      "driver_id": "GxEPD2_154_M10",
+      "compatibility": "official_driver_selection_only",
+      "evidence": "source_declared",
+      "capabilities": {
+        "normal_display": "unknown",
+        "full_refresh": "unknown",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "unknown",
+        "fast_partial_refresh": "unknown",
+        "black_white_differential": "unknown",
+        "color_plane_partial_refresh": "unknown"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": true
+      },
+      "notes": "GxEPD2 1.6.9官方选择表将GDEW0154M10映射到该驱动类；仅为官方选择依据，未做本项目实屏验证。刷新能力未知，设备端按全刷处理。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "bw",
+      "rendering_scope": "native_bw_panel",
+      "capability_scope": "this_panel_driver_pair_only"
+    },
+    {
+      "relation_id": "GDEH0213B73",
+      "panel_id": "GDEH0213B73_BW",
+      "driver_id": "GxEPD2_213_B73",
+      "compatibility": "official_driver_selection_only",
+      "evidence": "source_declared",
+      "capabilities": {
+        "normal_display": "unknown",
+        "full_refresh": "unknown",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "unknown",
+        "fast_partial_refresh": "unknown",
+        "black_white_differential": "unknown",
+        "color_plane_partial_refresh": "unknown"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": true
+      },
+      "notes": "GxEPD2 1.6.9官方选择表将GDEH0213B73映射到该驱动类；仅为官方选择依据，未做本项目实屏验证。刷新能力未知，设备端按全刷处理。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "bw",
+      "rendering_scope": "native_bw_panel",
+      "capability_scope": "this_panel_driver_pair_only"
+    },
+    {
+      "relation_id": "DEPG0213BN",
+      "panel_id": "DEPG0213BN_BW",
+      "driver_id": "GxEPD2_213_BN",
+      "compatibility": "official_driver_selection_only",
+      "evidence": "source_declared",
+      "capabilities": {
+        "normal_display": "unknown",
+        "full_refresh": "unknown",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "unknown",
+        "fast_partial_refresh": "unknown",
+        "black_white_differential": "unknown",
+        "color_plane_partial_refresh": "unknown"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": true
+      },
+      "notes": "GxEPD2 1.6.9官方选择表将DEPG0213BN映射到该驱动类；仅为官方选择依据，未做本项目实屏验证。刷新能力未知，设备端按全刷处理。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "bw",
+      "rendering_scope": "native_bw_panel",
+      "capability_scope": "this_panel_driver_pair_only"
+    },
+    {
+      "relation_id": "GDEY042T81",
+      "panel_id": "GDEY042T81_BW",
+      "driver_id": "GxEPD2_420_GDEY042T81",
+      "compatibility": "official_driver_selection_only",
+      "evidence": "source_declared",
+      "capabilities": {
+        "normal_display": "unknown",
+        "full_refresh": "unknown",
+        "partial_window_addressing": "unknown",
+        "partial_refresh": "unknown",
+        "fast_partial_refresh": "unknown",
+        "black_white_differential": "unknown",
+        "color_plane_partial_refresh": "unknown"
+      },
+      "refresh_policy": {
+        "default_mode": "full",
+        "allow_partial": false,
+        "allow_fast_partial": false,
+        "force_full_refresh": true
+      },
+      "notes": "GxEPD2 1.6.9官方选择表将GDEY042T81映射到该驱动类；仅为官方选择依据，未做本项目实屏验证。刷新能力未知，设备端按全刷处理。",
+      "driver_api_color_class": "bw",
+      "physical_panel_color": "bw",
+      "rendering_scope": "native_bw_panel",
+      "capability_scope": "this_panel_driver_pair_only"
     }
   ],
   "global_inheritance_rules": [
