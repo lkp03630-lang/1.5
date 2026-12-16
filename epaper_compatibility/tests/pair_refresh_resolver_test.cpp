@@ -1,6 +1,15 @@
 #include "../../epf2-font-debug/EpaperPanelRegistry.h"
 #include <assert.h>
 
+#include <assert.h>
+
+// Standalone resolver tests do not link the ESP32 DisplayAdapter runtime registry.
+uint8_t epaperExternalRelationCount() { return 0; }
+const EpaperPanelDriverRelation* epaperExternalRelationAt(uint8_t) { return 0; }
+bool registerExternalEpaperRelation(uint16_t, uint16_t, const char*, EpaperPhysicalColor) {
+  return false;
+}
+
 int main() {
   const EpaperPanelDriverRelation* hanshuT94 =
       findEpaperRelation(EpaperPanelId::Hanshu290ThreeColor, EpaperDriverId::GxEPD2_290_T94);
