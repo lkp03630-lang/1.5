@@ -128,3 +128,12 @@ https://github.com/ZinggJM/GxEPD2/tree/1.6.9
 - 旧版 `configure(model, refreshMode)` 暂时保留兼容行为，仍把现有两个旧菜单项视为原生黑白配置。主程序菜单、NVS 稳定 panel/driver ID 和驱动工厂尚未切换到新关系表，因此这不是完整换屏流程。
 
 新增 `epaper_compatibility/tests/pair_refresh_resolver_test.cpp`，覆盖真正黑白局刷、多色屏 BW 路径默认全刷、明确验证 BW 差分后允许局刷，以及驱动 API 声明不能单独授权等情况。已用主机 GCC 的 C++11 模式执行等价断言测试；尚未执行 ESP32-C3 / Arduino / GxEPD2 完整工程编译，也未进行实屏验证。
+
+
+## 固件关系注册表（本轮新增）
+
+`epf2-font-debug/EpaperPanelRegistry.h` 将现有四条用户实测兼容关系转换为稳定的 panel / driver / relation ID，可供 NVS 持久化，不依赖 JSON 数组顺序。汉塑 T94、T94_V2 各自独立登记为三色物理屏 + BW API + 单色内容路径，并明确全刷；威锋 T5、T5D 的物理颜色和刷新能力保持未知，未知时安全回退全刷。
+
+`DisplayAdapter::configureRelation(panelId, driverId, refreshMode)` 已接入关系查找，并只接受当前固件确实编译进来的后端：当前旧阅读器只接通 T94 与 T5D。T94_V2 和 T5 虽然已登记兼容关系，但不会错误别名到 T94/T5D，当前调用会安全返回失败，必须先增加独立 GxEPD2 后端类型后才能实例化。
+
+主程序菜单和 NVS 尚未迁移到 stable panel/driver ID；目前仍走旧设置项。主机 C++11 测试覆盖注册关系、未知能力全刷和独立 BW 屏局刷判定。ESP32-C3 完整编译与实屏验证仍未完成。
