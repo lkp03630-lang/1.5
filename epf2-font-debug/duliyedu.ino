@@ -1704,6 +1704,14 @@ void initSDCard() {
   }
 }
 
+// 这些目录由固件内部使用，不作为书架入口显示；目录内容仍由固件正常读写。
+static bool isInternalRootDirectory(const String &name) {
+  String normalized = name;
+  normalized.toLowerCase();
+  return normalized == "fonts" || normalized == "index" ||
+         normalized == "system" || normalized == "epaper";
+}
+
 void scanFilesInDirectory(String path) {
   fileCount = 0;
   if (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
@@ -1716,7 +1724,8 @@ void scanFilesInDirectory(String path) {
       String name = entry.name();
       name.trim();
       if (name.startsWith("/")) name = name.substring(1);
-      if (name.startsWith(".")) {
+      if (name.startsWith(".") ||
+          (path == "/" && entry.isDirectory() && isInternalRootDirectory(name))) {
         entry.close();
         continue;
       }
