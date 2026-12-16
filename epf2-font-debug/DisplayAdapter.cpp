@@ -12,9 +12,9 @@
 
 namespace {
 constexpr size_t DISPLAY_STORAGE_SIZE =
-  sizeof(T5DDisplayType) > sizeof(T94DisplayType) ? sizeof(T5DDisplayType) : sizeof(T94DisplayType);
+  sizeof(T5DisplayType) > sizeof(T5DDisplayType) ? (sizeof(T5DisplayType) > sizeof(T94DisplayType) ? sizeof(T5DisplayType) : sizeof(T94DisplayType)) : (sizeof(T5DDisplayType) > sizeof(T94DisplayType) ? sizeof(T5DDisplayType) : sizeof(T94DisplayType));
 constexpr size_t DISPLAY_STORAGE_ALIGN =
-  alignof(T5DDisplayType) > alignof(T94DisplayType) ? alignof(T5DDisplayType) : alignof(T94DisplayType);
+  alignof(T5DisplayType) > alignof(T5DDisplayType) ? (alignof(T5DisplayType) > alignof(T94DisplayType) ? alignof(T5DisplayType) : alignof(T94DisplayType)) : (alignof(T5DDisplayType) > alignof(T94DisplayType) ? alignof(T5DDisplayType) : alignof(T94DisplayType));
 alignas(DISPLAY_STORAGE_ALIGN) uint8_t displayStorage[DISPLAY_STORAGE_SIZE];
 }
 
@@ -38,6 +38,8 @@ void DisplayAdapter::destroyBackend() {
   if (!_configured) return;
   if (_model == DISPLAY_MODEL_T5D)
     reinterpret_cast<T5DDisplayType*>(backend())->~T5DDisplayType();
+  else if (_model == DISPLAY_MODEL_T5)
+    reinterpret_cast<T5DisplayType*>(backend())->~T5DisplayType();
   else
     reinterpret_cast<T94DisplayType*>(backend())->~T94DisplayType();
   _configured = false;
@@ -62,6 +64,7 @@ bool DisplayAdapter::configureRelation(EpaperPanelId panelId, EpaperDriverId dri
   uint8_t backendModel;
   switch (driverId) {
     case EpaperDriverId::GxEPD2_290_T94: backendModel = DISPLAY_MODEL_T94; break;
+    case EpaperDriverId::GxEPD2_290_T5: backendModel = DISPLAY_MODEL_T5; break;
     case EpaperDriverId::GxEPD2_290_T5D: backendModel = DISPLAY_MODEL_T5D; break;
     default: return false;
   }
@@ -78,7 +81,7 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
                                    const EpaperPairCapabilities& pairCapabilities,
                                    bool driverHasPartialUpdate,
                                    bool driverHasFastPartialUpdate) {
-  if (model != DISPLAY_MODEL_T5D && model != DISPLAY_MODEL_T94) return false;
+  if (model != DISPLAY_MODEL_T5 && model != DISPLAY_MODEL_T5D && model != DISPLAY_MODEL_T94) return false;
   if (refreshMode > DISPLAY_REFRESH_FORCE_FULL) return false;
   destroyBackend();
   _model = model;
@@ -86,7 +89,9 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
   _resolvedRefresh = resolveEpaperPairRefresh(
       pairCapabilities, physicalColor, driverApiColor, renderingScope,
       driverHasPartialUpdate, driverHasFastPartialUpdate);
-  if (_model == DISPLAY_MODEL_T5D) {
+  if (_model == DISPLAY_MODEL_T5) {
+    new (backend()) T5DisplayType(GxEPD2_290_T5(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+  } else if (_model == DISPLAY_MODEL_T5D) {
     new (backend()) T5DDisplayType(GxEPD2_290_T5D(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
   } else {
     new (backend()) T94DisplayType(GxEPD2_290_T94(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
@@ -97,6 +102,7 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
 }
 
 const char* DisplayAdapter::profileName() const {
+  if (_model == DISPLAY_MODEL_T5) return supportsPartial() ? "T5 (PARTIAL)" : "T5 (FULL ONLY)";
   if (_model == DISPLAY_MODEL_T5D) return supportsPartial() ? "T5D (PARTIAL)" : "T5D (FULL ONLY)";
   return supportsPartial() ? "T94 (PARTIAL)" : "T94 (FULL ONLY)";
 }
@@ -111,7 +117,9 @@ bool DisplayAdapter::shouldUseFullRefresh(bool forceFull, bool needFull, int par
 
 void DisplayAdapter::init(uint32_t bitrate, bool initial, uint16_t resetDuration, bool pulldown) {
   if (!_configured) return;
-  if (_model == DISPLAY_MODEL_T5D)
+  if (_model == DISPLAY_MODEL_T5)
+    reinterpret_cast<T5DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
+  else if (_model == DISPLAY_MODEL_T5D)
     reinterpret_cast<T5DDisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
   else
     reinterpret_cast<T94DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown);
@@ -121,13 +129,15 @@ void DisplayAdapter::setRotation(uint8_t r) {
   _rotation = r & 3;
   Adafruit_GFX::setRotation(_rotation);
   if (!_configured) return;
-  if (_model == DISPLAY_MODEL_T5D) reinterpret_cast<T5DDisplayType*>(backend())->setRotation(_rotation);
+  if (_model == DISPLAY_MODEL_T5) reinterpret_cast<T5DisplayType*>(backend())->setRotation(_rotation);
+  else if (_model == DISPLAY_MODEL_T5D) reinterpret_cast<T5DDisplayType*>(backend())->setRotation(_rotation);
   else reinterpret_cast<T94DisplayType*>(backend())->setRotation(_rotation);
 }
 
 #define DISPLAY_FORWARD_VOID(method, ...) \
   do { if (!_configured) return; \
-    if (_model == DISPLAY_MODEL_T5D) reinterpret_cast<T5DDisplayType*>(backend())->method(__VA_ARGS__); \
+    if (_model == DISPLAY_MODEL_T5) reinterpret_cast<T5DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_T5D) reinterpret_cast<T5DDisplayType*>(backend())->method(__VA_ARGS__); \
     else reinterpret_cast<T94DisplayType*>(backend())->method(__VA_ARGS__); \
   } while (0)
 
@@ -136,8 +146,9 @@ void DisplayAdapter::setPartialWindow(uint16_t x, uint16_t y, uint16_t w, uint16
 void DisplayAdapter::firstPage() { DISPLAY_FORWARD_VOID(firstPage); }
 bool DisplayAdapter::nextPage() {
   if (!_configured) return false;
-  return _model == DISPLAY_MODEL_T5D ? reinterpret_cast<T5DDisplayType*>(backend())->nextPage()
-                                     : reinterpret_cast<T94DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_T5) return reinterpret_cast<T5DisplayType*>(backend())->nextPage();
+  if (_model == DISPLAY_MODEL_T5D) return reinterpret_cast<T5DDisplayType*>(backend())->nextPage();
+  return reinterpret_cast<T94DisplayType*>(backend())->nextPage();
 }
 void DisplayAdapter::powerOff() { DISPLAY_FORWARD_VOID(powerOff); }
 void DisplayAdapter::fillScreen(uint16_t c) { DISPLAY_FORWARD_VOID(fillScreen, c); }
