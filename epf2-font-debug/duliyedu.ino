@@ -2385,8 +2385,12 @@ void setup() {
   // Migrate only when stable IDs are absent. Preserve unknown future IDs for later firmware versions.
   if (displayPanelId == 0xFFFF || displayDriverId == 0xFFFF) {
     displayModel = displayPrefs.getUChar("model", DISPLAY_DEFAULT_MODEL);
-    if (displayModel > DISPLAY_MODEL_T5) displayModel = DISPLAY_DEFAULT_MODEL;
-    legacyDisplayModelToPair(displayModel, displayPanelId, displayDriverId);
+    // Migrate only legacy IDs that have an explicit panel/driver mapping.
+    // Do not reject T94_V2 (or future mapped legacy IDs) by enum ordering.
+    if (!legacyDisplayModelToPair(displayModel, displayPanelId, displayDriverId)) {
+      displayModel = DISPLAY_DEFAULT_MODEL;
+      legacyDisplayModelToPair(displayModel, displayPanelId, displayDriverId);
+    }
     displayPrefs.putUShort("panel", displayPanelId);
     displayPrefs.putUShort("driver", displayDriverId);
   } else {
