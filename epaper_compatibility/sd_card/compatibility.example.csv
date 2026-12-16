@@ -1,0 +1,7 @@
+EPAPER_COMPAT_V1
+# Copy this file to /epaper/compatibility.csv on the SD card.
+# Format: panel_id_hex;driver_id_hex;display_name;BW|3C|4C;confirmed
+# Example only: 8001;0501;自定义黑白屏;BW;1
+# Only add a row after confirming that this exact panel works with this driver.
+# Current compiled driver IDs: 0501=T5, 0502=T5D, 9401=T94.
+# External relations are FULL REFRESH ONLY. Do not add refresh capability columns.
