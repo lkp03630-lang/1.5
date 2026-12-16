@@ -3,7 +3,7 @@
 
 // Pair-scoped refresh policy for the reader firmware.
 // Physical panel pigment, driver API family and rendering path are independent.
-enum class EpaperPhysicalColor : uint8_t { BW = 0, ThreeColor = 1, FourColor = 2 };
+enum class EpaperPhysicalColor : uint8_t { BW = 0, ThreeColor = 1, FourColor = 2, Unknown = 3 };
 enum class EpaperDriverApiColor : uint8_t { BW = 0, ThreeColor = 1, FourColor = 2 };
 enum class EpaperRenderingScope : uint8_t { NativePanel = 0, MonochromeOnColorPanel = 1 };
 enum class EpaperCapability : uint8_t { Unknown = 0, Supported = 1, NotSupported = 2 };
