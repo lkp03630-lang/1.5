@@ -4,6 +4,7 @@
 #include <Adafruit_GFX.h>
 #include "DisplayConfig.h"
 #include "EpaperPairRefresh.h"
+#include "EpaperPanelRegistry.h"
 
 // 统一绘图门面：同时满足 GxEPD2 分页接口和 U8g2 的 Adafruit_GFX& 要求。
 // 内部仅构造当前型号的一个后端，避免两份 framebuffer 同时占用 RAM。
@@ -13,6 +14,7 @@ public:
   ~DisplayAdapter();
 
   bool configure(uint8_t model, uint8_t refreshMode);
+  bool configureRelation(EpaperPanelId panelId, EpaperDriverId driverId, uint8_t refreshMode);
   bool configurePair(uint8_t model, uint8_t refreshMode,
                      EpaperPhysicalColor physicalColor,
                      EpaperDriverApiColor driverApiColor,
