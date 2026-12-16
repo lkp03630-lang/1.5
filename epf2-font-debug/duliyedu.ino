@@ -239,8 +239,8 @@ void IRAM_ATTR recordKeyEdge(uint8_t key, uint8_t pin) {
     keyEventQueue[keyEventHead].timeMs = eventTime;
     keyEventQueue[keyEventHead].duringRefresh = displayRefreshInProgress ? 1 : 0;
     keyEventHead = next;
-    keyEdgeCount++;
-    if (key < 3) keyEdgeCountByKey[key]++;
+    keyEdgeCount = keyEdgeCount + 1;
+    if (key < 3) keyEdgeCountByKey[key] = keyEdgeCountByKey[key] + 1;
   } else {
     keyEventOverflow = true;
   }
@@ -1483,7 +1483,7 @@ void displayReaderContent() {
 }
 
 void displayChapterList() {
-  int w = display.width(), h = display.height();
+  int w = display.width();
   if (selectedChapterIndex < 0) selectedChapterIndex = 0;
   if (chapterTotal > 0 && selectedChapterIndex >= chapterTotal) selectedChapterIndex = chapterTotal - 1;
 
@@ -1565,8 +1565,6 @@ void displayAskContinue() {
     u8g2Fonts.print(infoStr);
 
     int optY = cardY + 75;
-    const char *opt0 = "继续";
-    const char *opt1 = "首页";
     int textW0 = u8g2Fonts.getUTF8Width("> 继续");
     int textW1 = u8g2Fonts.getUTF8Width("> 首页");
     int x0 = w / 2 - 55 - textW0 / 2;
