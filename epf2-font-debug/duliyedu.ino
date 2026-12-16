@@ -104,14 +104,6 @@ static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
   }
   return items;
 }
-static const char* displayMenuRelationLabel(const EpaperPanelDriverRelation& relation) {
-  switch (relation.relationId) {
-    case EpaperRelationId::Hanshu_T94: return "汉塑三色 T94";
-    case EpaperRelationId::Weifeng_T5: return "威锋黑白 T5";
-    case EpaperRelationId::Weifeng_T5D: return "威锋黑白 T5D";
-    default: return "已适配屏幕";
-  }
-}
 static int displayMenuSelectedIndex() {
   uint8_t count = 0;
   const EpaperPanelDriverRelation** items = displayMenuRelations(count);
@@ -1127,7 +1119,7 @@ void displayDisplaySettings() {
     }
 
     u8g2Fonts.setFont(FONT_SMALL);
-    const char *modelTitle = "屏幕型号";
+    const char *modelTitle = "已适配组合";
     const int modelTitleX = midX / 2 - (int)u8g2Fonts.getUTF8Width(modelTitle) / 2;
     u8g2Fonts.setCursor(modelTitleX, 42);
     u8g2Fonts.print(modelTitle);
@@ -1147,7 +1139,7 @@ void displayDisplaySettings() {
       const bool selected = (index == selectedRelation);
       u8g2Fonts.setCursor(10, 68 + row * 26);
       u8g2Fonts.print(selected ? "> [X] " : "  [ ] ");
-      u8g2Fonts.print(displayMenuRelationLabel(*menuRelations[index]));
+      u8g2Fonts.print(menuRelations[index]->panelDisplayName);\n      u8g2Fonts.print(" ");\n      u8g2Fonts.print(menuRelations[index]->driverDisplayName);
     }
     if (menuRelationCount == 0) {
       u8g2Fonts.setCursor(10, 82);
