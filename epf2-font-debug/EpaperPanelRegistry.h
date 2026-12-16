@@ -12,7 +12,12 @@ enum class EpaperPanelId : uint16_t {
   GDEW042T2_BW = 0x4201,
   GDEW0154T8_BW = 0x1542,
   GDEH0213B72_BW = 0x2132,
-  GDEW042M01_BW = 0x4202
+  GDEW042M01_BW = 0x4202,
+  GDEW0154M09_BW = 0x1543,
+  GDEW0154M10_BW = 0x1544,
+  GDEH0213B73_BW = 0x2133,
+  DEPG0213BN_BW = 0x2134,
+  GDEY042T81_BW = 0x4203
 };
 
 enum class EpaperDriverId : uint16_t {
@@ -25,7 +30,12 @@ enum class EpaperDriverId : uint16_t {
   GxEPD2_420 = 0x4201,
   GxEPD2_154_T8 = 0x1542,
   GxEPD2_213_B72 = 0x2132,
-  GxEPD2_420_M01 = 0x4202
+  GxEPD2_420_M01 = 0x4202,
+  GxEPD2_154_M09 = 0x1543,
+  GxEPD2_154_M10 = 0x1544,
+  GxEPD2_213_B73 = 0x2133,
+  GxEPD2_213_BN = 0x2134,
+  GxEPD2_420_GDEY042T81 = 0x4203
 };
 
 enum class EpaperRelationId : uint16_t {
@@ -38,7 +48,12 @@ enum class EpaperRelationId : uint16_t {
   GDEW042T2 = 0x3420,
   GDEW0154T8 = 0x3155,
   GDEH0213B72 = 0x3214,
-  GDEW042M01 = 0x3421
+  GDEW042M01 = 0x3421,
+  GDEW0154M09 = 0x3156,
+  GDEW0154M10 = 0x3157,
+  GDEH0213B73 = 0x3215,
+  DEPG0213BN = 0x3216,
+  GDEY042T81 = 0x3422
 };
 
 struct EpaperPanelDriverRelation {
@@ -194,6 +209,51 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel,
       EpaperPairCapabilities(),
+      false, false, false
+    ,
+    {
+      EpaperRelationId::GDEW0154M09,
+      EpaperPanelId::GDEW0154M09_BW,
+      EpaperDriverId::GxEPD2_154_M09,
+      "GDEW0154M09", "154_M09",
+      EpaperPhysicalColor::BW, EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel, EpaperPairCapabilities(),
+      false, false, false
+    },
+    {
+      EpaperRelationId::GDEW0154M10,
+      EpaperPanelId::GDEW0154M10_BW,
+      EpaperDriverId::GxEPD2_154_M10,
+      "GDEW0154M10", "154_M10",
+      EpaperPhysicalColor::BW, EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel, EpaperPairCapabilities(),
+      false, false, false
+    },
+    {
+      EpaperRelationId::GDEH0213B73,
+      EpaperPanelId::GDEH0213B73_BW,
+      EpaperDriverId::GxEPD2_213_B73,
+      "GDEH0213B73", "213_B73",
+      EpaperPhysicalColor::BW, EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel, EpaperPairCapabilities(),
+      false, false, false
+    },
+    {
+      EpaperRelationId::DEPG0213BN,
+      EpaperPanelId::DEPG0213BN_BW,
+      EpaperDriverId::GxEPD2_213_BN,
+      "DEPG0213BN", "213_BN",
+      EpaperPhysicalColor::BW, EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel, EpaperPairCapabilities(),
+      false, false, false
+    },
+    {
+      EpaperRelationId::GDEY042T81,
+      EpaperPanelId::GDEY042T81_BW,
+      EpaperDriverId::GxEPD2_420_GDEY042T81,
+      "GDEY042T81", "420_GDEY042T81",
+      EpaperPhysicalColor::BW, EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel, EpaperPairCapabilities(),
       false, false, false
     }
   };
