@@ -9,7 +9,10 @@ enum class EpaperPanelId : uint16_t {
   Weifeng290BlackWhite = 0x2902,
   GDEH0154D67_BW = 0x1541,
   GDEM0213B74_BW = 0x2131,
-  GDEW042T2_BW = 0x4201
+  GDEW042T2_BW = 0x4201,
+  GDEW0154T8_BW = 0x1542,
+  GDEH0213B72_BW = 0x2132,
+  GDEW042M01_BW = 0x4202
 };
 
 enum class EpaperDriverId : uint16_t {
@@ -19,7 +22,10 @@ enum class EpaperDriverId : uint16_t {
   GxEPD2_290_T5D = 0x0502,
   GxEPD2_154_D67 = 0x1541,
   GxEPD2_213_B74 = 0x2131,
-  GxEPD2_420 = 0x4201
+  GxEPD2_420 = 0x4201,
+  GxEPD2_154_T8 = 0x1542,
+  GxEPD2_213_B72 = 0x2132,
+  GxEPD2_420_M01 = 0x4202
 };
 
 enum class EpaperRelationId : uint16_t {
@@ -29,7 +35,10 @@ enum class EpaperRelationId : uint16_t {
   Weifeng_T5D = 0x2952,
   GDEH0154D67 = 0x3154,
   GDEM0213B74 = 0x3213,
-  GDEW042T2 = 0x3420
+  GDEW042T2 = 0x3420,
+  GDEW0154T8 = 0x3155,
+  GDEH0213B72 = 0x3214,
+  GDEW042M01 = 0x3421
 };
 
 struct EpaperPanelDriverRelation {
@@ -153,6 +162,39 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperRenderingScope::NativePanel,
       EpaperPairCapabilities(),
       true, false, false
+    },
+    {
+      EpaperRelationId::GDEW0154T8,
+      EpaperPanelId::GDEW0154T8_BW,
+      EpaperDriverId::GxEPD2_154_T8,
+      "GDEW0154T8", "154_T8",
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      false, false, false
+    },
+    {
+      EpaperRelationId::GDEH0213B72,
+      EpaperPanelId::GDEH0213B72_BW,
+      EpaperDriverId::GxEPD2_213_B72,
+      "GDEH0213B72", "213_B72",
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      false, false, false
+    },
+    {
+      EpaperRelationId::GDEW042M01,
+      EpaperPanelId::GDEW042M01_BW,
+      EpaperDriverId::GxEPD2_420_M01,
+      "GDEW042M01", "420_M01",
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      false, false, false
     }
   };
   count = static_cast<uint8_t>(sizeof(relations) / sizeof(relations[0]));
