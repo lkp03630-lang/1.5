@@ -59,12 +59,12 @@ bool DisplayAdapter::configure(uint8_t model, uint8_t refreshMode) {
 }
 
 const char* DisplayAdapter::profileName() const {
-  return _model == DISPLAY_MODEL_T5D ? "T5D BLACK/WHITE" : "T94 THREE-COLOR (BW DRAW / FULL REFRESH)";
+  return _model == DISPLAY_MODEL_T5D ? "T5D BLACK/WHITE" : "T94 BLACK/WHITE (PARTIAL CAPABLE)";
 }
 
 bool DisplayAdapter::shouldUseFullRefresh(bool forceFull, bool needFull, int partialCount) const {
-  // 用户明确请求全刷、页面切换要求全刷、T94 三色屏、强制全刷模式均优先。
-  if (forceFull || needFull || _model == DISPLAY_MODEL_T94 || _refreshMode == DISPLAY_REFRESH_FORCE_FULL) return true;
+  // 用户明确请求全刷、页面切换要求全刷、强制全刷模式均优先。
+  if (forceFull || needFull || _refreshMode == DISPLAY_REFRESH_FORCE_FULL) return true;
   // 优先局刷模式：保留显式全刷请求，但不按 10 次局刷周期自动插入全刷。
   if (_refreshMode == DISPLAY_REFRESH_PREFER_PARTIAL && _model == DISPLAY_MODEL_T5D) return false;
   // 黑白屏自动模式同样以局刷为主；不按固定次数插入全刷。
