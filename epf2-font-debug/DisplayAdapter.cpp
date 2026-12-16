@@ -242,7 +242,10 @@ void DisplayAdapter::setRotation(uint8_t r) {
   do { if (!_configured) return; \
     if (_model == DISPLAY_MODEL_T5) reinterpret_cast<T5DisplayType*>(backend())->method(__VA_ARGS__); \
     else if (_model == DISPLAY_MODEL_T5D) reinterpret_cast<T5DDisplayType*>(backend())->method(__VA_ARGS__); \
-    else reinterpret_cast<T94DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_T94) reinterpret_cast<T94DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_154_D67) reinterpret_cast<BW154D67DisplayType*>(backend())->method(__VA_ARGS__); \
+    else if (_model == DISPLAY_MODEL_213_B74) reinterpret_cast<BW213B74DisplayType*>(backend())->method(__VA_ARGS__); \
+    else reinterpret_cast<BW420DisplayType*>(backend())->method(__VA_ARGS__); \
   } while (0)
 
 void DisplayAdapter::setFullWindow() { DISPLAY_FORWARD_VOID(setFullWindow); }
