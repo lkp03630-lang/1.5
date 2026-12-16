@@ -93,7 +93,10 @@ String currentPath = "/";
 static bool displayMenuBackendAvailable(EpaperDriverId driverId) {
   return driverId == EpaperDriverId::GxEPD2_290_T5 ||
          driverId == EpaperDriverId::GxEPD2_290_T5D ||
-         driverId == EpaperDriverId::GxEPD2_290_T94;
+         driverId == EpaperDriverId::GxEPD2_290_T94 ||
+         driverId == EpaperDriverId::GxEPD2_154_D67 ||
+         driverId == EpaperDriverId::GxEPD2_213_B74 ||
+         driverId == EpaperDriverId::GxEPD2_420;
 }
 static const EpaperPanelDriverRelation** displayMenuRelations(uint8_t& count) {
   static const EpaperPanelDriverRelation* items[16];
