@@ -1302,7 +1302,7 @@ static uint8_t pairToLegacyDisplayModel(uint16_t panelId, uint16_t driverId) {
   return 0xFF;
 }
 
-void saveDisplaySettingsAndRestart() {
+void saveDisplaySettingsAndPrepareReplacement() {
   const uint16_t panelId = pendingDisplayPanelId;
   const uint16_t driverId = pendingDisplayDriverId;
   if (!findEpaperRelation((EpaperPanelId)panelId, (EpaperDriverId)driverId) ||
@@ -1323,7 +1323,7 @@ void saveDisplaySettingsAndRestart() {
   Serial.printf("[DISPLAY CFG] panel=%04X(%uB) driver=%04X(%uB) refresh=%u(%uB) readback=%04X/%04X/%u\n",
                 panelId,(unsigned)pw,driverId,(unsigned)dw,pendingDisplayRefresh,(unsigned)rw,sp,sd,sr);
   if(sp!=panelId||sd!=driverId||sr!=pendingDisplayRefresh) {
-    Serial.println("[DISPLAY CFG] SAVE VERIFY FAILED; restart cancelled");
+    Serial.println("[DISPLAY CFG] SAVE VERIFY FAILED; replacement cancelled");
     displaySavePrompt=false; needRefresh=true; return;
   }
   Serial.println("[DISPLAY CFG] stable pair saved; showing panel replacement notice");
@@ -1903,7 +1903,7 @@ void applyChapterHoldRepeat(uint8_t key, uint16_t repeatCount) {
 
 
 void processKeyEvent(const KeyEvent &event) {
-  if (displayChangeNotice) return; // 保存成功后的提示画面保持不变，等待手动重启
+  if (displayChangeNotice) return; // 保存成功后的提示画面保持不变，等待用户断电更换屏幕后重新上电
   uint8_t keyIndex = event.key;
   if (keyIndex > 2) return;
 
@@ -2003,7 +2003,7 @@ void processKeyEvent(const KeyEvent &event) {
           needRefresh = true;
         }
       } else if (displaySavePrompt) {
-        if (displaySavePromptChoice == 1) saveDisplaySettingsAndRestart();
+        if (displaySavePromptChoice == 1) saveDisplaySettingsAndPrepareReplacement();
         else { displaySavePrompt = false; needRefresh = true; }
       } else if (displayModeClickPending &&
                  (uint32_t)(event.timeMs - displayModeClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
