@@ -49,8 +49,9 @@ struct DisplayRegistryEntry {
   uint16_t visibleWidth;
   uint16_t height;
   CompatibilityLevel level;
-  bool hasPartialUpdate;       // Must be copied from exact driver header
-  bool hasFastPartialUpdate;   // Separate from partial-window support
+  bool hasPartialUpdate;       // Driver-class declaration only
+  bool hasFastPartialUpdate;   // Driver-class declaration only
+  DisplayPairCapabilities pairCapabilities; // Validated for this exact panel+driver edge
   bool hardwareVerified;
 };
 
