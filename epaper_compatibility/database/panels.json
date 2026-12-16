@@ -17,15 +17,15 @@
     },
     {
       "panel_id": "WEIFENG_290_UNSPECIFIED",
-      "display_name": "威锋 2.9 英寸屏（颜色/面板待确认）",
+      "display_name": "威锋 2.9 英寸黑白屏",
       "brand": "威锋",
       "size_inch": "2.9",
-      "physical_color": "unknown",
+      "physical_color": "bw",
       "resolution": null,
       "panel_code": null,
       "fpc_revision": null,
       "evidence": "user_reported",
-      "notes": "用户明确反馈T5与T5D驱动均可用；刷新能力尚未逐项确认。"
+      "notes": "用户明确确认该实物为2.9英寸黑白屏，且T5与T5D驱动均可用；刷新能力尚未逐项确认。"
     }
   ]
 }
