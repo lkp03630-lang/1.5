@@ -26,6 +26,8 @@ struct EpaperPanelDriverRelation {
   EpaperRelationId relationId;
   EpaperPanelId panelId;
   EpaperDriverId driverId;
+  const char* panelDisplayName;
+  const char* driverDisplayName;
   EpaperPhysicalColor physicalColor;
   EpaperDriverApiColor driverApiColor;
   EpaperRenderingScope renderingScope;
@@ -43,6 +45,7 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperRelationId::Hanshu_T94,
       EpaperPanelId::Hanshu290ThreeColor,
       EpaperDriverId::GxEPD2_290_T94,
+      "汉塑三色 2.9", "T94",
       EpaperPhysicalColor::ThreeColor,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::MonochromeOnColorPanel,
@@ -61,6 +64,7 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperRelationId::Hanshu_T94_V2,
       EpaperPanelId::Hanshu290ThreeColor,
       EpaperDriverId::GxEPD2_290_T94_V2,
+      "汉塑三色 2.9", "T94_V2",
       EpaperPhysicalColor::ThreeColor,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::MonochromeOnColorPanel,
@@ -79,6 +83,7 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperRelationId::Weifeng_T5,
       EpaperPanelId::Weifeng290BlackWhite,
       EpaperDriverId::GxEPD2_290_T5,
+      "威锋黑白 2.9", "T5",
       EpaperPhysicalColor::BW,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel,
@@ -94,6 +99,7 @@ inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& coun
       EpaperRelationId::Weifeng_T5D,
       EpaperPanelId::Weifeng290BlackWhite,
       EpaperDriverId::GxEPD2_290_T5D,
+      "威锋黑白 2.9", "T5D",
       EpaperPhysicalColor::BW,
       EpaperDriverApiColor::BW,
       EpaperRenderingScope::NativePanel,
