@@ -209,7 +209,8 @@ int WqyEpf2Font::drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallba
         for (uint8_t i = 0; i < bytes && i < 4; ++i) fallbackText[i] = (char)p[i];
         fallback.setCursor(cursor, baseline);
         fallback.print(fallbackText);
-        cursor += fallback.getUTF8Width(fallbackText);
+        int16_t fallbackWidth = fallback.getUTF8Width(fallbackText);
+        cursor += (fallbackWidth > 0) ? fallbackWidth : 16;
       }
     }
     p += bytes;
