@@ -24,6 +24,32 @@ enum class DisplayRefreshMode : uint8_t {
   FastDifferential = 2
 };
 
+// State belongs to one physical-panel + driver pair, not to a driver class.
+enum class CapabilityState : uint8_t {
+  Unknown = 0,
+  Supported = 1,
+  NotSupported = 2
+};
+
+struct DisplayPairCapabilities {
+  CapabilityState partialWindowAddressing = CapabilityState::Unknown;
+  CapabilityState partialRefresh = CapabilityState::Unknown;
+  CapabilityState fastPartialRefresh = CapabilityState::Unknown;
+  CapabilityState blackWhiteDifferential = CapabilityState::Unknown;
+  CapabilityState colorPlanePartialRefresh = CapabilityState::Unknown;
+};
+
+// Unknown is deliberately treated as unavailable. Color panels do not inherit
+// the B/W policy; partial modes require explicit pair-specific validation.
+inline DisplayRefreshMode resolveRefreshMode(
+    const DisplayPairCapabilities& pair) {
+  if (pair.fastPartialRefresh == CapabilityState::Supported)
+    return DisplayRefreshMode::FastDifferential;
+  if (pair.partialRefresh == CapabilityState::Supported)
+    return DisplayRefreshMode::PartialPreferred;
+  return DisplayRefreshMode::FullOnly;
+}
+
 struct DisplayRefreshProfile {
   DisplayRefreshMode mode;
   bool allowPartial;
