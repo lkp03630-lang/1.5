@@ -1,0 +1,120 @@
+#pragma once
+#include <stdint.h>
+#include "EpaperPairRefresh.h"
+
+// Stable IDs are persisted in NVS; never persist enum array positions from JSON.
+enum class EpaperPanelId : uint16_t {
+  Hanshu290ThreeColor = 0x2901,
+  Weifeng290UnknownColor = 0x2902
+};
+
+enum class EpaperDriverId : uint16_t {
+  GxEPD2_290_T94 = 0x9401,
+  GxEPD2_290_T94_V2 = 0x9402,
+  GxEPD2_290_T5 = 0x0501,
+  GxEPD2_290_T5D = 0x0502
+};
+
+enum class EpaperRelationId : uint16_t {
+  Hanshu_T94 = 0x2941,
+  Hanshu_T94_V2 = 0x2942,
+  Weifeng_T5 = 0x2951,
+  Weifeng_T5D = 0x2952
+};
+
+struct EpaperPanelDriverRelation {
+  EpaperRelationId relationId;
+  EpaperPanelId panelId;
+  EpaperDriverId driverId;
+  EpaperPhysicalColor physicalColor;
+  EpaperDriverApiColor driverApiColor;
+  EpaperRenderingScope renderingScope;
+  EpaperPairCapabilities capabilities;
+  bool driverHasPartialUpdate;
+  bool driverHasFastPartialUpdate;
+  bool userReportedNormalDisplay;
+};
+
+// Keep each relation independent. In particular, HANSHU T94 restrictions
+// must never modify the T94 driver's capabilities for another BW panel.
+inline const EpaperPanelDriverRelation* epaperPanelDriverRelations(uint8_t& count) {
+  static const EpaperPanelDriverRelation relations[] = {
+    {
+      EpaperRelationId::Hanshu_T94,
+      EpaperPanelId::Hanshu290ThreeColor,
+      EpaperDriverId::GxEPD2_290_T94,
+      EpaperPhysicalColor::ThreeColor,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::MonochromeOnColorPanel,
+      []() {
+        EpaperPairCapabilities c;
+        c.partialWindowAddressing = EpaperCapability::Unknown;
+        c.partialRefresh = EpaperCapability::NotSupported;
+        c.fastPartialRefresh = EpaperCapability::NotSupported;
+        c.blackWhiteDifferential = EpaperCapability::NotSupported;
+        c.colorPlanePartialRefresh = EpaperCapability::NotSupported;
+        return c;
+      }(),
+      true, false, true
+    },
+    {
+      EpaperRelationId::Hanshu_T94_V2,
+      EpaperPanelId::Hanshu290ThreeColor,
+      EpaperDriverId::GxEPD2_290_T94_V2,
+      EpaperPhysicalColor::ThreeColor,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::MonochromeOnColorPanel,
+      []() {
+        EpaperPairCapabilities c;
+        c.partialWindowAddressing = EpaperCapability::Unknown;
+        c.partialRefresh = EpaperCapability::NotSupported;
+        c.fastPartialRefresh = EpaperCapability::NotSupported;
+        c.blackWhiteDifferential = EpaperCapability::NotSupported;
+        c.colorPlanePartialRefresh = EpaperCapability::NotSupported;
+        return c;
+      }(),
+      true, false, true
+    },
+    {
+      EpaperRelationId::Weifeng_T5,
+      EpaperPanelId::Weifeng290UnknownColor,
+      EpaperDriverId::GxEPD2_290_T5,
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      true, false, true
+    },
+    {
+      EpaperRelationId::Weifeng_T5D,
+      EpaperPanelId::Weifeng290UnknownColor,
+      EpaperDriverId::GxEPD2_290_T5D,
+      EpaperPhysicalColor::BW,
+      EpaperDriverApiColor::BW,
+      EpaperRenderingScope::NativePanel,
+      EpaperPairCapabilities(),
+      true, false, true
+    }
+  };
+  count = static_cast<uint8_t>(sizeof(relations) / sizeof(relations[0]));
+  return relations;
+}
+
+inline const EpaperPanelDriverRelation* findEpaperRelation(
+    EpaperPanelId panelId, EpaperDriverId driverId) {
+  uint8_t count = 0;
+  const EpaperPanelDriverRelation* relations = epaperPanelDriverRelations(count);
+  for (uint8_t i = 0; i < count; ++i) {
+    if (relations[i].panelId == panelId && relations[i].driverId == driverId)
+      return &relations[i];
+  }
+  return 0;
+}
+
+inline EpaperResolvedRefresh resolveEpaperRelationRefresh(
+    const EpaperPanelDriverRelation& relation) {
+  return resolveEpaperPairRefresh(
+      relation.capabilities, relation.physicalColor, relation.driverApiColor,
+      relation.renderingScope, relation.driverHasPartialUpdate,
+      relation.driverHasFastPartialUpdate);
+}
