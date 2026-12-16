@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "policy_version": "conservative-1",
+  "rules": [
+    {
+      "id": "bw_default",
+      "color": "bw",
+      "default_mode": "partial_preferred",
+      "allow_partial_if_driver_flag": true,
+      "allow_fast_partial_if_driver_flag": true,
+      "temperature_check_required": true,
+      "full_refresh_fallback": "initialization_or_recovery_only",
+      "notes": "黑白屏优先局刷；快速差分局刷与普通窗口局刷必须分开判定。"
+    },
+    {
+      "id": "3c_default",
+      "color": "3c",
+      "default_mode": "full",
+      "allow_partial_only_if_panel_driver_pair_verified": true,
+      "partial_color_policy": "black_channel_only_unless_documented_otherwise",
+      "fast_partial_default": false,
+      "notes": "三色不能套用黑白策略；hasPartialUpdate不代表快速差分，部分驱动局部更新仍可能接近全刷耗时。"
+    },
+    {
+      "id": "4c_default",
+      "color": "4c",
+      "default_mode": "full",
+      "allow_partial_only_if_panel_driver_pair_verified": true,
+      "partial_color_policy": "disabled_unless_explicitly_validated",
+      "fast_partial_default": false,
+      "notes": "四色驱动的窗口能力不等于局部刷新；保守默认全刷。"
+    }
+  ],
+  "capability_semantics": {
+    "hasPartialUpdate": "驱动声明支持某种局部更新；不等同快速差分刷新，也不证明特定面板批次可用",
+    "hasFastPartialUpdate": "驱动声明支持快速差分更新；须满足温度/波形/旧帧缓存条件",
+    "partial_window_addressing": "控制器可设局部窗口；不等同局部窗口刷新",
+    "hardware_validation": "只有在具体面板/FPC/温度/刷新结果实测后才能标记"
+  },
+  "per_driver_flags": "本数据库不伪造45个驱动的能力位；请由1.6.9各驱动头文件逐项导入并在硬件测试后确认。未确认时按全刷安全策略。"
+}
