@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "policy_version": "conservative-1",
   "rules": [
     {
@@ -35,7 +35,21 @@
     "hasPartialUpdate": "驱动声明支持某种局部更新；不等同快速差分刷新，也不证明特定面板批次可用",
     "hasFastPartialUpdate": "驱动声明支持快速差分更新；须满足温度/波形/旧帧缓存条件",
     "partial_window_addressing": "控制器可设局部窗口；不等同局部窗口刷新",
-    "hardware_validation": "只有在具体面板/FPC/温度/刷新结果实测后才能标记"
+    "hardware_validation": "只有在具体面板/FPC/温度/刷新结果实测后才能标记",
+    "status_values": {
+      "supported": "具体面板与具体驱动组合已确认支持",
+      "not_supported": "具体面板与具体驱动组合已确认不支持",
+      "unknown": "没有足够证据；固件必须按不支持处理"
+    },
+    "driver_flag_rule": "hasPartialUpdate/hasFastPartialUpdate只描述驱动类源码能力，不得直接作为面板-驱动组合的能力值。",
+    "local_window_rule": "partial_window_addressing仅表示局部窗口坐标/写入能力，不等同实际局部刷新。"
   },
-  "per_driver_flags": "本数据库不伪造45个驱动的能力位；请由1.6.9各驱动头文件逐项导入并在硬件测试后确认。未确认时按全刷安全策略。"
+  "per_driver_flags": "本数据库不伪造45个驱动的能力位；请由1.6.9各驱动头文件逐项导入并在硬件测试后确认。未确认时按全刷安全策略。",
+  "pair_specific_rule": {
+    "source_of_truth": "database/compatibility.json",
+    "allow_partial_only_when": "pair.capabilities.partial_refresh == supported AND driver declares the required API",
+    "allow_fast_partial_only_when": "pair.capabilities.fast_partial_refresh == supported AND driver declares fast partial support AND temperature/waveform/previous-frame requirements pass",
+    "unknown_means": "disabled",
+    "no_periodic_full_refresh": true
+  }
 }
