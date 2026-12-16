@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <new>
+#include <string.h>
 #include "DisplayAdapter.h"
 
 // 与主程序硬件引脚定义保持一致。
@@ -22,6 +23,61 @@ extern int partialRefreshCount;
 extern bool needFullRefresh;
 extern volatile bool displayRefreshInProgress;
 extern portMUX_TYPE keyEventMux;
+
+namespace {
+EpaperPanelDriverRelation externalRelations[8];
+char externalPanelNames[8][25];
+char externalDriverNames[8][12];
+uint8_t externalRelationCount = 0;
+}
+
+uint8_t epaperExternalRelationCount() { return externalRelationCount; }
+
+const EpaperPanelDriverRelation* epaperExternalRelationAt(uint8_t i) {
+  return i < externalRelationCount ? &externalRelations[i] : 0;
+}
+
+bool registerExternalEpaperRelation(uint16_t panelId, uint16_t driverId,
+                                    const char* panelName,
+                                    EpaperPhysicalColor color) {
+  if (panelId < 0x8000 || !panelName || !panelName[0] ||
+      externalRelationCount >= 8) return false;
+  const EpaperPanelDriverRelation* base = 0;
+  uint8_t baseCount = 0;
+  const EpaperPanelDriverRelation* builtins = epaperPanelDriverRelations(baseCount);
+  for (uint8_t i = 0; i < baseCount; ++i)
+    if ((uint16_t)builtins[i].driverId == driverId) { base = &builtins[i]; break; }
+  if (!base) return false;
+  for (uint8_t i = 0; i < baseCount; ++i)
+    if ((uint16_t)builtins[i].panelId == panelId &&
+        (uint16_t)builtins[i].driverId == driverId) return false;
+  for (uint8_t i = 0; i < externalRelationCount; ++i)
+    if ((uint16_t)externalRelations[i].panelId == panelId &&
+        (uint16_t)externalRelations[i].driverId == driverId) return false;
+
+  const uint8_t slot = externalRelationCount;
+  EpaperPanelDriverRelation relation = *base;
+  relation.relationId = (EpaperRelationId)(0x2F00 + slot);
+  relation.panelId = (EpaperPanelId)panelId;
+  relation.physicalColor = color;
+  relation.renderingScope = color == EpaperPhysicalColor::BW
+      ? EpaperRenderingScope::NativePanel
+      : EpaperRenderingScope::MonochromeOnColorPanel;
+  // External metadata never grants partial refresh; new pairs are full-only.
+  relation.capabilities = EpaperPairCapabilities();
+  relation.driverHasFastPartialUpdate = false;
+  relation.userReportedNormalDisplay = true;
+  strncpy(externalPanelNames[slot], panelName, sizeof(externalPanelNames[slot]) - 1);
+  externalPanelNames[slot][sizeof(externalPanelNames[slot]) - 1] = 0;
+  strncpy(externalDriverNames[slot], base->driverDisplayName,
+          sizeof(externalDriverNames[slot]) - 1);
+  externalDriverNames[slot][sizeof(externalDriverNames[slot]) - 1] = 0;
+  relation.panelDisplayName = externalPanelNames[slot];
+  relation.driverDisplayName = externalDriverNames[slot];
+  externalRelations[slot] = relation;
+  ++externalRelationCount;
+  return true;
+}
 
 DisplayAdapter::DisplayAdapter()
   : Adafruit_GFX(GxEPD2_290_T5D::WIDTH, GxEPD2_290_T5D::HEIGHT),
