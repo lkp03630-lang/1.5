@@ -24,6 +24,12 @@ private:
     uint16_t width, height;
     int16_t advance, bx, by;
   };
+  struct BitmapCacheEntry {
+    uint32_t codepoint;
+    uint8_t length;
+    bool valid;
+    uint8_t bits[32];
+  };
 
   File _file;
   bool _ready = false;
@@ -33,6 +39,8 @@ private:
   GlyphEntry _block[BLOCK_SIZE];
   uint16_t _cachedBlock = 0xFFFF;
   uint8_t _cachedCount = 0;
+  BitmapCacheEntry _bitmapCache[32] = {};
+  uint8_t _bitmapCacheNext = 0;
 
   bool loadBlock(uint16_t block);
   bool findGlyph(uint32_t codepoint, GlyphEntry &glyph);
