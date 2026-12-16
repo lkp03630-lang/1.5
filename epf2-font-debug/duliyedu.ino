@@ -1289,6 +1289,7 @@ static bool legacyDisplayModelToPair(uint8_t model, uint16_t& panelId, uint16_t&
     case DISPLAY_MODEL_T5: panelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite; driverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5; return true;
     case DISPLAY_MODEL_T5D: panelId=(uint16_t)EpaperPanelId::Weifeng290BlackWhite; driverId=(uint16_t)EpaperDriverId::GxEPD2_290_T5D; return true;
     case DISPLAY_MODEL_T94: panelId=(uint16_t)EpaperPanelId::Hanshu290ThreeColor; driverId=(uint16_t)EpaperDriverId::GxEPD2_290_T94; return true;
+    case DISPLAY_MODEL_T94_V2: panelId=(uint16_t)EpaperPanelId::Hanshu290ThreeColor; driverId=(uint16_t)EpaperDriverId::GxEPD2_290_T94_V2; return true;
     default: return false;
   }
 }
@@ -1297,6 +1298,7 @@ static uint8_t pairToLegacyDisplayModel(uint16_t panelId, uint16_t driverId) {
   if (panelId==(uint16_t)EpaperPanelId::Weifeng290BlackWhite && driverId==(uint16_t)EpaperDriverId::GxEPD2_290_T5) return DISPLAY_MODEL_T5;
   if (panelId==(uint16_t)EpaperPanelId::Weifeng290BlackWhite && driverId==(uint16_t)EpaperDriverId::GxEPD2_290_T5D) return DISPLAY_MODEL_T5D;
   if (panelId==(uint16_t)EpaperPanelId::Hanshu290ThreeColor && driverId==(uint16_t)EpaperDriverId::GxEPD2_290_T94) return DISPLAY_MODEL_T94;
+  if (panelId==(uint16_t)EpaperPanelId::Hanshu290ThreeColor && driverId==(uint16_t)EpaperDriverId::GxEPD2_290_T94_V2) return DISPLAY_MODEL_T94_V2;
   return 0xFF;
 }
 
