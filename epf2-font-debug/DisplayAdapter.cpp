@@ -46,14 +46,25 @@ void DisplayAdapter::destroyBackend() {
 }
 
 bool DisplayAdapter::configure(uint8_t model, uint8_t refreshMode) {
-  // Legacy menu entries represent native monochrome panel configurations.
-  // New panel records must call configurePair() with exact pair capabilities.
+  // Legacy menu compatibility: T5/T5D are native BW panels.
+  // T94 is reserved for the user-reported Hanshu 2.9 three-color panel and
+  // must remain full-refresh-only; never treat it as a generic BW panel.
   EpaperPairCapabilities caps;
+  if (model == DISPLAY_MODEL_T94) {
+    caps.partialWindowAddressing = EpaperCapability::Unknown;
+    caps.partialRefresh = EpaperCapability::NotSupported;
+    caps.fastPartialRefresh = EpaperCapability::NotSupported;
+    caps.blackWhiteDifferential = EpaperCapability::NotSupported;
+    caps.colorPlanePartialRefresh = EpaperCapability::NotSupported;
+    return configurePair(model, refreshMode, EpaperPhysicalColor::ThreeColor,
+                         EpaperDriverApiColor::BW, EpaperRenderingScope::MonochromeOnColorPanel,
+                         caps, true, false);
+  }
   caps.partialWindowAddressing = EpaperCapability::Supported;
   caps.partialRefresh = EpaperCapability::Supported;
   return configurePair(model, refreshMode, EpaperPhysicalColor::BW,
                        EpaperDriverApiColor::BW, EpaperRenderingScope::NativePanel,
-                       caps, true, false);
+                       caps, true, model == DISPLAY_MODEL_T5);
 }
 
 bool DisplayAdapter::configureRelation(EpaperPanelId panelId, EpaperDriverId driverId,
