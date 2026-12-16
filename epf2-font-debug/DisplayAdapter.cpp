@@ -80,7 +80,8 @@ bool DisplayAdapter::configurePair(uint8_t model, uint8_t refreshMode,
 }
 
 const char* DisplayAdapter::profileName() const {
-  return _model == DISPLAY_MODEL_T5D ? "T5D BLACK/WHITE" : "T94 BLACK/WHITE (PARTIAL CAPABLE)";
+  if (_model == DISPLAY_MODEL_T5D) return supportsPartial() ? "T5D (PARTIAL)" : "T5D (FULL ONLY)";
+  return supportsPartial() ? "T94 (PARTIAL)" : "T94 (FULL ONLY)";
 }
 
 bool DisplayAdapter::shouldUseFullRefresh(bool forceFull, bool needFull, int partialCount) const {
