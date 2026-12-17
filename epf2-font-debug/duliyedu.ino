@@ -1266,7 +1266,10 @@ static void displaySettingsSingleClick() {
     displayMenuRelations(count);
     int current = displayMenuSelectedIndex();
     displayPopupSelected = current < 0 ? 0 : (uint8_t)current;
-    displayPopupScroll = 0;
+    // Keep the currently configured pair visible as soon as the popup opens.
+    // The popup shows three rows, so center later selections in that window.
+    displayPopupScroll = displayPopupSelected >= 3
+        ? displayPopupSelected - 2 : 0;
     displaySettingsPopup = 1;
   } else if (displaySettingsCategory == 1) {
     const bool partialAllowed = pendingDisplaySupportsPartial();
