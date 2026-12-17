@@ -2471,6 +2471,7 @@ void handleModeLongPress() {
 void confirmContinuePopup(bool longPress) {
   suppressPopupModePress = true;
   askContinueReading = false;
+  readingMenuMode = false;
 
   if (longPress) {
     currentMode = FILE_LIST;
@@ -3165,6 +3166,7 @@ void loop() {
         saveBookmark();
       }
       showingChapters = false;
+      readingMenuMode = false;
       askContinueReading = false;
       currentMode = FILE_LIST;
       REQUEST_FULL_REFRESH();
@@ -3183,6 +3185,7 @@ void loop() {
       scanFilesInDirectory(currentPath);
     }
     showingChapters = false;
+    readingMenuMode = false;
     askContinueReading = false;
     currentMode = FILE_LIST;
     enterSleep();
