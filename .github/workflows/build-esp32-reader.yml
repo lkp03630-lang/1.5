@@ -49,7 +49,7 @@ jobs:
       - name: Compile for ESP32-C3 Dev Module
         run: |
           mkdir -p /tmp/arduino-output
-          arduino-cli compile --fqbn esp32:esp32:esp32c3:PartitionScheme=huge_app --warnings all --output-dir /tmp/arduino-output /tmp/arduino-build/duliyedu
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=huge_app --warnings all --output-dir /tmp/arduino-output /tmp/arduino-build/duliyedu
 
       - name: Prepare Arduino IDE source package
         run: |
