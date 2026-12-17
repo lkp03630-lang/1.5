@@ -2955,7 +2955,8 @@ void updateDisplay() {
 
 void setup() {
   Serial.begin(115200);
-  delay(100);
+  delay(300);
+  Serial.println("\n[DIAG BOOT] duliyedu diagnostic firmware started; serial=115200");
 
   // Match the original DevKitM GPIO8 idle configuration.
   pinMode(8, OUTPUT);
@@ -3037,7 +3038,7 @@ void setup() {
 }
 
 void loop() {
-  reportKeyMonitor();
+  // Periodic heartbeat makes the diagnostic channel observable even when an\n  // event-specific branch is never reached or the monitor is opened late.\n  static uint32_t lastDiagHeartbeat = 0;\n  if ((uint32_t)(millis() - lastDiagHeartbeat) >= 2000) {\n    lastDiagHeartbeat = millis();\n    Serial.printf("[DIAG HEARTBEAT] ms=%lu mode=%d sd=%d files=%d selected=%d readerValid=%d file=%s size=%lu pos=%lu page=%d\\n",\n                  (unsigned long)lastDiagHeartbeat, (int)currentMode,\n                  sdCardAvailable ? 1 : 0, fileCount, selectedFileIndex,\n                  (bool)txtFile ? 1 : 0, currentFileName.c_str(),\n                  (unsigned long)txtFile.size(),\n                  (unsigned long)txtFile.position(), currentPage + 1);\n  }\n  reportKeyMonitor();
   if (askContinueReading) {
     handleKeys();
     if (askContinueReading && asyncScanRunning) scanBookBatch();
