@@ -3038,7 +3038,18 @@ void setup() {
 }
 
 void loop() {
-  // Periodic heartbeat makes the diagnostic channel observable even when an\n  // event-specific branch is never reached or the monitor is opened late.\n  static uint32_t lastDiagHeartbeat = 0;\n  if ((uint32_t)(millis() - lastDiagHeartbeat) >= 2000) {\n    lastDiagHeartbeat = millis();\n    Serial.printf("[DIAG HEARTBEAT] ms=%lu mode=%d sd=%d files=%d selected=%d readerValid=%d file=%s size=%lu pos=%lu page=%d\\n",\n                  (unsigned long)lastDiagHeartbeat, (int)currentMode,\n                  sdCardAvailable ? 1 : 0, fileCount, selectedFileIndex,\n                  (bool)txtFile ? 1 : 0, currentFileName.c_str(),\n                  (unsigned long)txtFile.size(),\n                  (unsigned long)txtFile.position(), currentPage + 1);\n  }\n  reportKeyMonitor();
+  // Periodic heartbeat keeps diagnostics visible even if an event branch is not reached.
+  static uint32_t lastDiagHeartbeat = 0;
+  if ((uint32_t)(millis() - lastDiagHeartbeat) >= 2000) {
+    lastDiagHeartbeat = millis();
+    Serial.printf("[DIAG HEARTBEAT] ms=%lu mode=%d sd=%d files=%d selected=%d readerValid=%d file=%s size=%lu pos=%lu page=%d\\n",
+                  (unsigned long)lastDiagHeartbeat, (int)currentMode,
+                  sdCardAvailable ? 1 : 0, fileCount, selectedFileIndex,
+                  (bool)txtFile ? 1 : 0, currentFileName.c_str(),
+                  (unsigned long)txtFile.size(),
+                  (unsigned long)txtFile.position(), currentPage + 1);
+  }
+  reportKeyMonitor();
   if (askContinueReading) {
     handleKeys();
     if (askContinueReading && asyncScanRunning) scanBookBatch();
