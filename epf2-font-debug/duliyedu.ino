@@ -12,6 +12,8 @@
 #include <esp_sleep.h>
 #include <esp_timer.h>
 #include <stdlib.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 // ==================== 硬件引脚 ====================
 #define EPD_SCK 4
@@ -38,6 +40,22 @@ DisplayAdapter display;
 U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences prefs;
 int partialRefreshCount = 0;
+
+// GPIO8 is the DevKitM-1 addressable RGB LED. A dedicated task makes the
+// activity indication a short pulse even while the display driver waits for BUSY.
+static TaskHandle_t workLedPulseTaskHandle = nullptr;
+static void workLedPulseTask(void *parameter) {
+  (void)parameter;
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    rgbLedWrite(8, 18, 0, 0);
+    vTaskDelay(pdMS_TO_TICKS(55));
+    rgbLedWrite(8, 0, 0, 0);
+  }
+}
+static void pulseWorkLed() {
+  if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
+}
 
 // ==================== 模式与字体 ====================
 enum Mode { FILE_LIST,
@@ -2647,8 +2665,9 @@ void handleDownKey() {
 void updateDisplay() {
   if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
-    // Briefly illuminate the addressable RGB indicator only during display refresh.
-    rgbLedWrite(8, 20, 0, 0);
+    // Emit a short activity pulse; do not keep the RGB LED lit for the full
+    // multi-second e-paper refresh interval.
+    pulseWorkLed();
     switch (currentMode) {
       case FILE_LIST:
         if (displaySettingsMode) displayDisplaySettings();
@@ -2659,7 +2678,6 @@ void updateDisplay() {
         else displayReaderContent();
         break;
     }
-    rgbLedWrite(8, 0, 0, 0);
     needRefresh = false;
   }
 }
@@ -2668,9 +2686,15 @@ void setup() {
   Serial.begin(115200);
   delay(100);
 
-  // Match the original uploaded firmware's idle state for the onboard indicator pin.
-  // ESP32-C3 DevKitM RGB indicator is addressable; use the core's RMT RGB API.
+  // Clear any retained WS2812 color left by a previous firmware image.
   rgbLedWrite(8, 0, 0, 0);
+  const BaseType_t ledTaskCreated = xTaskCreate(
+      workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
+      &workLedPulseTaskHandle);
+  if (ledTaskCreated != pdPASS) {
+    workLedPulseTaskHandle = nullptr;
+    Serial.println("[LED] pulse task creation failed; indicator stays off");
+  }
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
