@@ -339,7 +339,7 @@ int winStart = 0, winCount = 0;
 int chapterCount = 0, chapterTotal = 0;
 int selectedChapterIndex = 0;
 bool showingChapters = false;
-// 当前阅读页是否没有绘制出任何正文行；空白页长按 MODE 应允许直接退回书架。
+// 当前阅读页是否没有绘制出任何正文行；空白页仍可通过 MODE 双短按返回书架。
 bool readerContentEmpty = false;
 int g_chapterListStartIndex = -1;
 bool g_cachePartial = false;
@@ -1976,6 +1976,11 @@ void displayChapterList() {
         drawMainText(chapterLabel.c_str(), 10, y);
       }
     }
+    u8g2Fonts.setFont(FONT_TINY);
+    const char* chapterBackHint = "短按M两次返回正文";
+    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(chapterBackHint) - 6,
+                        display.height() - 3);
+    u8g2Fonts.print(chapterBackHint);
   } while (display.nextPage());
   endDisplayRefresh();
   waitRefresh();
