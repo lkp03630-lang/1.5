@@ -1648,7 +1648,9 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
       u8g2Fonts.print(saveText);
       u8g2Fonts.setFont(FONT_TINY);
-      const char* hintLine = "UP/DOWN选择 MODE确认";
+      const char* hintLine = displaySavePromptChoice == 1
+          ? "UP/DOWN选择  单击M保存"
+          : "UP/DOWN选择  双击M取消";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine) / 2, dialogY + 94);
       u8g2Fonts.print(hintLine);
     }
@@ -2544,9 +2546,6 @@ void processKeyEvent(const KeyEvent &event) {
           displaySavePromptChoice = 0;
           needRefresh = true;
         }
-      } else if (displaySavePrompt) {
-        if (displaySavePromptChoice == 1) saveDisplaySettingsAndPrepareReplacement();
-        else { displaySavePrompt = false; needRefresh = true; }
       } else if (displayModeClickPending &&
                  (uint32_t)(event.timeMs - displayModeClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
         displayModeClickPending = false;
@@ -2685,10 +2684,15 @@ void handleKeys() {
   // 只有电平稳定达到消抖时间，才交给按键处理函数
   uint32_t now = millis();
   processStableKeyEdges(now);
-  if (displaySettingsMode && !displaySavePrompt && displayModeClickPending &&
+  if (displaySettingsMode && displayModeClickPending &&
       (uint32_t)(now - displayModeClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
     displayModeClickPending = false;
-    displaySettingsSingleClick();
+    if (displaySavePrompt) {
+      if (displaySavePromptChoice == 1) saveDisplaySettingsAndPrepareReplacement();
+      // 取消选项只通过 MODE 双短按退出，不把单击误作返回。
+    } else {
+      displaySettingsSingleClick();
+    }
   }
   if (!displaySettingsMode && modeBackClickPending &&
       (uint32_t)(now - modeBackClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
