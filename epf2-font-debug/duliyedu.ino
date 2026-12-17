@@ -1485,7 +1485,8 @@ void displayDisplaySettings() {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
 
     const char* title = "屏幕设置";
-    drawMainText(title, 6, 17);
+    const int titleWidth = measureMainText(title);
+    drawMainText(title, (w - titleWidth) / 2, 17);
     u8g2Fonts.setFont(FONT_TINY);
     const char* hintTop = "MODE进入/确认";
     u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(hintTop) - 5, 17);
@@ -1648,9 +1649,7 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
       u8g2Fonts.print(saveText);
       u8g2Fonts.setFont(FONT_TINY);
-      const char* hintLine = displaySavePromptChoice == 1
-          ? "UP/DOWN选择  单击M保存"
-          : "UP/DOWN选择  双击M取消";
+      const char* hintLine = "UP/DOWN选择  短按M确认";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine) / 2, dialogY + 94);
       u8g2Fonts.print(hintLine);
     }
@@ -2545,19 +2544,24 @@ void processKeyEvent(const KeyEvent &event) {
     if (event.key == 0) {
       if (heldMs >= 800) {
         displayModeClickPending = false;
-        displaySettingsPopup = 0;
         if (!displaySavePrompt) {
+          displaySettingsPopup = 0;
           displaySavePrompt = true;
           displaySavePromptChoice = 0;
+          needRefresh = true;
+        }
+      } else if (displaySavePrompt) {
+        // 保存确认框中，短按 M 立即确认当前选项，避免双击/延迟单击造成操作不明。
+        if (displaySavePromptChoice == 1) {
+          saveDisplaySettingsAndPrepareReplacement();
+        } else {
+          displaySavePrompt = false;
           needRefresh = true;
         }
       } else if (displayModeClickPending &&
                  (uint32_t)(event.timeMs - displayModeClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
         displayModeClickPending = false;
-        if (displaySavePrompt) {
-          displaySavePrompt = false;
-          needRefresh = true;
-        } else if (displaySettingsPopup != 0) {
+        if (displaySettingsPopup != 0) {
           displaySettingsPopup = 0;
           needRefresh = true;
         } else {
@@ -2690,15 +2694,10 @@ void handleKeys() {
   // 只有电平稳定达到消抖时间，才交给按键处理函数
   uint32_t now = millis();
   processStableKeyEdges(now);
-  if (displaySettingsMode && displayModeClickPending &&
+  if (displaySettingsMode && !displaySavePrompt && displayModeClickPending &&
       (uint32_t)(now - displayModeClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
     displayModeClickPending = false;
-    if (displaySavePrompt) {
-      if (displaySavePromptChoice == 1) saveDisplaySettingsAndPrepareReplacement();
-      // 取消选项只通过 MODE 双短按退出，不把单击误作返回。
-    } else {
-      displaySettingsSingleClick();
-    }
+    displaySettingsSingleClick();
   }
   if (!displaySettingsMode && modeBackClickPending &&
       (uint32_t)(now - modeBackClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
