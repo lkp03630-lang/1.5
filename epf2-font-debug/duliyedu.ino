@@ -1720,8 +1720,7 @@ void displayReaderContent() {
       u8g2Fonts.begin(display);
       u8g2Fonts.setFont(FONT_MAIN);
       u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-      u8g2Fonts.setCursor(18, 45);
-      u8g2Fonts.print("正在扫描目标页...");
+      drawMainText("正在扫描目标页...", 18, 45);
       u8g2Fonts.setFont(FONT_SMALL);
       u8g2Fonts.setCursor(18, 75);
       u8g2Fonts.print("目标：第 ");
@@ -1839,8 +1838,7 @@ void displayReaderContent() {
           String sub = rawLine.substring(lineStart, i);
           globalScreenLine++;
           if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
-            u8g2Fonts.setCursor(leftMargin, y + 16);
-            u8g2Fonts.print(sub);
+            drawMainText(sub.c_str(), leftMargin, y + 16);
             y += lineHeight;
             drawnLines++;
           }
@@ -1856,8 +1854,7 @@ void displayReaderContent() {
         String sub = rawLine.substring(lineStart);
         globalScreenLine++;
         if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
-          u8g2Fonts.setCursor(leftMargin, y + 16);
-          u8g2Fonts.print(sub);
+          drawMainText(sub.c_str(), leftMargin, y + 16);
           y += lineHeight;
           drawnLines++;
         }
@@ -1866,8 +1863,7 @@ void displayReaderContent() {
     }
 
     if (drawnLines == 0) {
-      u8g2Fonts.setCursor(10, 30);
-      u8g2Fonts.print("到底了，请按UP键返回");
+      drawMainText("到底了，请按UP键返回", 10, 30);
     }
 
     int percent;
@@ -1879,7 +1875,7 @@ void displayReaderContent() {
     String percentStr = asyncScanRunning ? "~" + String(percent) + "%" : String(percent) + "%";
     u8g2Fonts.setFont(FONT_TINY);
     int pw = u8g2Fonts.getUTF8Width(percentStr.c_str());
-    u8g2Fonts.setCursor(w - pw - 1, h - 1);
+    u8g2Fonts.setCursor(w - pw - 1, h - 3);
     u8g2Fonts.print(percentStr);
   } while (display.nextPage());
 
@@ -1889,11 +1885,14 @@ void displayReaderContent() {
 }
 
 void displayChapterList() {
-  int w = display.width(), h = display.height();
+  int w = display.width();
   if (selectedChapterIndex < 0) selectedChapterIndex = 0;
   if (chapterTotal > 0 && selectedChapterIndex >= chapterTotal) selectedChapterIndex = chapterTotal - 1;
 
-  int maxDisplay = 5, headerH = 25, lineH = 24, firstItemY = headerH + 25;
+  const int headerH = 20;
+  const int firstItemY = 38;
+  const int lineH = 18;
+  const int maxDisplay = max(1, min(5, (display.height() - 8 - firstItemY) / lineH + 1));
   int startIndex = (g_chapterListStartIndex >= 0) ? g_chapterListStartIndex : selectedChapterIndex - (maxDisplay / 2);
   if (startIndex < 0) startIndex = 0;
   if (startIndex + maxDisplay > chapterTotal) startIndex = max(0, chapterTotal - maxDisplay);
@@ -1902,6 +1901,8 @@ void displayChapterList() {
   g_chapterListStartIndex = startIndex;
   int endIndex = min(startIndex + maxDisplay, chapterTotal);
 
+  u8g2Fonts.begin(display);
+  u8g2Fonts.setFont(FONT_MAIN);
   String titleBuf[5];
   for (int i = startIndex; i < endIndex; i++) {
     int pos = getChapterPos(i);
@@ -1917,19 +1918,17 @@ void displayChapterList() {
     u8g2Fonts.begin(display);
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    u8g2Fonts.setCursor(10, headerH);
-    u8g2Fonts.print(asyncScanRunning ? ("目录  扫描中 " + String(chapterTotal) + "章") : "目录");
+    String chapterHeader = asyncScanRunning ? ("目录  扫描中 " + String(chapterTotal) + "章") : "目录";
+    drawMainText(chapterHeader.c_str(), 10, headerH);
 
     if (chapterTotal == 0) {
-      u8g2Fonts.setCursor(10, firstItemY);
-      u8g2Fonts.print(asyncScanRunning ? "正在扫描章节..." : "未检测到章节");
+      drawMainText(asyncScanRunning ? "正在扫描章节..." : "未检测到章节", 10, firstItemY);
     } else {
       for (int i = startIndex; i < endIndex; i++) {
         int y = firstItemY + (i - startIndex) * lineH;
-        u8g2Fonts.setCursor(10, y);
-        if (i == selectedChapterIndex) u8g2Fonts.print("> ");
-        else u8g2Fonts.print("  ");
-        u8g2Fonts.print(titleBuf[i - startIndex]);
+        String chapterLabel = String(i == selectedChapterIndex ? "> " : "  ") +
+                              titleBuf[i - startIndex];
+        drawMainText(chapterLabel.c_str(), 10, y);
       }
     }
   } while (display.nextPage());
@@ -1939,7 +1938,7 @@ void displayChapterList() {
 
 void displayAskContinue() {
   int w = display.width(), h = display.height();
-  int cardX = 20, cardY = 15, cardW = w - 40, cardH = h - 30;
+  int cardX = 20, cardY = 10, cardW = w - 40, cardH = h - 20;
   char titleStr[] = "继续阅读", infoStr[32];
   sprintf(infoStr, "读到第 %d 页", savedBookmarkPage + 1);
 
@@ -1962,33 +1961,25 @@ void displayAskContinue() {
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
 
-    int titleW = u8g2Fonts.getUTF8Width(titleStr);
-    u8g2Fonts.setCursor((w - titleW) / 2, cardY + 22);
-    u8g2Fonts.print(titleStr);
+    int titleW = measureMainText(titleStr);
+    drawMainText(titleStr, (w - titleW) / 2, cardY + 22);
 
-    int infoW = u8g2Fonts.getUTF8Width(infoStr);
-    u8g2Fonts.setCursor((w - infoW) / 2, cardY + 46);
-    u8g2Fonts.print(infoStr);
+    int infoW = measureMainText(infoStr);
+    drawMainText(infoStr, (w - infoW) / 2, cardY + 46);
 
-    int optY = cardY + 75;
-    const char *opt0 = "继续";
-    const char *opt1 = "首页";
-    int textW0 = u8g2Fonts.getUTF8Width("> 继续");
-    int textW1 = u8g2Fonts.getUTF8Width("> 首页");
+    int optY = cardY + 68;
+    const char* continueLabel = continueChoice == 0 ? "> 继续" : "  继续";
+    const char* homeLabel = continueChoice == 1 ? "> 首页" : "  首页";
+    int textW0 = measureMainText(continueLabel);
+    int textW1 = measureMainText(homeLabel);
     int x0 = w / 2 - 55 - textW0 / 2;
     int x1 = w / 2 + 55 - textW1 / 2;
-
-    u8g2Fonts.setCursor(x0, optY);
-    if (continueChoice == 0) u8g2Fonts.print("> 继续");
-    else u8g2Fonts.print("  继续");
-
-    u8g2Fonts.setCursor(x1, optY);
-    if (continueChoice == 1) u8g2Fonts.print("> 首页");
-    else u8g2Fonts.print("  首页");
+    drawMainText(continueLabel, x0, optY);
+    drawMainText(homeLabel, x1, optY);
 
     char tipStr[] = "长按取消";
     int tipW = u8g2Fonts.getUTF8Width(tipStr);
-    u8g2Fonts.setCursor((w - tipW) / 2, h - 12);
+    u8g2Fonts.setCursor((w - tipW) / 2, cardY + cardH - 8);
     u8g2Fonts.print(tipStr);
   } while (display.nextPage());
 
