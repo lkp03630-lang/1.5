@@ -1437,6 +1437,13 @@ static void displaySettingsSingleClick() {
         : (pendingDisplayRefresh == DISPLAY_REFRESH_FORCE_FULL ? 1 : 0);
     displayPopupScroll = 0;
     displaySettingsPopup = 2;
+  } else if (displaySettingsCategory == 4) {
+    // 显式返回入口：退出屏幕设置，回到文件列表。
+    displaySettingsMode = false;
+    displaySettingsPopup = 0;
+    displaySavePrompt = false;
+    currentPath = "/";
+    scanFilesInDirectory(currentPath);
   }
   needRefresh = true;
 }
@@ -1465,8 +1472,8 @@ static void moveDisplaySettingsSelection(int direction) {
     displayPopupSelected = (uint8_t)((displayPopupSelected + count +
         (direction < 0 ? count - 1 : 1)) % count);
   } else {
-    displaySettingsCategory = (uint8_t)((displaySettingsCategory + 4 +
-        (direction < 0 ? 3 : 1)) % 4);
+    displaySettingsCategory = (uint8_t)((displaySettingsCategory + 5 +
+        (direction < 0 ? 4 : 1)) % 5);
   }
   needRefresh = true;
 }
@@ -1499,12 +1506,12 @@ void displayDisplaySettings() {
     display.drawFastHLine(0, 25, w, GxEPD_BLACK);
     display.drawFastVLine(dividerX, 29, h - 31, GxEPD_BLACK);
 
-    const char* categories[4] = {"屏幕型号", "刷新方式", "屏幕信息", "更换屏幕"};
+    const char* categories[5] = {"屏幕型号", "刷新方式", "屏幕信息", "更换屏幕", "返回上级"};
     // Avoid reverse-video Chinese glyphs: the EPF2 renderer is monochrome
     // black-on-white. Mark the active row with a larger solid bar instead.
     u8g2Fonts.setFont(FONT_MAIN);
-    for (uint8_t i = 0; i < 4; ++i) {
-      const int y = 43 + i * 21;
+    for (uint8_t i = 0; i < 5; ++i) {
+      const int y = 40 + i * 18;
       if (i == displaySettingsCategory)
         display.fillRect(2, y - 14, 4, 18, GxEPD_BLACK);
       drawMainText(categories[i], 10, y);
@@ -1563,7 +1570,7 @@ void displayDisplaySettings() {
       u8g2Fonts.print(driver);
       u8g2Fonts.setCursor(rightX, 99);
       u8g2Fonts.print(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷");
-    } else {
+    } else if (displaySettingsCategory == 3) {
       u8g2Fonts.setCursor(rightX, 42);
       u8g2Fonts.print("更换电子纸");
       u8g2Fonts.setFont(FONT_SMALL);
@@ -1574,6 +1581,14 @@ void displayDisplaySettings() {
       u8g2Fonts.print("断开 USB 和外部供电");
       u8g2Fonts.setCursor(rightX, 103);
       u8g2Fonts.print("MODE：确认更换流程");
+    } else {
+      u8g2Fonts.setCursor(rightX, 42);
+      u8g2Fonts.print("返回文件列表");
+      u8g2Fonts.setFont(FONT_TINY);
+      u8g2Fonts.setCursor(rightX, 65);
+      u8g2Fonts.print("短按 M 返回上一级");
+      u8g2Fonts.setCursor(rightX, 86);
+      u8g2Fonts.print("不保存当前临时选择");
     }
 
     if (displaySettingsPopup == 1 || displaySettingsPopup == 2) {
