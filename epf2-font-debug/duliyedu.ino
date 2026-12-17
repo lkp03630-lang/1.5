@@ -402,14 +402,7 @@ struct PendingKeyEdge {
 };
 
 PendingKeyEdge pendingKeyEdges[3] = {};
-bool displayModeClickPending = false;
-uint32_t displayModeClickAt = 0;
-bool displaySavePromptClickPending = false;
-uint32_t displaySavePromptClickAt = 0;
-// 普通界面的 MODE 双短按用于返回上一层；单击动作延迟到双击窗口结束后执行。
-bool modeBackClickPending = false;
-uint32_t modeBackClickAt = 0;
-static const uint32_t DISPLAY_MODE_DOUBLE_CLICK_MS = 450;
+static const uint32_t DISPLAY_MODE_LONG_PRESS_MS = 800;
 
 static unsigned long lastPopupKeyTime = 0;
 // 继续阅读弹窗确认后，屏蔽刷新期间残留的 MODE 操作
@@ -1310,7 +1303,7 @@ void displayFileList() {
     drawMainText(titleStr.c_str(), 6, 15);
 
     u8g2Fonts.setFont(FONT_TINY);
-    const String tip = (currentPath == "/") ? "短按M打开" : "短按M两次返回";
+    const String tip = (currentPath == "/") ? "短按M打开" : "短按M返回";
     u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
     u8g2Fonts.print(tip);
     display.drawFastHLine(0, 22, w, GxEPD_BLACK);
@@ -1348,7 +1341,7 @@ void displayFileList() {
 
         // 选中态仅用短黑色标记，不绘制方框/卡片边框。
         // 选中项使用原有竖向黑色标记；底部短横线属于下方的项目分隔线，不在此处绘制。
-        if (i == selectedFileIndex) display.fillRect(x, y + 3, 3, 24, GxEPD_BLACK);
+        if (i == selectedFileIndex) display.fillRect(x, y + 6, 3, 24, GxEPD_BLACK);
 
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
         drawReaderIcon36(icon, x + 1, y + 0);
@@ -2340,68 +2333,6 @@ void handleModeLongPress() {
   REQUEST_FULL_REFRESH();
 }
 
-void handleModeDoubleClickBack() {
-  modeBackClickPending = false;
-
-  if (askContinueReading) {
-    // 继续阅读弹窗的双短按表示取消，返回当前目录。
-    confirmContinuePopup(true);
-    return;
-  }
-
-  if (showingChapters) {
-    showingChapters = false;
-    g_chapterListStartIndex = -1;
-    readerWaitingForScan = false;
-    REQUEST_FULL_REFRESH();
-    startAsyncScan();
-    Serial.println("[NAV] double MODE: chapter list -> reader");
-    return;
-  }
-
-  if (currentMode == READER) {
-    stopAsyncScan();
-    saveBookmark();
-    setCpuFrequencyMhz(160);
-    currentMode = FILE_LIST;
-    REQUEST_FULL_REFRESH();
-    Serial.println("[NAV] double MODE: reader -> containing folder");
-    return;
-  }
-
-  if (currentMode == FILE_LIST && currentPath != "/") {
-    stopAsyncScan();
-    if (currentPath == "@systemfolders") {
-      currentPath = "/";
-    } else {
-      int lastSlash = currentPath.lastIndexOf('/');
-      currentPath = (lastSlash <= 0) ? "/" : currentPath.substring(0, lastSlash);
-    }
-    selectedFileIndex = 0;
-    scanFilesInDirectory(currentPath);
-    REQUEST_FULL_REFRESH();
-    Serial.printf("[NAV] double MODE: parent folder -> %s; entries=%d\\n",
-                  currentPath.c_str(), fileCount);
-  }
-}
-
-void handleModeSingleClick() {
-  if (askContinueReading) {
-    confirmContinuePopup(false);
-    return;
-  }
-  // 阅读正文中的单短按不再执行返回；返回书架必须双短按。
-  if (currentMode == READER && !showingChapters) return;
-  // “..”是返回入口，禁止单短按触发，统一改为双短按返回父目录。
-  if (currentMode == FILE_LIST && fileCount > 0) {
-    String entry = fileList[selectedFileIndex];
-    int sep = entry.indexOf('|');
-    String name = (sep >= 0) ? entry.substring(0, sep) : entry;
-    if (name == "..") return;
-  }
-  handleKey('M');
-}
-
 void confirmContinuePopup(bool longPress) {
   suppressPopupModePress = true;
   askContinueReading = false;
@@ -2512,9 +2443,6 @@ void processKeyEvent(const KeyEvent &event) {
 
   if (heldMs < minPressMs) return;
 
-  // 方向键开始新的导航动作时，丢弃尚未完成的 MODE 单击候选，避免延迟误执行。
-  if (event.key != 0) modeBackClickPending = false;
-
   if (askContinueReading) {
     if (event.key == 1) {
       if ((unsigned long)(event.timeMs - lastPopupKeyTime) > 250) {
@@ -2532,79 +2460,41 @@ void processKeyEvent(const KeyEvent &event) {
           displayAskContinue();
         }
       }
-    } else if (heldMs < 800) {
-      if (modeBackClickPending &&
-          (uint32_t)(event.timeMs - modeBackClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
-        modeBackClickPending = false;
-        handleModeDoubleClickBack();
-      } else {
-        modeBackClickPending = true;
-        modeBackClickAt = event.timeMs;
-      }
     } else {
-      modeBackClickPending = false;
+      confirmContinuePopup(heldMs >= DISPLAY_MODE_LONG_PRESS_MS);
     }
     return;
   }
 
-  // 屏幕设置：左侧分类导航；MODE打开右侧细项弹窗/确认，长按保存更换。
+  // 屏幕设置恢复单次短按：短按执行当前项目操作，长按打开更换确认框。
   if (displaySettingsMode) {
     if (event.key == 0) {
-      if (heldMs >= 800) {
-        displayModeClickPending = false;
+      if (heldMs >= DISPLAY_MODE_LONG_PRESS_MS) {
         if (!displaySavePrompt) {
           displaySettingsPopup = 0;
           displaySavePrompt = true;
           displaySavePromptChoice = 0;
-          displaySavePromptClickPending = false;
           needRefresh = true;
         }
       } else if (displaySavePrompt) {
-        // 确认框：先暂存单击，等待双击窗口；第二次短按取消，超时则执行保存。
-        if (displaySavePromptClickPending &&
-            (uint32_t)(event.timeMs - displaySavePromptClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
-          displaySavePromptClickPending = false;
+        if (displaySavePromptChoice == 1) {
+          saveDisplaySettingsAndPrepareReplacement();
+        } else {
           displaySavePrompt = false;
           needRefresh = true;
-          Serial.println("[DISPLAY CFG] MODE double-click: cancelled replacement");
-        } else {
-          displaySavePromptClickPending = true;
-          displaySavePromptClickAt = event.timeMs;
-        }
-      } else if (displayModeClickPending &&
-                 (uint32_t)(event.timeMs - displayModeClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
-        displayModeClickPending = false;
-        if (displaySettingsPopup != 0) {
-          displaySettingsPopup = 0;
-          needRefresh = true;
-        } else {
-          displaySettingsMode = false;
-          needRefresh = true;
-          Serial.println("[DISPLAY CFG] MODE double-click: returned to shelf without saving");
         }
       } else {
-        displayModeClickPending = true;
-        displayModeClickAt = event.timeMs;
+        displaySettingsSingleClick();
       }
     } else if (event.key == 1 || event.key == 2) {
-      displayModeClickPending = false;
       moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
     }
     return;
   }
 
   if (event.key == 0) {
-    if (heldMs >= 800) {
-      modeBackClickPending = false;
-      handleModeLongPress();
-    } else if (modeBackClickPending &&
-               (uint32_t)(event.timeMs - modeBackClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
-      modeBackClickPending = false;
-      handleModeDoubleClickBack();
-    } else {
-      modeBackClickPending = true;
-      modeBackClickAt = event.timeMs;
-    }
+    if (heldMs >= DISPLAY_MODE_LONG_PRESS_MS) handleModeLongPress();
+    else handleKey('M');
     return;
   }
 
@@ -2707,21 +2597,6 @@ void handleKeys() {
   // 只有电平稳定达到消抖时间，才交给按键处理函数
   uint32_t now = millis();
   processStableKeyEdges(now);
-  if (displaySettingsMode && displaySavePrompt && displaySavePromptClickPending &&
-      (uint32_t)(now - displaySavePromptClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
-    displaySavePromptClickPending = false;
-    saveDisplaySettingsAndPrepareReplacement();
-  }
-  if (displaySettingsMode && !displaySavePrompt && displayModeClickPending &&
-      (uint32_t)(now - displayModeClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
-    displayModeClickPending = false;
-    displaySettingsSingleClick();
-  }
-  if (!displaySettingsMode && modeBackClickPending &&
-      (uint32_t)(now - modeBackClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
-    modeBackClickPending = false;
-    handleModeSingleClick();
-  }
   uint32_t edgeCountSnapshot;
   uint32_t modeEdges, upEdges, downEdges;
 
