@@ -3042,7 +3042,7 @@ void loop() {
   static uint32_t lastDiagHeartbeat = 0;
   if ((uint32_t)(millis() - lastDiagHeartbeat) >= 2000) {
     lastDiagHeartbeat = millis();
-    Serial.printf("[DIAG HEARTBEAT] ms=%lu mode=%d sd=%d files=%d selected=%d readerValid=%d file=%s size=%lu pos=%lu page=%d\\n",
+    Serial.printf("[DIAG HEARTBEAT] ms=%lu mode=%d sd=%d files=%d selected=%d readerValid=%d file=%s size=%lu pos=%lu page=%d\n",
                   (unsigned long)lastDiagHeartbeat, (int)currentMode,
                   sdCardAvailable ? 1 : 0, fileCount, selectedFileIndex,
                   (bool)txtFile ? 1 : 0, currentFileName.c_str(),
