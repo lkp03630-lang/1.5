@@ -1374,7 +1374,7 @@ void displayFileList() {
 
         u8g2Fonts.setFont(FONT_TINY);
         // 名称在图标右侧的文字区域垂直居中；单行与双行分别计算起始基线。
-        const int firstBaseline = (lineCount == 0) ? (y + 22) : (y + 13);
+        const int firstBaseline = (lineCount == 0) ? (y + 23) : (y + 16);
         for (int k = 0; k <= lineCount; ++k) {
           if (lines[k].length()) {
             u8g2Fonts.setCursor(textX, firstBaseline + k * 12);
@@ -1432,9 +1432,6 @@ static void displaySettingsSingleClick() {
         : (pendingDisplayRefresh == DISPLAY_REFRESH_FORCE_FULL ? 1 : 0);
     displayPopupScroll = 0;
     displaySettingsPopup = 2;
-  } else if (displaySettingsCategory == 3) {
-    displaySavePrompt = true;
-    displaySavePromptChoice = 0;
   }
   needRefresh = true;
 }
@@ -1723,20 +1720,34 @@ void saveDisplaySettingsAndPrepareReplacement() {
     displaySavePrompt=false; needRefresh=true; return;
   }
   Preferences cfg;
-  cfg.begin(DISPLAY_CONFIG_NAMESPACE,false);
-  cfg.putUChar("cfgver",DISPLAY_CONFIG_VERSION);
-  size_t pw=cfg.putUShort("panel",panelId);
-  size_t dw=cfg.putUShort("driver",driverId);
-  cfg.putUChar("model",pairToLegacyDisplayModel(panelId,driverId)); // legacy fallback
-  size_t rw=cfg.putUChar("refresh",pendingDisplayRefresh);
-  uint16_t sp=cfg.getUShort("panel",0xFFFF), sd=cfg.getUShort("driver",0xFFFF);
-  uint8_t sr=cfg.getUChar("refresh",0xFF);
+  if (!cfg.begin(DISPLAY_CONFIG_NAMESPACE, false)) {
+    Serial.println("[DISPLAY CFG] NVS open failed; settings were not saved");
+    displaySavePrompt = false;
+    needRefresh = true;
+    return;
+  }
+  size_t vw = cfg.putUChar("cfgver", DISPLAY_CONFIG_VERSION);
+  size_t pw = cfg.putUShort("panel", panelId);
+  size_t dw = cfg.putUShort("driver", driverId);
+  const uint8_t legacyModel = pairToLegacyDisplayModel(panelId, driverId);
+  size_t mw = cfg.putUChar("model", legacyModel); // legacy fallback
+  size_t rw = cfg.putUChar("refresh", pendingDisplayRefresh);
+  uint8_t sv = cfg.getUChar("cfgver", 0xFF);
+  uint16_t sp = cfg.getUShort("panel", 0xFFFF);
+  uint16_t sd = cfg.getUShort("driver", 0xFFFF);
+  uint8_t sm = cfg.getUChar("model", 0xFF);
+  uint8_t sr = cfg.getUChar("refresh", 0xFF);
   cfg.end();
-  Serial.printf("[DISPLAY CFG] panel=%04X(%uB) driver=%04X(%uB) refresh=%u(%uB) readback=%04X/%04X/%u\n",
-                panelId,(unsigned)pw,driverId,(unsigned)dw,pendingDisplayRefresh,(unsigned)rw,sp,sd,sr);
-  if(sp!=panelId||sd!=driverId||sr!=pendingDisplayRefresh) {
+  Serial.printf("[DISPLAY CFG] write=%u/%u/%u/%u/%uB readback=%u/%04X/%04X/%u/%u\n",
+                (unsigned)vw, (unsigned)pw, (unsigned)dw, (unsigned)mw, (unsigned)rw,
+                (unsigned)sv, sp, sd, (unsigned)sm, (unsigned)sr);
+  if (vw == 0 || pw == 0 || dw == 0 || mw == 0 || rw == 0 ||
+      sv != DISPLAY_CONFIG_VERSION || sp != panelId || sd != driverId ||
+      sm != legacyModel || sr != pendingDisplayRefresh) {
     Serial.println("[DISPLAY CFG] SAVE VERIFY FAILED; replacement cancelled");
-    displaySavePrompt=false; needRefresh=true; return;
+    displaySavePrompt = false;
+    needRefresh = true;
+    return;
   }
   Serial.println("[DISPLAY CFG] stable pair saved; showing panel replacement notice");
   showDisplayChangeNotice();
