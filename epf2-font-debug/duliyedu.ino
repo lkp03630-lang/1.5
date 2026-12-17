@@ -32,9 +32,10 @@
 // 三键统一消抖；短按不额外等待，长按与方向键连发由统一状态机判定。
 #define KEY_DEBOUNCE_MS 20
 #define KEY_LONG_PRESS_MS 550
-#define KEY_REPEAT_START_MS 450
-#define KEY_REPEAT_INITIAL_MS 180
-#define KEY_REPEAT_FAST_MS 100
+// 方向键先保留清晰的单击窗口；持续按住较久才进入低速连发。
+#define KEY_REPEAT_START_MS 700
+#define KEY_REPEAT_INITIAL_MS 260
+#define KEY_REPEAT_FAST_MS 180
 #define KEY_REPEAT_ACCEL_AFTER 3
 
 // ==================== 驱动与全局对象 ====================
@@ -2628,7 +2629,7 @@ void processKeyEvent(const KeyEvent &event) {
                     KEY_REPEAT_FAST_MS;
         }
         if (target > track->repeatCount)
-          keyTestRepeatCount[event.key] += target - track->repeatCount;
+          keyTestRepeatCount[event.key]++;
       }
       needRefresh = true;
     }
@@ -2685,29 +2686,8 @@ void processKeyEvent(const KeyEvent &event) {
     return;
   }
 
-  // 若电子纸刷新阻塞了主循环，释放边沿仍补齐这次长按期间应执行的连发次数。
-  // 正常运行时 handleKeys() 已经执行过的次数由 repeatCount 记录，不会重复补发。
-  if (heldMs >= KEY_REPEAT_START_MS) {
-    const uint32_t repeatElapsed = heldMs - KEY_REPEAT_START_MS;
-    uint32_t target = 1;
-    if (repeatElapsed <= KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER) {
-      target += repeatElapsed / KEY_REPEAT_INITIAL_MS;
-    } else {
-      target += KEY_REPEAT_ACCEL_AFTER;
-      target += (repeatElapsed - KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER) /
-                KEY_REPEAT_FAST_MS;
-    }
-    if (target > 100) target = 100;
-    if (target > track->repeatCount) {
-      const uint16_t extra = (uint16_t)(target - track->repeatCount);
-      if (displaySettingsMode) {
-        for (uint16_t n = 0; n < extra; ++n)
-          moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
-      } else {
-        applyDirectionalRepeat(event.key, extra);
-      }
-    }
-  }
+  // 连发只在按住期间由 handleKeys() 按节奏执行。
+  // 松开时绝不补发刷新阻塞期间错过的次数，避免一次释放后连续翻页。
   track->repeatCount = 0;
 }
 
@@ -2822,15 +2802,13 @@ void handleKeys() {
       }
       if (target > 100) target = 100;
       if (target > track->repeatCount) {
-        const uint16_t extra = (uint16_t)(target - track->repeatCount);
+        // 刷新期间错过的节拍只跳过，不集中补发，避免连续翻页/刷新。
         if (keyTestMode) {
-          // 只累计数据；松开时统一刷新诊断页，避免按住期间反复刷新电子纸。
-          keyTestRepeatCount[key] += extra;
+          keyTestRepeatCount[key]++;
         } else if (displaySettingsMode) {
-          for (uint16_t n = 0; n < extra; ++n)
-            moveDisplaySettingsSelection(key == 1 ? -1 : 1);
+          moveDisplaySettingsSelection(key == 1 ? -1 : 1);
         } else {
-          applyDirectionalRepeat(key, extra);
+          applyDirectionalRepeat(key, 1);
         }
         track->repeatCount = (uint16_t)target;
       }
