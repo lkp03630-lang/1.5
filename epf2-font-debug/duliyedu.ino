@@ -2458,12 +2458,11 @@ void confirmContinuePopup(bool longPress) {
 void applyChapterHoldRepeat(uint8_t key, uint16_t repeatCount) {
   if (!showingChapters || chapterTotal <= 0 || repeatCount == 0) return;
   if (repeatCount > 100) repeatCount = 100;
+  const int step = repeatCount % chapterTotal;
   if (key == 1) {
-    selectedChapterIndex -= repeatCount;
-    if (selectedChapterIndex < 0) selectedChapterIndex = 0;
+    selectedChapterIndex = (selectedChapterIndex + chapterTotal - step) % chapterTotal;
   } else {
-    selectedChapterIndex += repeatCount;
-    if (selectedChapterIndex >= chapterTotal) selectedChapterIndex = chapterTotal - 1;
+    selectedChapterIndex = (selectedChapterIndex + step) % chapterTotal;
   }
   g_chapterListStartIndex = -1;
   REQUEST_FULL_REFRESH();
@@ -2875,10 +2874,11 @@ void applyDirectionalRepeat(uint8_t key, uint16_t repeatCount) {
   }
   if (currentMode == FILE_LIST) {
     if (fileCount <= 0) return;
+    const int step = repeatCount % fileCount;
     if (key == 1) {
-      selectedFileIndex = max(0, (int)selectedFileIndex - (int)repeatCount);
+      selectedFileIndex = (selectedFileIndex + fileCount - step) % fileCount;
     } else {
-      selectedFileIndex = min(fileCount - 1, (int)selectedFileIndex + (int)repeatCount);
+      selectedFileIndex = (selectedFileIndex + step) % fileCount;
     }
     needRefresh = true;
     return;
