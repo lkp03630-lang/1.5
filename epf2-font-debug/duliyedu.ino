@@ -297,6 +297,8 @@ int winStart = 0, winCount = 0;
 int chapterCount = 0, chapterTotal = 0;
 int selectedChapterIndex = 0;
 bool showingChapters = false;
+// 当前阅读页是否没有绘制出任何正文行；空白页长按 MODE 应允许直接退回书架。
+bool readerContentEmpty = false;
 int g_chapterListStartIndex = -1;
 bool g_cachePartial = false;
 
@@ -1647,6 +1649,7 @@ void saveDisplaySettingsAndPrepareReplacement() {
   showDisplayChangeNotice();
 }
 void displayReaderContent() {
+  readerContentEmpty = false;
   if (!sdCardAvailable) {
     Serial.println("[READER FILE ERROR] SD card is not available");
     return;
@@ -1878,6 +1881,7 @@ void displayReaderContent() {
     }
 
     if (drawnLines == 0) {
+      readerContentEmpty = true;
       Serial.printf("[READER EMPTY] file=%s size=%lu page=%d pos=%lu available=%d scan=%d lines=%ld\\n",
                     currentFileName.c_str(), (unsigned long)txtFile.size(),
                     currentPage + 1, (unsigned long)txtFile.position(),
@@ -2314,6 +2318,22 @@ void handleModeLongPress() {
     REQUEST_FULL_REFRESH();
     startAsyncScan();
   } else if (currentMode == READER) {
+    // 空白阅读页没有可供定位的章节；长按 MODE 在此状态直接返回书架，
+    // 避免用户被带入章节目录后仍无法退出空白页。
+    if (readerContentEmpty || !txtFile) {
+      stopAsyncScan();
+      showingChapters = false;
+      readerWaitingForScan = false;
+      askContinueReading = false;
+      currentMode = FILE_LIST;
+      setCpuFrequencyMhz(160);
+      currentPath = "/";
+      selectedFileIndex = 0;
+      scanFilesInDirectory(currentPath);
+      REQUEST_FULL_REFRESH();
+      Serial.println("[NAV] long-press from empty reader; returned to root shelf");
+      return;
+    }
     int currentChapter = 0;
     for (int i = 0; i < chapterTotal; i++) {
       if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
