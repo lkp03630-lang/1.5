@@ -44,20 +44,16 @@ int partialRefreshCount = 0;
 // GPIO8 is the DevKitM-1 addressable RGB LED. A dedicated task makes the
 // activity indication a short pulse even while the display driver waits for BUSY.
 static TaskHandle_t workLedPulseTaskHandle = nullptr;
-static void clearWorkLed() {
-  rgbLedWrite(8, 0, 0, 0);
-  pinMode(8, OUTPUT);
-  digitalWrite(8, LOW);
-  delayMicroseconds(100);
-  pinMode(8, INPUT);
-}
 static void workLedPulseTask(void *parameter) {
   (void)parameter;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     rgbLedWrite(8, 18, 0, 0);
     vTaskDelay(pdMS_TO_TICKS(55));
-    clearWorkLed();
+    rgbLedWrite(8, 0, 0, 0);
+    // Coalesce notifications received during the active pulse. One display
+    // refresh produces one brief indication, not a chain of back-to-back pulses.
+    (void)ulTaskNotifyTake(pdTRUE, 0);
   }
 }
 static void pulseWorkLed() {
@@ -736,7 +732,7 @@ void enterSleep() {
   // Stop the pulse task before sending the final OFF frame. Otherwise a
   // queued notification could turn the RGB LED back on during sleep entry.
   if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
-  clearWorkLed(); // WS2812 RGB indicator: force DIN low after the OFF frame
+  rgbLedWrite(8, 0, 0, 0); // WS2812 RGB indicator: final OFF frame
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
@@ -2659,7 +2655,7 @@ void setup() {
   delay(100);
 
   // Clear any retained WS2812 color left by a previous firmware image.
-  clearWorkLed();
+  rgbLedWrite(8, 0, 0, 0);
   const BaseType_t ledTaskCreated = xTaskCreate(
       workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
       &workLedPulseTaskHandle);
