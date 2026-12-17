@@ -344,6 +344,9 @@ int winStart = 0, winCount = 0;
 int chapterCount = 0, chapterTotal = 0;
 int selectedChapterIndex = 0;
 bool showingChapters = false;
+bool readingMenuMode = false;
+uint8_t readingMenuSelected = 0;
+String readingMenuMessage;
 // 当前阅读页是否没有绘制出任何正文行；空白页仍可通过 MODE 长按返回书架。
 bool readerContentEmpty = false;
 int g_chapterListStartIndex = -1;
@@ -530,6 +533,7 @@ void displayReaderContent();
 void displayChapterList();
 void displayAskContinue();
 void displayKeyTest();
+void displayReaderMenu();
 void applyDirectionalRepeat(uint8_t key, uint16_t repeatCount);
 void shortModePress();
 void handleUpKey();
@@ -2002,6 +2006,33 @@ void displayChapterList() {
   waitRefresh();
 }
 
+void displayReaderMenu() {
+  const int w = display.width();
+  const int h = display.height();
+  const char* options[4] = {"章节目录", "保存书签", "返回书架", "继续阅读"};
+  beginDisplayRefresh();
+  display.firstPage();
+  do {
+    display.fillScreen(GxEPD_WHITE);
+    u8g2Fonts.begin(display);
+    u8g2Fonts.setFont(FONT_MAIN);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    const char* title = "阅读菜单";
+    drawMainText(title, (w - measureMainText(title)) / 2, 19);
+    display.drawFastHLine(5, 26, w - 10, GxEPD_BLACK);
+    for (uint8_t i = 0; i < 4; ++i) {
+      String label = String(i == readingMenuSelected ? "> " : "  ") + options[i];
+      drawMainText(label.c_str(), 18, 47 + i * 18);
+    }
+    u8g2Fonts.setFont(FONT_TINY);
+    if (readingMenuMessage.length())
+      drawMainText(readingMenuMessage.c_str(), 8, h - 24);
+    drawMainText("UP/DOWN选择 M短按确认 M长按返回", 8, h - 7);
+  } while (display.nextPage());
+  endDisplayRefresh();
+}
+
 void displayKeyTest() {
   const int w = display.width();
   const int h = display.height();
@@ -2353,6 +2384,9 @@ void openSelectedFile() {
   asyncScanComplete = false;
   readerWaitingForScan = false;
   showingChapters = false;
+  readingMenuMode = false;
+  readingMenuSelected = 0;
+  readingMenuMessage = "";
 
   currentPage = 0;
   readerJumpOffset = -1;
@@ -2402,7 +2436,11 @@ void handleModeLongPress() {
   }
 
   if (currentMode == READER) {
-    if (showingChapters) {
+    if (readingMenuMode) {
+      readingMenuMode = false;
+      readingMenuMessage = "";
+      REQUEST_FULL_REFRESH();
+    } else if (showingChapters) {
       showingChapters = false;
       g_chapterListStartIndex = -1;
       REQUEST_FULL_REFRESH();
@@ -2410,6 +2448,7 @@ void handleModeLongPress() {
       stopAsyncScan();
       saveBookmark();
       showingChapters = false;
+      readingMenuMode = false;
       currentMode = FILE_LIST;
       REQUEST_FULL_REFRESH();
     }
@@ -2824,18 +2863,49 @@ void shortModePress() {
     return;
   }
   if (currentMode == READER) {
-    if (!showingChapters) {
-      int currentChapter = 0;
-      for (int i = 0; i < chapterTotal; ++i) {
-        if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
-        else break;
+    if (readingMenuMode) {
+      switch (readingMenuSelected) {
+        case 0: {
+          int currentChapter = 0;
+          for (int i = 0; i < chapterTotal; ++i) {
+            if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
+            else break;
+          }
+          selectedChapterIndex = currentChapter;
+          g_chapterListStartIndex = -1;
+          readingMenuMode = false;
+          readingMenuMessage = "";
+          showingChapters = true;
+          REQUEST_FULL_REFRESH();
+          break;
+        }
+        case 1:
+          saveBookmark();
+          readingMenuMessage = "书签已保存";
+          REQUEST_FULL_REFRESH();
+          break;
+        case 2:
+          readingMenuMode = false;
+          readingMenuMessage = "";
+          stopAsyncScan();
+          saveBookmark();
+          showingChapters = false;
+          currentMode = FILE_LIST;
+          REQUEST_FULL_REFRESH();
+          break;
+        default:
+          readingMenuMode = false;
+          readingMenuMessage = "";
+          REQUEST_FULL_REFRESH();
+          break;
       }
-      selectedChapterIndex = currentChapter;
-      g_chapterListStartIndex = -1;
-      showingChapters = true;
-      REQUEST_FULL_REFRESH();
-    } else {
+    } else if (showingChapters) {
       handleKey('M');
+    } else {
+      readingMenuSelected = 0;
+      readingMenuMessage = "";
+      readingMenuMode = true;
+      REQUEST_FULL_REFRESH();
     }
   }
 }
@@ -2844,6 +2914,14 @@ void handleKey(char k) {
   if (keyTestMode) return;
   if (displaySettingsMode) {
     // 设置页按键统一由 processKeyEvent() 处理，避免普通导航逻辑介入。
+    return;
+  }
+
+  if (readingMenuMode) {
+    if (k == 'U') readingMenuSelected = (readingMenuSelected + 3) % 4;
+    else if (k == 'D') readingMenuSelected = (readingMenuSelected + 1) % 4;
+    else if (k == 'M') shortModePress();
+    REQUEST_FULL_REFRESH();
     return;
   }
 
@@ -2889,6 +2967,12 @@ void handleKey(char k) {
 void applyDirectionalRepeat(uint8_t key, uint16_t repeatCount) {
   if (repeatCount == 0) return;
   if (repeatCount > 100) repeatCount = 100;
+  if (readingMenuMode) {
+    const uint8_t step = repeatCount % 4;
+    readingMenuSelected = (uint8_t)((readingMenuSelected + (key == 1 ? 4 - step : step)) % 4);
+    needRefresh = true;
+    return;
+  }
   if (showingChapters) {
     applyChapterHoldRepeat(key, repeatCount);
     return;
@@ -2958,7 +3042,8 @@ void updateDisplay() {
         else displayFileList();
         break;
       case READER:
-        if (showingChapters) displayChapterList();
+        if (readingMenuMode) displayReaderMenu();
+        else if (showingChapters) displayChapterList();
         else displayReaderContent();
         break;
     }
