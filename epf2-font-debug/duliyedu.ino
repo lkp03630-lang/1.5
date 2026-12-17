@@ -44,7 +44,23 @@ U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences prefs;
 int partialRefreshCount = 0;
 
-// Preserve the original DevKitM GPIO8 idle configuration.
+// GPIO8 is the DevKitM-1 addressable RGB LED. Keep the pulse on a
+// dedicated task so the main loop and key-event processing are never blocked.
+static TaskHandle_t workLedPulseTaskHandle = nullptr;
+static void workLedPulseTask(void *parameter) {
+  (void)parameter;
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    rgbLedWrite(8, 18, 0, 0);
+    vTaskDelay(pdMS_TO_TICKS(55));
+    rgbLedWrite(8, 0, 0, 0);
+    // Coalesce refresh notifications received during this pulse.
+    (void)ulTaskNotifyTake(pdTRUE, 0);
+  }
+}
+static void pulseWorkLed() {
+  if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
+}
 
 // ==================== 模式与字体 ====================
 enum Mode { FILE_LIST,
@@ -736,9 +752,9 @@ void enterSleep() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
 
-  // Match the original DevKitM GPIO8 state before deep sleep.
-  pinMode(8, OUTPUT);
-  digitalWrite(8, HIGH);
+  // Stop the pulse task before sending the final OFF frame for deep sleep.
+  if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
+  rgbLedWrite(8, 0, 0, 0);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
@@ -1253,10 +1269,10 @@ void displayFileList() {
   const int cols = 2;
   const int rows = 3;
   const int marginX = 8;
-  // 顶部起点略上移，行距增加2px，给三行图标留出更均匀的纵向间隔。
+  // 上下行位置由 rowH 控制，左右列间距仍由 gapX 单独控制。
   const int startY = 26;
   const int gapX = 8;
-  const int rowH = (h - startY - 3) / rows + 2;
+  const int rowH = (h - startY - 3) / rows;
   const int cellW = (w - marginX * 2 - gapX) / cols;
   const int maxDisplay = cols * rows;
 
@@ -2797,6 +2813,8 @@ void handleDownKey() {
 void updateDisplay() {
   if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
+    // Brief activity indication; never hold the RGB LED on during e-paper BUSY.
+    pulseWorkLed();
     switch (currentMode) {
       case FILE_LIST:
         if (displaySettingsMode) displayDisplaySettings();
@@ -2815,9 +2833,15 @@ void setup() {
   Serial.begin(115200);
   delay(100);
 
-  // Match the original DevKitM GPIO8 idle configuration.
-  pinMode(8, OUTPUT);
-  digitalWrite(8, HIGH);
+  // Clear any retained WS2812 color and start the non-blocking activity pulse task.
+  rgbLedWrite(8, 0, 0, 0);
+  const BaseType_t ledTaskCreated = xTaskCreate(
+      workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
+      &workLedPulseTaskHandle);
+  if (ledTaskCreated != pdPASS) {
+    workLedPulseTaskHandle = nullptr;
+    Serial.println("[LED] pulse task creation failed; indicator stays off");
+  }
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
