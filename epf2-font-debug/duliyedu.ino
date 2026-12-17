@@ -1358,7 +1358,7 @@ void displayFileList() {
             u8g2Fonts.print(lines[k]);
           }
         }
-        // 不绘制项目底部分隔线，避免首个文件夹下方出现孤立短横线。
+        // 书架项目之间不绘制底部分隔线，保持两列图标区域干净。
       }
     }
   } while (display.nextPage());
