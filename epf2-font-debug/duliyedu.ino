@@ -1793,10 +1793,16 @@ void saveDisplaySettingsAndPrepareReplacement() {
 void displayReaderContent() {
   readerContentEmpty = false;
   if (!sdCardAvailable) {
-    Serial.println("[READER FILE ERROR] SD card is not available");
+    // Treat an unavailable SD card as an unrecoverable reader page so the
+    // MODE long-press escape path remains available instead of trapping the UI.
+    readerContentEmpty = true;
+    Serial.printf("[READER FILE ERROR] SD unavailable path=%s page=%d\\n",
+                  currentFileName.c_str(), currentPage + 1);
     return;
   }
   if (!txtFile) {
+    // A failed/lost File handle must also activate the reader escape path.
+    readerContentEmpty = true;
     Serial.printf("[READER FILE ERROR] invalid file handle path=%s page=%d\\n",
                   currentFileName.c_str(), currentPage + 1);
     return;
