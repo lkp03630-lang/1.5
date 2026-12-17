@@ -1769,7 +1769,7 @@ void displayReaderContent() {
     String percentStr = asyncScanRunning ? "~" + String(percent) + "%" : String(percent) + "%";
     u8g2Fonts.setFont(FONT_TINY);
     int pw = u8g2Fonts.getUTF8Width(percentStr.c_str());
-    u8g2Fonts.setCursor(w - pw - 1, h - 1);
+    u8g2Fonts.setCursor(w - pw - 1, h - 3);
     u8g2Fonts.print(percentStr);
   } while (display.nextPage());
 
