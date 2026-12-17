@@ -53,10 +53,10 @@ jobs:
 
       - name: Prepare Arduino IDE source package
         run: |
-          mkdir -p /tmp/arduino-source
-          cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/
-          cp epf2-font-debug/*.h /tmp/arduino-source/
-          cp epf2-font-debug/*.cpp /tmp/arduino-source/
+          mkdir -p /tmp/arduino-source/duliyedu
+          cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/duliyedu/
+          cp epf2-font-debug/*.h /tmp/arduino-source/duliyedu/
+          cp epf2-font-debug/*.cpp /tmp/arduino-source/duliyedu/
           printf '%s\\n' \
             'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
             '' \
@@ -76,13 +76,13 @@ jobs:
             '' \
             '本包只含编译所需主程序、本地头文件和源文件；不含测试文本、字体源 ZIP、历史 BIN 和构建缓存。' \
             'EPF2 字体不是编译依赖；运行时按项目说明放入 SD 卡 /fonts/ 目录。' \
-            > /tmp/arduino-source/编译说明.txt
+            > /tmp/arduino-source/duliyedu/编译说明.txt
 
       - name: Upload Arduino IDE source package
         uses: actions/upload-artifact@v4
         with:
           name: ESP32C3-Reader-ArduinoIDE-Source
-          path: /tmp/arduino-source/*
+          path: /tmp/arduino-source/duliyedu/
           if-no-files-found: error
           retention-days: 30
 
