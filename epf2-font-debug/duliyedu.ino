@@ -2065,15 +2065,31 @@ static void loadSdEpaperCompatibility() {
   Serial.printf("[EPAPER SD] accepted %u external relation(s)\n", accepted);
 }
 
+// 先挂载 SD 并读取可选的屏幕兼容关系表；此阶段不打开长期驻留的字体文件。
+static bool mountSDCardForRegistry() {
+  pinMode(SD_CS, OUTPUT);
+  digitalWrite(SD_CS, HIGH);
+  delay(50);
+  if (!SD.begin(SD_CS)) {
+    sdCardAvailable = false;
+    return false;
+  }
+  sdCardAvailable = true;
+  loadSdEpaperCompatibility();
+  return true;
+}
+
+// 电子纸驱动完成 SPI 初始化后再挂载 SD，并打开 EPF2 字体文件。
 void initSDCard() {
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
   delay(50);
   if (SD.begin(SD_CS)) {
     sdCardAvailable = true;
-    loadSdEpaperCompatibility();
     wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf");
     if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf");
+  } else {
+    sdCardAvailable = false;
   }
 }
 
@@ -2789,9 +2805,10 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(KEY_UP), onUpKeyChange, CHANGE);
   attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
 
-  // SD must be mounted before resolving a persisted external panel ID.
+  // SD compatibility records are read before resolving a persisted external panel ID.
+  // Do not open the long-lived EPF2 font handle until after the display driver initializes SPI.
   SPI.begin(EPD_SCK, EPD_MISO, EPD_MOSI, EPD_CS);
-  initSDCard();
+  mountSDCardForRegistry();
 
   uint8_t displayModel = DISPLAY_DEFAULT_MODEL;
   uint8_t displayRefresh = DISPLAY_DEFAULT_REFRESH;
@@ -2840,6 +2857,12 @@ void setup() {
                 display.profileName(), display.refreshMode());
   display.init(115200, true, 10, false);
   display.setRotation(1);
+
+  // GxEPD2 may reconfigure the shared SPI bus during init. Re-mount SD afterward
+  // so book files, chapter indexes, and the persistent EPF2 file handle use the final bus setup.
+  SD.end();
+  sdCardAvailable = false;
+  initSDCard();
 
   prefs.begin("reading", false);
   int nvsVer = prefs.getInt("nvs_ver", 0);
