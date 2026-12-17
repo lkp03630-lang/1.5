@@ -799,6 +799,74 @@ String resolveChapterCachePath(const String &filePath) {
   return newPath;
 }
 
+// 首次升级时清除旧章节索引与阅读进度；绝不触碰 TXT/EPUB 等书籍文件。
+// cleanver 写入 NVS，保证清理只执行一次。
+static String cacheEntryPath(const String &dirPath, String name) {
+  name.trim();
+  if (name.startsWith(dirPath + "/")) return name;
+  while (name.startsWith("/")) name.remove(0, 1);
+  return dirPath == "/" ? "/" + name : dirPath + "/" + name;
+}
+
+void clearOldReadingDataOnce() {
+  prefs.begin("reading", false);
+  int cleanVersion = prefs.getInt("cleanver", 0);
+  prefs.end();
+  if (cleanVersion >= 1) return;
+
+  if (sdCardAvailable) {
+    // 删除旧版根目录 /.cache_*.ch 索引。
+    File root = SD.open("/");
+    if (root) {
+      while (true) {
+        File entry = root.openNextFile();
+        if (!entry) break;
+        String name = entry.name();
+        bool isDir = entry.isDirectory();
+        entry.close();
+        String fullPath = cacheEntryPath("/", name);
+        if (!isDir && fullPath.startsWith("/.cache") && fullPath.endsWith(".ch")) {
+          if (SD.remove(fullPath))
+            Serial.printf("[CACHE RESET] removed %s\\n", fullPath.c_str());
+          else
+            Serial.printf("[CACHE RESET] failed %s\\n", fullPath.c_str());
+        }
+      }
+      root.close();
+    }
+
+    // 删除统一目录 /index/ 下的章节索引文件。
+    File indexDir = SD.open("/index");
+    if (indexDir && indexDir.isDirectory()) {
+      while (true) {
+        File entry = indexDir.openNextFile();
+        if (!entry) break;
+        String name = entry.name();
+        bool isDir = entry.isDirectory();
+        entry.close();
+        String fullPath = cacheEntryPath("/index", name);
+        if (!isDir && fullPath.endsWith(".ch")) {
+          if (SD.remove(fullPath))
+            Serial.printf("[CACHE RESET] removed %s\\n", fullPath.c_str());
+          else
+            Serial.printf("[CACHE RESET] failed %s\\n", fullPath.c_str());
+        }
+      }
+      indexDir.close();
+    } else if (indexDir) {
+      indexDir.close();
+    }
+  }
+
+  // 同时清除 SD 书签与 NVS 回退书签，旧页码不再参与恢复。
+  clearBookmark();
+
+  prefs.begin("reading", false);
+  prefs.putInt("cleanver", 1);
+  prefs.end();
+  Serial.println("[READING RESET] old chapter indexes and bookmarks cleared once");
+}
+
 void writeScanHeader(File &f, bool complete) {
   if (!f) return;
   char header[180];
@@ -2946,7 +3014,6 @@ void setup() {
   display.init(115200, true, 10, false);
   display.setRotation(1);
 
-  migrateBookmarkToSD();
   prefs.begin("reading", false);
   int nvsVer = prefs.getInt("nvs_ver", 0);
   if (nvsVer < 2) {
@@ -2954,6 +3021,9 @@ void setup() {
     prefs.putInt("nvs_ver", 2);
   }
   prefs.end();
+
+  // 清理旧缓存/书签后从 TXT 原文重新扫描，不再迁移旧阅读进度。
+  clearOldReadingDataOnce();
 
   scanFilesInDirectory(currentPath);
   REQUEST_FULL_REFRESH();
