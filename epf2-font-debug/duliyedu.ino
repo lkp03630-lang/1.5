@@ -216,7 +216,7 @@ enum EReaderIcon16 : uint8_t {
 };
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
-static void drawReaderIcon30(uint8_t icon, int16_t x, int16_t y) {
+static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
   const uint16_t c = GxEPD_BLACK;
   #define ICON_SCALE(v) (((v) * 3 + 1) / 2)
   // 36×36 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
@@ -1364,8 +1364,8 @@ void displayDisplaySettings() {
     }
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
 
-    // 右侧始终显示当前分类摘要；只有具体细项才进入弹窗。
-    u8g2Fonts.setFont(FONT_TINY);
+    // 右侧始终显示当前分类摘要；提高标题字号，操作提示仍保留小字。
+    u8g2Fonts.setFont(FONT_SMALL);
     if (displaySettingsCategory == 0) {
       const int colGap = 8;
       const int colW = (w - rightX - 5 - colGap) / 2;
