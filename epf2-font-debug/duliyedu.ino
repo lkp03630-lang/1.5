@@ -1325,8 +1325,8 @@ void displayFileList() {
         }
 
         // 选中态仅用短黑色标记，不绘制方框/卡片边框。
-        // 选中标记改为小方点，避免首个文件夹图标旁出现像残留线段的竖条。
-        if (i == selectedFileIndex) display.fillRect(x, y + 12, 4, 4, GxEPD_BLACK);
+        // 选中项使用原有竖向黑色标记；底部短横线属于下方的项目分隔线，不在此处绘制。
+        if (i == selectedFileIndex) display.fillRect(x, y + 3, 3, 24, GxEPD_BLACK);
 
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
         drawReaderIcon36(icon, x + 1, y + 0);
@@ -1358,9 +1358,7 @@ void displayFileList() {
             u8g2Fonts.print(lines[k]);
           }
         }
-        // 每个项目之间只用淡化的短分隔线，避免形成方框视觉。
-        if (row < rows - 1 && row * cols + col < endIndex - startIndex - cols)
-          display.drawFastHLine(x + 5, y + rowH - 1, cellW - 10, GxEPD_BLACK);
+        // 不绘制项目底部分隔线，避免首个文件夹下方出现孤立短横线。
       }
     }
   } while (display.nextPage());
