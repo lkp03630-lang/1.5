@@ -2555,7 +2555,8 @@ void stageKeyEvent(const KeyEvent &event) {
 
   PendingKeyEdge &pending = pendingKeyEdges[event.key];
   const uint32_t debounceMs =
-    (event.key == 0) ? MODE_DEBOUNCE_MS : OTHER_KEY_DEBOUNCE_MS;
+    (event.key == 0) ? MODE_DEBOUNCE_MS :
+    (event.key == 1) ? UP_DEBOUNCE_MS : DOWN_DEBOUNCE_MS;
 
   if (!pending.valid) {
     pending.event = event;
