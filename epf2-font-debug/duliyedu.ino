@@ -1155,7 +1155,7 @@ void displayFileList() {
       }
     }
     titleStr = safeTruncate(titleStr, 150);
-    drawMainText(titleStr.c_str(), 6, 18);
+    drawMainText(titleStr.c_str(), 6, 15);
 
     u8g2Fonts.setFont(FONT_TINY);
     const String tip = "长按MODE返回";
