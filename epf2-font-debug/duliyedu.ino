@@ -2242,13 +2242,6 @@ void openSelectedFile() {
   if (displayName == "..") {
     // 父目录返回统一由 MODE 双短按处理，单击该条目不改变目录层级。
     return;
-    stopAsyncScan();
-    if (currentPath == "/") return;
-    int lastSlash = currentPath.lastIndexOf('/');
-    currentPath = (lastSlash <= 0) ? "/" : currentPath.substring(0, lastSlash);
-    scanFilesInDirectory(currentPath);
-    REQUEST_FULL_REFRESH();
-    return;
   }
   stopAsyncScan();
   // 系统文件夹可能尚未由固件创建（例如首次放入字体前），进入时按需创建。
