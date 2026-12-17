@@ -1610,7 +1610,15 @@ void saveDisplaySettingsAndPrepareReplacement() {
   showDisplayChangeNotice();
 }
 void displayReaderContent() {
-  if (!txtFile || !sdCardAvailable) return;
+  if (!sdCardAvailable) {
+    Serial.println("[READER FILE ERROR] SD card is not available");
+    return;
+  }
+  if (!txtFile) {
+    Serial.printf("[READER FILE ERROR] invalid file handle path=%s page=%d\\n",
+                  currentFileName.c_str(), currentPage + 1);
+    return;
+  }
 
   // Also guard completed-cache opens, where no background scan will run to
   // correct an out-of-range bookmark.
@@ -1745,6 +1753,30 @@ void displayReaderContent() {
     int logicLineNum = 0;
     bool isBodyMode = (isBodyFromJump || isBodyFromChapterIndex);
     int loopCounter = 0;
+
+    // A cached offset may pass its heading check but still fail on the actual
+    // read pass (for example after an SD I/O error). Fall back to a linear
+    // read from the beginning instead of rendering an empty page.
+    bool pageSeekOk = true;
+    if (jumpPos >= 0) {
+      pageSeekOk = txtFile.seek((uint32_t)jumpPos);
+      if (!pageSeekOk) {
+        Serial.printf("[READER SEEK] chapter offset failed=%d page=%d; fallback to linear read\\n",
+                      jumpPos, currentPage + 1);
+        jumpPos = -1;
+        skipScreenLines = currentPage * linesPerPage;
+        isBodyFromJump = false;
+        isBodyFromChapterIndex = false;
+        isBodyMode = false;
+        logicLineNum = 0;
+        skipBOM(txtFile);
+      }
+    } else {
+      skipBOM(txtFile);
+    }
+    if (!pageSeekOk) {
+      // The failed seek fallback above has already positioned the file at 0.
+    }
 
     while (txtFile.available() && drawnLines < linesPerPage) {
       loopCounter++;
@@ -2176,8 +2208,25 @@ void openSelectedFile() {
 
   if (txtFile) txtFile.close();
   txtFile = file;
+  // Verify the retained reader handle independently of the temporary SD.open()
+  // handle. A failed copy/seek must not leave the UI in a blank reader screen.
+  bool readerFileReady = (bool)txtFile && !txtFile.isDirectory() &&
+                         txtFile.size() == openedSize && txtFile.seek(0);
+  int firstByte = -1;
+  if (readerFileReady && openedSize > 0) {
+    firstByte = txtFile.read();
+    readerFileReady = firstByte >= 0 && txtFile.seek(0);
+  }
+  if (!readerFileReady) {
+    Serial.printf("[OPEN VERIFY] reader handle invalid path=%s openedSize=%lu handleSize=%lu firstByte=%d\\n",
+                  fullPath.c_str(), (unsigned long)openedSize,
+                  (unsigned long)txtFile.size(), firstByte);
+    txtFile.close();
+    REQUEST_FULL_REFRESH();
+    return;
+  }
   currentFileName = fullPath;
-  Serial.printf("[OPEN] reader selected path=%s size=%lu\\n",
+  Serial.printf("[OPEN] reader selected path=%s size=%lu verified=1\\n",
                 currentFileName.c_str(), (unsigned long)txtFile.size());
   winCount = 0;
   winStart = 0;
