@@ -315,7 +315,7 @@ static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
 static uint8_t classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
   if (displayName == "..") return READER_ICON_BACK;
   if (fullPath == "@systemfolders") return READER_ICON_BOOKSHELF;
-  if (fullPath == "@displaycfg") return READER_ICON_SETTINGS;
+  if (fullPath == "@displaycfg" || fullPath == "@keytest") return READER_ICON_SETTINGS;
   if (fullPath == "/fonts") return READER_ICON_FONT;
   if (fullPath == "/index") return READER_ICON_CHAPTERS;
   if (fullPath == "/system") return READER_ICON_BOOKMARK;
@@ -1310,7 +1310,7 @@ void displayFileList() {
     drawMainText(titleStr.c_str(), 6, 15);
 
     u8g2Fonts.setFont(FONT_TINY);
-    const String tip = (currentPath == "/") ? "短按M打开" : "短按M返回";
+    const String tip = (currentPath == "/") ? "M短按打开 长按功能" : "M短按打开/上级 长按返回";
     u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
     u8g2Fonts.print(tip);
     display.drawFastHLine(0, 22, w, GxEPD_BLACK);
