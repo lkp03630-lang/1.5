@@ -215,7 +215,7 @@ static void drawReaderIcon30(uint8_t icon, int16_t x, int16_t y) {
   // 30×30 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
   switch (icon) {
     case READER_ICON_BOOK:
-      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(2), 20, 20, 2, c);
+      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(2), ICON_SCALE(20), ICON_SCALE(20), ICON_SCALE(2), c);
       display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(3), x + ICON_SCALE(12), y + ICON_SCALE(20), c);
       display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(6), x + ICON_SCALE(10), y + ICON_SCALE(7), c);
       display.drawLine(x + ICON_SCALE(14), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(6), c);
@@ -226,51 +226,51 @@ static void drawReaderIcon30(uint8_t icon, int16_t x, int16_t y) {
       display.drawLine(x + ICON_SCALE(2), y + ICON_SCALE(7), x + ICON_SCALE(9), y + ICON_SCALE(7), c);
       display.drawLine(x + ICON_SCALE(9), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(10), c);
       display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(10), x + ICON_SCALE(22), y + ICON_SCALE(10), c);
-      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(9), 20, 13, 2, c);
+      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(9), ICON_SCALE(20), ICON_SCALE(13), ICON_SCALE(2), c);
       break;
     case READER_ICON_BOOKSHELF:
-      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(21), 22, c);
-      display.drawRoundRect(x + ICON_SCALE(3), y + ICON_SCALE(7), 5, 14, 1, c);
-      display.drawRoundRect(x + ICON_SCALE(9), y + ICON_SCALE(3), 6, 18, 1, c);
-      display.drawRoundRect(x + ICON_SCALE(16), y + ICON_SCALE(8), 5, 13, 1, c);
+      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(21), ICON_SCALE(22), c);
+      display.drawRoundRect(x + ICON_SCALE(3), y + ICON_SCALE(7), ICON_SCALE(5), ICON_SCALE(14), ICON_SCALE(1), c);
+      display.drawRoundRect(x + ICON_SCALE(9), y + ICON_SCALE(3), ICON_SCALE(6), ICON_SCALE(18), ICON_SCALE(1), c);
+      display.drawRoundRect(x + ICON_SCALE(16), y + ICON_SCALE(8), ICON_SCALE(5), ICON_SCALE(13), ICON_SCALE(1), c);
       break;
     case READER_ICON_SETTINGS:
       display.drawCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), 7, c);
       display.fillCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), 2, c);
-      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(1), 4, c);
-      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(19), 4, c);
-      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(11), 4, c);
-      display.drawFastHLine(x + ICON_SCALE(19), y + ICON_SCALE(11), 4, c);
+      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(1), ICON_SCALE(4), c);
+      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(19), ICON_SCALE(4), c);
+      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(11), ICON_SCALE(4), c);
+      display.drawFastHLine(x + ICON_SCALE(19), y + ICON_SCALE(11), ICON_SCALE(4), c);
       display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(4), x + ICON_SCALE(7), y + ICON_SCALE(7), c);
       display.drawLine(x + ICON_SCALE(17), y + ICON_SCALE(17), x + ICON_SCALE(20), y + ICON_SCALE(20), c);
       display.drawLine(x + ICON_SCALE(17), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(4), c);
       display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(20), x + ICON_SCALE(7), y + ICON_SCALE(17), c);
       break;
     case READER_ICON_DISPLAY:
-      display.drawRoundRect(x + ICON_SCALE(1), y + ICON_SCALE(3), 22, 15, 2, c);
-      display.drawFastVLine(x + ICON_SCALE(12), y + ICON_SCALE(18), 4, c);
-      display.drawFastHLine(x + ICON_SCALE(7), y + ICON_SCALE(22), 11, c);
-      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(8), 14, c);
+      display.drawRoundRect(x + ICON_SCALE(1), y + ICON_SCALE(3), ICON_SCALE(22), ICON_SCALE(15), ICON_SCALE(2), c);
+      display.drawFastVLine(x + ICON_SCALE(12), y + ICON_SCALE(18), ICON_SCALE(4), c);
+      display.drawFastHLine(x + ICON_SCALE(7), y + ICON_SCALE(22), ICON_SCALE(11), c);
+      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(8), ICON_SCALE(14), c);
       break;
     case READER_ICON_FONT:
       display.drawLine(x + ICON_SCALE(3), y + ICON_SCALE(21), x + ICON_SCALE(10), y + ICON_SCALE(3), c);
       display.drawLine(x + ICON_SCALE(10), y + ICON_SCALE(3), x + ICON_SCALE(17), y + ICON_SCALE(21), c);
-      display.drawFastHLine(x + ICON_SCALE(6), y + ICON_SCALE(14), 9, c);
+      display.drawFastHLine(x + ICON_SCALE(6), y + ICON_SCALE(14), ICON_SCALE(9), c);
       display.drawLine(x + ICON_SCALE(16), y + ICON_SCALE(13), x + ICON_SCALE(21), y + ICON_SCALE(21), c);
       break;
     case READER_ICON_CHAPTERS:
       for (int8_t row = 0; row < 3; ++row) {
-        display.fillRect(x + ICON_SCALE(2), y + ICON_SCALE(4) + row * 7, 4, 4, c);
-        display.drawFastHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * 7, 12, c);
+        display.fillRect(x + ICON_SCALE(2), y + ICON_SCALE(4) + row * 7, ICON_SCALE(4), ICON_SCALE(4), c);
+        display.drawFastHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * 7, ICON_SCALE(12), c);
       }
       break;
     case READER_ICON_BOOKMARK:
-      display.drawRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(2), 16, 20, 2, c);
+      display.drawRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(2), ICON_SCALE(16), ICON_SCALE(20), ICON_SCALE(2), c);
       display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(21), x + ICON_SCALE(12), y + ICON_SCALE(15), c);
       display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(15), x + ICON_SCALE(20), y + ICON_SCALE(21), c);
       break;
     case READER_ICON_BACK:
-      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(7), 16, c);
+      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(7), ICON_SCALE(16), c);
       display.drawLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(2), c);
       display.drawLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(12), c);
       display.drawLine(x + ICON_SCALE(20), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(19), c);
