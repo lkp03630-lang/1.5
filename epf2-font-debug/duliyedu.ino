@@ -1693,6 +1693,29 @@ void displayReaderContent() {
     }
   }
 
+  // Chapter-cache offsets are only trustworthy when they still point to
+  // a chapter heading in the current text file. Files can be replaced while
+  // keeping the same byte size, so size-only cache validation is insufficient.
+  if (jumpPos >= 0) {
+    const uint32_t savedPosition = txtFile.position();
+    bool validJump = txtFile.seek((uint32_t)jumpPos);
+    String probeLine;
+    if (validJump) {
+      probeLine = txtFile.readStringUntil('\n');
+      probeLine.replace("\r", "");
+      validJump = isChapterTitleLine(probeLine);
+    }
+    txtFile.seek(savedPosition);
+    if (!validJump) {
+      Serial.printf("[READER INDEX] stale chapter offset=%d page=%d; fallback to linear read\n",
+                    jumpPos, currentPage + 1);
+      jumpPos = -1;
+      skipScreenLines = currentPage * linesPerPage;
+      isBodyFromJump = false;
+      isBodyFromChapterIndex = false;
+    }
+  }
+
   Serial.printf(
     "[READER PAGE] page=%d chapterRefresh=%d isBodyFromJump=%d isBodyFromChapterIndex=%d\n",
     currentPage + 1,
