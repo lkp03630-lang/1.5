@@ -2603,7 +2603,7 @@ void processKeyEvent(const KeyEvent &event) {
       else needRefresh = true;
     } else {
       if (heldMs >= KEY_REPEAT_START_MS) {
-        const repeatElapsed = heldMs - KEY_REPEAT_START_MS;
+        const uint32_t repeatElapsed = heldMs - KEY_REPEAT_START_MS;
         uint32_t target = 1;
         if (repeatElapsed <= KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER)
           target += repeatElapsed / KEY_REPEAT_INITIAL_MS;
