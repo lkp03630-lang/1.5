@@ -1838,7 +1838,11 @@ void scanFilesInDirectory(String path) {
       String name = entry.name();
       name.trim();
       if (name.startsWith("/")) name = name.substring(1);
-      if (name.startsWith(".") ||
+      // Windows creates this metadata directory on removable media; it is not user content.
+      const bool isOsMetadataDir = entry.isDirectory() &&
+          (name.equalsIgnoreCase("System Volume Information") ||
+           name.equalsIgnoreCase("$RECYCLE.BIN"));
+      if (isOsMetadataDir || name.startsWith(".") ||
           (path == "/" && entry.isDirectory() && isInternalRootDirectory(name))) {
         entry.close();
         continue;
