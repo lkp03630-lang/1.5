@@ -725,7 +725,9 @@ void enterSleep() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
 
-  // Match the original uploaded firmware's GPIO state before deep sleep.
+  // Stop the pulse task before sending the final OFF frame. Otherwise a
+  // queued notification could turn the RGB LED back on during sleep entry.
+  if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
   rgbLedWrite(8, 0, 0, 0); // WS2812 RGB indicator: idle/off
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
