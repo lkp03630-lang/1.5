@@ -1756,6 +1756,11 @@ void displayReaderContent() {
     }
 
     if (drawnLines == 0) {
+      Serial.printf("[READER EMPTY] file=%s size=%lu page=%d pos=%lu available=%d scan=%d lines=%ld\\n",
+                    currentFileName.c_str(), (unsigned long)txtFile.size(),
+                    currentPage + 1, (unsigned long)txtFile.position(),
+                    txtFile.available(), asyncScanRunning ? 1 : 0,
+                    (long)asyncScanScreenLines);
       drawMainText("到底了，请按UP键返回", 10, 30);
     }
 
@@ -2035,6 +2040,9 @@ void openSelectedFile() {
   int sep = entry.indexOf('|');
   String displayName = (sep != -1) ? entry.substring(0, sep) : entry;
   String fullPath = (sep != -1) ? entry.substring(sep + 1) : "";
+  Serial.printf("[OPEN] selected=%d count=%d path=%s name=%s target=%s\\n",
+                selectedFileIndex, fileCount, currentPath.c_str(),
+                displayName.c_str(), fullPath.c_str());
 
   if (fullPath == "@systemfolders") {
     currentPath = "@systemfolders";
@@ -2085,19 +2093,35 @@ void openSelectedFile() {
   if (currentPath == "@systemfolders" && !SD.exists(fullPath)) {
     if (!SD.mkdir(fullPath)) return;
   }
-  File file = SD.open(fullPath);
-  if (!file) return;
-  if (file.isDirectory()) {
+  File file = SD.open(fullPath, FILE_READ);
+  if (!file) {
+    Serial.printf("[OPEN] SD.open FAILED path=%s exists=%d\\n",
+                  fullPath.c_str(), SD.exists(fullPath) ? 1 : 0);
+    return;
+  }
+  const bool openedAsDirectory = file.isDirectory();
+  const size_t openedSize = file.size();
+  Serial.printf("[OPEN] opened path=%s name=%s directory=%d size=%lu\\n",
+                fullPath.c_str(), file.name(), openedAsDirectory ? 1 : 0,
+                (unsigned long)openedSize);
+  if (openedAsDirectory) {
     file.close();
     currentPath = fullPath;
     scanFilesInDirectory(currentPath);
+    Serial.printf("[OPEN] directory scan path=%s entries=%d\\n",
+                  currentPath.c_str(), fileCount);
     REQUEST_FULL_REFRESH();
     return;
+  }
+  if (openedSize == 0) {
+    Serial.printf("[OPEN] EMPTY FILE path=%s\\n", fullPath.c_str());
   }
 
   if (txtFile) txtFile.close();
   txtFile = file;
   currentFileName = fullPath;
+  Serial.printf("[OPEN] reader selected path=%s size=%lu\\n",
+                currentFileName.c_str(), (unsigned long)txtFile.size());
   winCount = 0;
   winStart = 0;
   sparseCount = 0;
