@@ -178,8 +178,8 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
   }
   const uint8_t stride = (g.width + 7) / 8;
   const int16_t left = cursorX + g.bx;
-  // EPF2 stores bitmap_top = -U8g2 yOffset; convert back to baseline-relative top.
-  const int16_t top = baseline - g.by;
+  // EPF2 by is the glyph's baseline-relative vertical offset; include glyph height.
+  const int16_t top = baseline - g.height + g.by;
   for (uint16_t y = 0; y < g.height; ++y) {
     uint16_t x = 0;
     while (x < g.width) {
