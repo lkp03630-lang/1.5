@@ -57,7 +57,7 @@ jobs:
           cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.h /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-source/duliyedu/
-          printf '%s\\n' \
+          printf '%s\n' \
             'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
             '' \
             '解压后先进入 duliyedu 文件夹。' \
