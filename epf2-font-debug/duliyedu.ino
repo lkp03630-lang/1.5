@@ -1206,7 +1206,7 @@ void displayFileList() {
         if (i == selectedFileIndex) display.fillRect(x, y + 3, 3, 24, GxEPD_BLACK);
 
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
-        drawReaderIcon30(icon, x + 1, y + 0);
+        drawReaderIcon36(icon, x + 1, y + 0);
 
         const int textX = x + 50;
         const int maxW = cellW - 54;
