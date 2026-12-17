@@ -1269,10 +1269,10 @@ void displayFileList() {
   const int cols = 2;
   const int rows = 3;
   const int marginX = 8;
-  // 上下行位置由 rowH 控制，左右列间距仍由 gapX 单独控制。
-  const int startY = 26;
+  // 只增加上下行间距；保持首行靠近原位置，左右列间距不变。
+  const int startY = 25;
   const int gapX = 8;
-  const int rowH = (h - startY - 3) / rows;
+  const int rowH = (h - startY - 3) / rows + 1;
   const int cellW = (w - marginX * 2 - gapX) / cols;
   const int maxDisplay = cols * rows;
 
