@@ -1116,6 +1116,17 @@ void scanBookBatch() {
     winCount = 0;
     winStart = 0;
     loadSparseIndex();
+
+    // A saved bookmark can point past the end if the text file was replaced,
+    // shortened, or its line wrapping changed. Never leave the reader on a
+    // page that cannot contain text.
+    if (currentMode == READER && !showingChapters && currentPage >= totalPages) {
+      Serial.printf("[READER CLAMP] requestedPage=%d totalPages=%d file=%s\n",
+                    currentPage + 1, totalPages, currentFileName.c_str());
+      currentPage = totalPages - 1;
+      readerWaitingForScan = false;
+      needRefresh = true;
+    }
     if (showingChapters) needRefresh = true;
   }
 }
@@ -1600,6 +1611,14 @@ void saveDisplaySettingsAndPrepareReplacement() {
 }
 void displayReaderContent() {
   if (!txtFile || !sdCardAvailable) return;
+
+  // Also guard completed-cache opens, where no background scan will run to
+  // correct an out-of-range bookmark.
+  if (asyncScanComplete && totalPages > 0 && currentPage >= totalPages) {
+    Serial.printf("[READER CLAMP] cachedPage=%d totalPages=%d file=%s\n",
+                  currentPage + 1, totalPages, currentFileName.c_str());
+    currentPage = totalPages - 1;
+  }
 
   int w = display.width();
   int h = display.height();
@@ -2647,6 +2666,9 @@ void handleUpKey() {
 
 void handleDownKey() {
   if (currentMode == READER && !showingChapters) {
+    if (asyncScanComplete && totalPages > 0 && currentPage >= totalPages - 1) {
+      return;
+    }
     currentPage++;
     needRefresh = true;
     return;
