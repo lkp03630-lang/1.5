@@ -11,6 +11,8 @@
 #include <driver/gpio.h>
 #include <esp_sleep.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <stdlib.h>
 
 // ==================== 硬件引脚 ====================
@@ -41,10 +43,22 @@ int partialRefreshCount = 0;
 
 // GPIO8 is the DevKitM-1 addressable RGB LED. Keep the indicator pulse
 // synchronous and deterministic: no background task or queued notifications.
+// GPIO8 is the DevKitM-1 addressable RGB LED. Keep the pulse on a
+// dedicated task so the main loop and key-event processing are never blocked.
+static TaskHandle_t workLedPulseTaskHandle = nullptr;
+static void workLedPulseTask(void *parameter) {
+  (void)parameter;
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    rgbLedWrite(8, 18, 0, 0);
+    vTaskDelay(pdMS_TO_TICKS(55));
+    rgbLedWrite(8, 0, 0, 0);
+    // Coalesce refresh notifications received during this pulse.
+    (void)ulTaskNotifyTake(pdTRUE, 0);
+  }
+}
 static void pulseWorkLed() {
-  rgbLedWrite(8, 18, 0, 0);
-  delay(55);
-  rgbLedWrite(8, 0, 0, 0);
+  if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
 }
 
 // ==================== 模式与字体 ====================
@@ -716,7 +730,8 @@ void enterSleep() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
 
-  // Send a final OFF frame before deep sleep.
+  // Stop the pulse task before sending the final OFF frame for deep sleep.
+  if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
   rgbLedWrite(8, 0, 0, 0);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
@@ -2669,6 +2684,13 @@ void setup() {
 
   // Clear any retained WS2812 color left by a previous firmware image.
   rgbLedWrite(8, 0, 0, 0);
+  const BaseType_t ledTaskCreated = xTaskCreate(
+      workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
+      &workLedPulseTaskHandle);
+  if (ledTaskCreated != pdPASS) {
+    workLedPulseTaskHandle = nullptr;
+    Serial.println("[LED] pulse task creation failed; indicator stays off");
+  }
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
