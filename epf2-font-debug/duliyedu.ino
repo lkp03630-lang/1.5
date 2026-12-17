@@ -952,7 +952,14 @@ void startAsyncScan() {
 
   if (!SD.exists(cachePath) || asyncScanFileSize <= 0) {
     File src0 = SD.open(currentFileName, FILE_READ);
-    if (!src0) return;
+    if (!src0) {
+      Serial.printf("[SCAN START] initial source open failed path=%s; fall back to first page\\n",
+                    currentFileName.c_str());
+      currentPage = 0;
+      readerWaitingForScan = false;
+      needRefresh = true;
+      return;
+    }
     asyncScanFileSize = src0.size();
     src0.close();
     asyncScanChapterCount = 0;
@@ -969,7 +976,14 @@ void startAsyncScan() {
     sparseCount = 0;
     if (SD.exists(cachePath)) SD.remove(cachePath);
     File create = SD.open(cachePath, FILE_WRITE);
-    if (!create) return;
+    if (!create) {
+      Serial.printf("[SCAN START] cache create failed path=%s; fall back to first page\\n",
+                    cachePath.c_str());
+      currentPage = 0;
+      readerWaitingForScan = false;
+      needRefresh = true;
+      return;
+    }
     writeScanHeader(create, false);
     create.close();
   }
@@ -1062,7 +1076,12 @@ void processScannedLine(String line, int32_t lineStartPos) {
 void scanBookBatch() {
   if (!asyncScanRunning) return;
   if (!asyncScanFile || !asyncScanCacheFile) {
+    Serial.printf("[SCAN] active handle lost file=%s page=%d; fall back to first page\\n",
+                  currentFileName.c_str(), currentPage + 1);
     stopAsyncScan();
+    currentPage = 0;
+    readerWaitingForScan = false;
+    needRefresh = true;
     return;
   }
 
