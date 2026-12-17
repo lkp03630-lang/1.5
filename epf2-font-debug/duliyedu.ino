@@ -975,16 +975,52 @@ void startAsyncScan() {
   }
 
   asyncScanCacheFile = SD.open(cachePath, "r+");
-  if (!asyncScanCacheFile) return;
-  asyncScanCacheFile.seek(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
+  if (!asyncScanCacheFile) {
+    Serial.printf("[SCAN START] cache open failed path=%s; fall back to first page\n",
+                  cachePath.c_str());
+    currentPage = 0;
+    readerWaitingForScan = false;
+    needRefresh = true;
+    return;
+  }
+  const uint32_t cacheAppendPos =
+      (uint32_t)(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
+  if (!asyncScanCacheFile.seek(cacheAppendPos)) {
+    Serial.printf("[SCAN START] cache seek failed path=%s offset=%lu; fall back to first page\n",
+                  cachePath.c_str(), (unsigned long)cacheAppendPos);
+    asyncScanCacheFile.close();
+    currentPage = 0;
+    readerWaitingForScan = false;
+    needRefresh = true;
+    return;
+  }
 
   asyncScanFile = SD.open(currentFileName, FILE_READ);
   if (!asyncScanFile) {
+    Serial.printf("[SCAN START] source open failed path=%s; fall back to first page\n",
+                  currentFileName.c_str());
     asyncScanCacheFile.close();
+    currentPage = 0;
+    readerWaitingForScan = false;
+    needRefresh = true;
     return;
   }
-  if (asyncScanFilePos <= 0) skipBOM(asyncScanFile);
-  else asyncScanFile.seek(asyncScanFilePos);
+  bool sourceSeekOk = true;
+  if (asyncScanFilePos <= 0) {
+    skipBOM(asyncScanFile);
+  } else {
+    sourceSeekOk = asyncScanFile.seek(asyncScanFilePos);
+  }
+  if (!sourceSeekOk) {
+    Serial.printf("[SCAN START] source seek failed path=%s offset=%lu; fall back to first page\n",
+                  currentFileName.c_str(), (unsigned long)asyncScanFilePos);
+    asyncScanFile.close();
+    asyncScanCacheFile.close();
+    currentPage = 0;
+    readerWaitingForScan = false;
+    needRefresh = true;
+    return;
+  }
   asyncScanLineBuffer = "";
   asyncScanLineBuffer.reserve(256);
   asyncScanCheckpointBatches = 0;
