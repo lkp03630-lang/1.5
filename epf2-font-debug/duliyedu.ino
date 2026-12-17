@@ -41,31 +41,7 @@ U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences prefs;
 int partialRefreshCount = 0;
 
-// GPIO8 is the DevKitM-1 addressable RGB LED. Keep the pulse on a
-// dedicated task so the main loop and key-event processing are never blocked.
-static TaskHandle_t workLedPulseTaskHandle = nullptr;
-static void clearWorkLed() {
-  // Send the WS2812 OFF frame, then hold DIN low so the last color is not retained.
-  rgbLedWrite(8, 0, 0, 0);
-  pinMode(8, OUTPUT);
-  digitalWrite(8, LOW);
-  delayMicroseconds(100);
-  pinMode(8, INPUT);
-}
-static void workLedPulseTask(void *parameter) {
-  (void)parameter;
-  for (;;) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    rgbLedWrite(8, 18, 0, 0);
-    vTaskDelay(pdMS_TO_TICKS(55));
-    clearWorkLed();
-    // Coalesce refresh notifications received during this pulse.
-    (void)ulTaskNotifyTake(pdTRUE, 0);
-  }
-}
-static void pulseWorkLed() {
-  if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
-}
+// Preserve the original DevKitM GPIO8 idle configuration.
 
 // ==================== 模式与字体 ====================
 enum Mode { FILE_LIST,
@@ -736,9 +712,9 @@ void enterSleep() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
 
-  // Stop the pulse task before sending the final OFF frame for deep sleep.
-  if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
-  clearWorkLed();
+  // Match the original DevKitM GPIO8 state before deep sleep.
+  pinMode(8, OUTPUT);
+  digitalWrite(8, HIGH);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
@@ -2757,9 +2733,6 @@ void handleDownKey() {
 void updateDisplay() {
   if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
-    // Emit a short activity pulse; do not keep the RGB LED lit for the full
-    // multi-second e-paper refresh interval.
-    pulseWorkLed();
     switch (currentMode) {
       case FILE_LIST:
         if (displaySettingsMode) displayDisplaySettings();
@@ -2778,15 +2751,9 @@ void setup() {
   Serial.begin(115200);
   delay(100);
 
-  // Clear any retained WS2812 color left by a previous firmware image.
-  clearWorkLed();
-  const BaseType_t ledTaskCreated = xTaskCreate(
-      workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
-      &workLedPulseTaskHandle);
-  if (ledTaskCreated != pdPASS) {
-    workLedPulseTaskHandle = nullptr;
-    Serial.println("[LED] pulse task creation failed; indicator stays off");
-  }
+  // Match the original DevKitM GPIO8 idle configuration.
+  pinMode(8, OUTPUT);
+  digitalWrite(8, HIGH);
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
