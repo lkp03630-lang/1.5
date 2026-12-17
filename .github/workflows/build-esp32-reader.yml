@@ -51,17 +51,17 @@ jobs:
           mkdir -p /tmp/arduino-output
           arduino-cli compile --fqbn esp32:esp32:esp32c3:PartitionScheme=huge_app --warnings all --output-dir /tmp/arduino-output /tmp/arduino-build/duliyedu
 
-      - name: Package Arduino IDE source
+      - name: Prepare Arduino IDE source package
         run: |
-          mkdir -p /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/duliyedu
-          cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/duliyedu/
-          cp epf2-font-debug/*.h /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/duliyedu/
-          cp epf2-font-debug/*.cpp /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/duliyedu/
-          printf '%s\n' \
+          mkdir -p /tmp/arduino-source
+          cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/
+          cp epf2-font-debug/*.h /tmp/arduino-source/
+          cp epf2-font-debug/*.cpp /tmp/arduino-source/
+          printf '%s\\n' \
             'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
             '' \
-            '目录结构：duliyedu/duliyedu.ino、*.h、*.cpp' \
-            '请在 Arduino IDE 中打开 duliyedu/duliyedu.ino，不要移动同目录头文件和源文件。' \
+            '解压后本目录直接包含 duliyedu.ino、*.h、*.cpp。' \
+            '请在 Arduino IDE 中打开 duliyedu.ino，不要移动同目录头文件和源文件。' \
             '' \
             '开发板：ESP32C3 Dev Module' \
             'Arduino ESP32 Core：3.3.12' \
@@ -76,15 +76,13 @@ jobs:
             '' \
             '本包只含编译所需主程序、本地头文件和源文件；不含测试文本、字体源 ZIP、历史 BIN 和构建缓存。' \
             'EPF2 字体不是编译依赖；运行时按项目说明放入 SD 卡 /fonts/ 目录。' \
-            > /tmp/arduino-source/ESP32C3_Reader_ArduinoIDE/编译说明.txt
-          cd /tmp/arduino-source
-          zip -qr /tmp/ESP32C3_Reader_ArduinoIDE_Source.zip ESP32C3_Reader_ArduinoIDE
+            > /tmp/arduino-source/编译说明.txt
 
       - name: Upload Arduino IDE source package
         uses: actions/upload-artifact@v4
         with:
           name: ESP32C3-Reader-ArduinoIDE-Source
-          path: /tmp/ESP32C3_Reader_ArduinoIDE_Source.zip
+          path: /tmp/arduino-source/*
           if-no-files-found: error
           retention-days: 30
 
