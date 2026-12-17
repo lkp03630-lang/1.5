@@ -29,14 +29,13 @@
 #define KEY_UP 12
 #define KEY_DOWN 0
 
-// MODE 单独消抖；方向键略微提高消抖和最短按压时间，过滤刷新积压时的抖动边沿。
-// MODE/UP轻触响应窗口缩短；DOWN维持原有窗口，单独处理三键消抖。
-#define MODE_DEBOUNCE_MS 18
-#define UP_DEBOUNCE_MS 18
-#define DOWN_DEBOUNCE_MS 25
-#define MODE_MIN_PRESS_MS 20
-#define UP_MIN_PRESS_MS 18
-#define DOWN_MIN_PRESS_MS 25
+// 三键统一消抖；短按不额外等待，长按与方向键连发由统一状态机判定。
+#define KEY_DEBOUNCE_MS 20
+#define KEY_LONG_PRESS_MS 550
+#define KEY_REPEAT_START_MS 450
+#define KEY_REPEAT_INITIAL_MS 180
+#define KEY_REPEAT_FAST_MS 100
+#define KEY_REPEAT_ACCEL_AFTER 3
 
 // ==================== 驱动与全局对象 ====================
 DisplayAdapter display;
@@ -101,6 +100,12 @@ String fileList[MAX_FILES + 2];
 int fileCount = 0;
 int selectedFileIndex = 0;
 bool displaySettingsMode = false;
+bool keyTestMode = false;
+uint32_t keyTestPressCount[3] = {0, 0, 0};
+uint32_t keyTestRepeatCount[3] = {0, 0, 0};
+uint8_t keyTestLastKey = 0xFF;
+uint32_t keyTestLastHeldMs = 0;
+bool keyTestLastLong = false;
 uint8_t displaySettingsCategory = 0; // 左侧分类：型号、刷新、信息、更换
 uint8_t displaySettingsPopup = 0; // 0=无弹窗，1=屏幕/驱动选择，2=刷新方式
 uint8_t displayPopupSelected = 0;
@@ -402,7 +407,7 @@ struct PendingKeyEdge {
 };
 
 PendingKeyEdge pendingKeyEdges[3] = {};
-static const uint32_t DISPLAY_MODE_LONG_PRESS_MS = 800;
+static const uint32_t DISPLAY_MODE_LONG_PRESS_MS = KEY_LONG_PRESS_MS;
 
 static unsigned long lastPopupKeyTime = 0;
 // 继续阅读弹窗确认后，屏蔽刷新期间残留的 MODE 操作
@@ -523,6 +528,8 @@ void displayFileList();
 void displayReaderContent();
 void displayChapterList();
 void displayAskContinue();
+void displayKeyTest();
+void applyDirectionalRepeat(uint8_t key, uint16_t repeatCount);
 void shortModePress();
 void handleUpKey();
 void handleDownKey();
@@ -1431,7 +1438,7 @@ static void displaySettingsSingleClick() {
 
 static void moveDisplaySettingsSelection(int direction) {
   if (displaySavePrompt) {
-    displaySavePromptChoice = (displaySavePromptChoice + 2 + (direction < 0 ? 1 : 1)) % 2;
+    displaySavePromptChoice = (uint8_t)((displaySavePromptChoice + 2 + (direction < 0 ? 1 : 1)) % 2);
     needRefresh = true;
     return;
   }
@@ -1985,13 +1992,46 @@ void displayChapterList() {
       }
     }
     u8g2Fonts.setFont(FONT_TINY);
-    const char* chapterBackHint = "短按M两次返回正文";
+    const char* chapterBackHint = "短按M选章节 长按M返回";
     u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(chapterBackHint) - 6,
                         display.height() - 3);
     u8g2Fonts.print(chapterBackHint);
   } while (display.nextPage());
   endDisplayRefresh();
   waitRefresh();
+}
+
+void displayKeyTest() {
+  const int w = display.width();
+  const int h = display.height();
+  beginDisplayRefresh();
+  display.firstPage();
+  do {
+    display.fillScreen(GxEPD_WHITE);
+    u8g2Fonts.begin(display);
+    u8g2Fonts.setFont(FONT_MAIN);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    const char* title = "按键测试";
+    drawMainText(title, (w - measureMainText(title)) / 2, 18);
+    display.drawFastHLine(4, 25, w - 8, GxEPD_BLACK);
+    const char* names[3] = {"M", "UP", "DOWN"};
+    for (uint8_t i = 0; i < 3; ++i) {
+      const int y = 45 + i * 20;
+      String line = String(names[i]) + " 触发:" + String(keyTestPressCount[i]) +
+                    " 连发:" + String(keyTestRepeatCount[i]) +
+                    " GPIO:" + String(digitalRead(i == 0 ? KEY_MODE : (i == 1 ? KEY_UP : KEY_DOWN)));
+      drawMainText(line.c_str(), 8, y);
+    }
+    u8g2Fonts.setFont(FONT_TINY);
+    String last = keyTestLastKey <= 2
+      ? String("最近：") + names[keyTestLastKey] + (keyTestLastLong ? " 长按 " : " 短按 ") +
+        String(keyTestLastHeldMs) + "ms"
+      : String("最近：暂无");
+    drawMainText(last.c_str(), 8, h - 23);
+    drawMainText("M短按记录  M长按退出", 8, h - 7);
+  } while (display.nextPage());
+  endDisplayRefresh();
 }
 
 void displayAskContinue() {
@@ -2035,7 +2075,7 @@ void displayAskContinue() {
     drawMainText(continueLabel, x0, optY);
     drawMainText(homeLabel, x1, optY);
 
-    char tipStr[] = "短按M两次取消";
+    char tipStr[] = "UP/DOWN选择 短按M确认";
     int tipW = u8g2Fonts.getUTF8Width(tipStr);
     u8g2Fonts.setCursor((w - tipW) / 2, cardY + cardH - 8);
     u8g2Fonts.print(tipStr);
@@ -2164,7 +2204,8 @@ void scanFilesInDirectory(String path) {
       {"字体文件夹/", "/fonts"},
       {"章节索引/", "/index"},
       {"阅读记录/", "/system"},
-      {"屏幕配置/", "/epaper"}
+      {"屏幕配置/", "/epaper"},
+      {"按键测试", "@keytest"}
     };
     for (uint8_t i = 0; i < sizeof(folders) / sizeof(folders[0]) &&
                          fileCount < MAX_FILES; ++i) {
@@ -2224,6 +2265,17 @@ void openSelectedFile() {
     return;
   }
 
+  if (fullPath == "@keytest") {
+    keyTestMode = true;
+    keyTestPressCount[0] = keyTestPressCount[1] = keyTestPressCount[2] = 0;
+    keyTestRepeatCount[0] = keyTestRepeatCount[1] = keyTestRepeatCount[2] = 0;
+    keyTestLastKey = 0xFF;
+    keyTestLastHeldMs = 0;
+    keyTestLastLong = false;
+    REQUEST_FULL_REFRESH();
+    return;
+  }
+
   if (fullPath == "@displaycfg") {
     Preferences cfg;
     cfg.begin(DISPLAY_CONFIG_NAMESPACE, true);
@@ -2252,7 +2304,13 @@ void openSelectedFile() {
   }
 
   if (displayName == "..") {
-    // 父目录返回统一由 MODE 双短按处理，单击该条目不改变目录层级。
+    if (currentPath == "@systemfolders") currentPath = "/";
+    else {
+      int slash = currentPath.lastIndexOf('/');
+      currentPath = (slash <= 0) ? "/" : currentPath.substring(0, slash);
+    }
+    scanFilesInDirectory(currentPath);
+    REQUEST_FULL_REFRESH();
     return;
   }
   stopAsyncScan();
@@ -2324,18 +2382,50 @@ void openSelectedFile() {
 }
 
 void handleModeLongPress() {
-  // 长按 MODE 只用于从正文进入章节目录；任何“返回上一层”均由双短按执行。
-  if (currentMode != READER || showingChapters || readerContentEmpty || !txtFile) return;
-
-  int currentChapter = 0;
-  for (int i = 0; i < chapterTotal; i++) {
-    if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
-    else break;
+  if (keyTestMode) {
+    keyTestMode = false;
+    currentPath = "@systemfolders";
+    scanFilesInDirectory(currentPath);
+    REQUEST_FULL_REFRESH();
+    return;
   }
-  selectedChapterIndex = currentChapter;
-  g_chapterListStartIndex = -1;
-  showingChapters = true;
-  REQUEST_FULL_REFRESH();
+
+  if (displaySettingsMode) {
+    if (!displaySavePrompt) {
+      displaySettingsPopup = 0;
+      displaySavePrompt = true;
+      displaySavePromptChoice = 0;
+      REQUEST_FULL_REFRESH();
+    }
+    return;
+  }
+
+  if (currentMode == READER) {
+    if (showingChapters) {
+      showingChapters = false;
+      g_chapterListStartIndex = -1;
+      REQUEST_FULL_REFRESH();
+    } else {
+      stopAsyncScan();
+      saveBookmark();
+      showingChapters = false;
+      currentMode = FILE_LIST;
+      REQUEST_FULL_REFRESH();
+    }
+    return;
+  }
+
+  if (currentMode == FILE_LIST) {
+    if (currentPath != "/") {
+      int slash = currentPath.lastIndexOf('/');
+      currentPath = (slash <= 0) ? "/" : currentPath.substring(0, slash);
+      scanFilesInDirectory(currentPath);
+    } else {
+      currentPath = "@systemfolders";
+      scanFilesInDirectory(currentPath);
+    }
+    REQUEST_FULL_REFRESH();
+  }
 }
 
 void confirmContinuePopup(bool longPress) {
@@ -2381,7 +2471,7 @@ void applyChapterHoldRepeat(uint8_t key, uint16_t repeatCount) {
 
 
 void processKeyEvent(const KeyEvent &event) {
-  if (displayChangeNotice) return; // 保存成功后的提示画面保持不变，等待用户断电更换屏幕后重新上电
+  if (displayChangeNotice) return;
   uint8_t keyIndex = event.key;
   if (keyIndex > 2) return;
 
@@ -2407,11 +2497,8 @@ void processKeyEvent(const KeyEvent &event) {
 
   if (event.level == (track->down ? LOW : HIGH)) return;
 
-  const uint32_t debounceMs =
-    (event.key == 0) ? MODE_DEBOUNCE_MS :
-    (event.key == 1) ? UP_DEBOUNCE_MS : DOWN_DEBOUNCE_MS;
-
-  if (track->lastEdgeAt != 0 && (uint32_t)(event.timeMs - track->lastEdgeAt) < debounceMs) return;
+  if (track->lastEdgeAt != 0 &&
+      (uint32_t)(event.timeMs - track->lastEdgeAt) < KEY_DEBOUNCE_MS) return;
 
   track->lastEdgeAt = event.timeMs;
 
@@ -2434,6 +2521,21 @@ void processKeyEvent(const KeyEvent &event) {
     }
 
     if (askContinueReading) popupStartTime = event.timeMs;
+
+    // 方向键在稳定按下后立即执行一次，不必等松开；后续长按连发由 handleKeys() 负责。
+    if (!askContinueReading && event.key != 0) {
+      if (keyTestMode) {
+        keyTestPressCount[event.key]++;
+        keyTestLastKey = event.key;
+        keyTestLastHeldMs = 0;
+        keyTestLastLong = false;
+        needRefresh = true;
+      } else if (displaySettingsMode) {
+        moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
+      } else {
+        handleKey(event.key == 1 ? 'U' : 'D');
+      }
+    }
     return;
   }
 
@@ -2441,12 +2543,21 @@ void processKeyEvent(const KeyEvent &event) {
 
   track->down = false;
   uint32_t heldMs = (uint32_t)(event.timeMs - track->downAt);
+  if (heldMs < KEY_DEBOUNCE_MS) return;
 
-  const uint32_t minPressMs =
-    (event.key == 0) ? MODE_MIN_PRESS_MS :
-    (event.key == 1) ? UP_MIN_PRESS_MS : DOWN_MIN_PRESS_MS;
-
-  if (heldMs < minPressMs) return;
+  if (keyTestMode) {
+    keyTestLastKey = event.key;
+    keyTestLastHeldMs = heldMs;
+    keyTestLastLong = heldMs >= KEY_LONG_PRESS_MS;
+    if (event.key == 0) {
+      keyTestPressCount[0]++;
+      if (keyTestLastLong) handleModeLongPress();
+      else needRefresh = true;
+    } else {
+      needRefresh = true;
+    }
+    return;
+  }
 
   if (askContinueReading) {
     if (event.key == 1) {
@@ -2471,69 +2582,30 @@ void processKeyEvent(const KeyEvent &event) {
     return;
   }
 
-  // 屏幕设置恢复单次短按：短按执行当前项目操作，长按打开更换确认框。
   if (displaySettingsMode) {
     if (event.key == 0) {
       if (heldMs >= DISPLAY_MODE_LONG_PRESS_MS) {
-        if (!displaySavePrompt) {
-          displaySettingsPopup = 0;
-          displaySavePrompt = true;
-          displaySavePromptChoice = 0;
-          needRefresh = true;
-        }
+        if (!displaySavePrompt) handleModeLongPress();
       } else if (displaySavePrompt) {
-        if (displaySavePromptChoice == 1) {
-          saveDisplaySettingsAndPrepareReplacement();
-        } else {
-          displaySavePrompt = false;
-          needRefresh = true;
-        }
+        if (displaySavePromptChoice == 1) saveDisplaySettingsAndPrepareReplacement();
+        else { displaySavePrompt = false; needRefresh = true; }
       } else {
         displaySettingsSingleClick();
       }
     } else if (event.key == 1 || event.key == 2) {
-      moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
+      // 方向键已在稳定按下边沿处理，松开时不重复执行。
     }
     return;
   }
 
   if (event.key == 0) {
-    if (heldMs >= DISPLAY_MODE_LONG_PRESS_MS) handleModeLongPress();
+    if (heldMs >= KEY_LONG_PRESS_MS) handleModeLongPress();
     else handleKey('M');
     return;
   }
 
-  // 目录长按处理
-  if (showingChapters && heldMs > 500) {
-    uint32_t targetRepeats = 1 + (heldMs - 500) / 100;
-    if (targetRepeats > 100) targetRepeats = 100;
-
-    if (targetRepeats > track->repeatCount) {
-      uint16_t extra = (uint16_t)(targetRepeats - track->repeatCount);
-      applyChapterHoldRepeat(event.key, extra);
-      track->repeatCount = (uint16_t)targetRepeats;
-    }
-    return;
-  }
-
-  // 方向键正常处理
-  int oldPage = currentPage;
-  int oldChapter = selectedChapterIndex;
-
-  handleKey(event.key == 1 ? 'U' : 'D');
-
-  if (currentPage != oldPage || selectedChapterIndex != oldChapter) {
-    Serial.printf(
-      "[PAGE ACTION] key=%u held=%lu oldPage=%d newPage=%d oldChapter=%d newChapter=%d eventTime=%lu refresh=%u\n",
-      event.key,
-      (unsigned long)heldMs,
-      oldPage + 1,
-      currentPage + 1,
-      oldChapter,
-      selectedChapterIndex,
-      (unsigned long)event.timeMs,
-      event.duringRefresh);
-  }
+  // UP/DOWN 的单步动作已在按下边沿执行，释放边沿只结束本次按压。
+  track->repeatCount = 0;
 }
 
 // 将新边沿放入稳定边沿缓存。
@@ -2542,9 +2614,7 @@ void stageKeyEvent(const KeyEvent &event) {
   if (event.key > 2) return;
 
   PendingKeyEdge &pending = pendingKeyEdges[event.key];
-  const uint32_t debounceMs =
-    (event.key == 0) ? MODE_DEBOUNCE_MS :
-    (event.key == 1) ? UP_DEBOUNCE_MS : DOWN_DEBOUNCE_MS;
+  const uint32_t debounceMs = KEY_DEBOUNCE_MS;
 
   if (!pending.valid) {
     pending.event = event;
@@ -2574,9 +2644,7 @@ void processStableKeyEdges(uint32_t now) {
     PendingKeyEdge &pending = pendingKeyEdges[i];
     if (!pending.valid) continue;
 
-    const uint32_t debounceMs =
-      (i == 0) ? MODE_DEBOUNCE_MS :
-      (i == 1) ? UP_DEBOUNCE_MS : DOWN_DEBOUNCE_MS;
+    const uint32_t debounceMs = KEY_DEBOUNCE_MS;
 
     if ((uint32_t)(now - pending.event.timeMs) >= debounceMs) {
       KeyEvent stableEvent = pending.event;
@@ -2623,25 +2691,36 @@ void handleKeys() {
       (unsigned long)downEdges);
   }
 
-  if (showingChapters && upKeyTrack.down) {
-    uint32_t heldMs = (uint32_t)(now - upKeyTrack.downAt);
-    if (heldMs > 500) {
-      uint32_t target = 1 + (heldMs - 500) / 100;
-      if (target > 100) target = 100;
-      if (target > upKeyTrack.repeatCount) {
-        applyChapterHoldRepeat(1, (uint16_t)(target - upKeyTrack.repeatCount));
-        upKeyTrack.repeatCount = (uint16_t)target;
+  if (!askContinueReading && !keyTestMode) {
+    KeyTrack* repeatTracks[2] = { &upKeyTrack, &downKeyTrack };
+    for (uint8_t key = 1; key <= 2; ++key) {
+      KeyTrack* track = repeatTracks[key - 1];
+      if (!track->down) continue;
+      const uint32_t heldMs = (uint32_t)(now - track->downAt);
+      if (heldMs < KEY_REPEAT_START_MS) continue;
+
+      const uint32_t repeatElapsed = heldMs - KEY_REPEAT_START_MS;
+      uint32_t target = 1;
+      if (repeatElapsed <= KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER) {
+        target += repeatElapsed / KEY_REPEAT_INITIAL_MS;
+      } else {
+        target += KEY_REPEAT_ACCEL_AFTER;
+        target += (repeatElapsed - KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER) /
+                  KEY_REPEAT_FAST_MS;
       }
-    }
-  }
-  if (showingChapters && downKeyTrack.down) {
-    uint32_t heldMs = (uint32_t)(now - downKeyTrack.downAt);
-    if (heldMs > 500) {
-      uint32_t target = 1 + (heldMs - 500) / 100;
       if (target > 100) target = 100;
-      if (target > downKeyTrack.repeatCount) {
-        applyChapterHoldRepeat(2, (uint16_t)(target - downKeyTrack.repeatCount));
-        downKeyTrack.repeatCount = (uint16_t)target;
+      if (target > track->repeatCount) {
+        const uint16_t extra = (uint16_t)(target - track->repeatCount);
+        if (keyTestMode) {
+          keyTestRepeatCount[key] += extra;
+          needRefresh = true;
+        } else if (displaySettingsMode) {
+          for (uint16_t n = 0; n < extra; ++n)
+            moveDisplaySettingsSelection(key == 1 ? -1 : 1);
+        } else {
+          applyDirectionalRepeat(key, extra);
+        }
+        track->repeatCount = (uint16_t)target;
       }
     }
   }
@@ -2681,16 +2760,33 @@ void handleKeys() {
 }
 
 void shortModePress() {
-  switch (currentMode) {
-    case FILE_LIST: openSelectedFile(); break;
-    case READER:
-      // 正文页返回书架统一由 MODE 双短按处理；单短按不执行返回。
-      break;
-    default: break;
+  if (keyTestMode) {
+    needRefresh = true;
+    return;
+  }
+  if (currentMode == FILE_LIST) {
+    openSelectedFile();
+    return;
+  }
+  if (currentMode == READER) {
+    if (!showingChapters) {
+      int currentChapter = 0;
+      for (int i = 0; i < chapterTotal; ++i) {
+        if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
+        else break;
+      }
+      selectedChapterIndex = currentChapter;
+      g_chapterListStartIndex = -1;
+      showingChapters = true;
+      REQUEST_FULL_REFRESH();
+    } else {
+      handleKey('M');
+    }
   }
 }
 
 void handleKey(char k) {
+  if (keyTestMode) return;
   if (displaySettingsMode) {
     // 设置页按键统一由 processKeyEvent() 处理，避免普通导航逻辑介入。
     return;
@@ -2735,6 +2831,34 @@ void handleKey(char k) {
   else if (k == 'D') handleDownKey();
 }
 
+void applyDirectionalRepeat(uint8_t key, uint16_t repeatCount) {
+  if (repeatCount == 0) return;
+  if (repeatCount > 100) repeatCount = 100;
+  if (showingChapters) {
+    applyChapterHoldRepeat(key, repeatCount);
+    return;
+  }
+  if (currentMode == FILE_LIST) {
+    if (fileCount <= 0) return;
+    if (key == 1) {
+      selectedFileIndex = max(0, (int)selectedFileIndex - (int)repeatCount);
+    } else {
+      selectedFileIndex = min(fileCount - 1, (int)selectedFileIndex + (int)repeatCount);
+    }
+    needRefresh = true;
+    return;
+  }
+  if (currentMode == READER) {
+    if (key == 1) currentPage = max(0, currentPage - (int)repeatCount);
+    else {
+      currentPage += repeatCount;
+      if (asyncScanComplete && totalPages > 0)
+        currentPage = min(currentPage, totalPages - 1);
+    }
+    needRefresh = true;
+  }
+}
+
 void handleUpKey() {
   if (currentMode == READER && !showingChapters) {
     if (currentPage > 0) currentPage--;
@@ -2770,11 +2894,11 @@ void handleDownKey() {
 void updateDisplay() {
   if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
-    // Brief activity indication; never hold the RGB LED on during e-paper BUSY.
     pulseWorkLed();
     switch (currentMode) {
       case FILE_LIST:
-        if (displaySettingsMode) displayDisplaySettings();
+        if (keyTestMode) displayKeyTest();
+        else if (displaySettingsMode) displayDisplaySettings();
         else displayFileList();
         break;
       case READER:
