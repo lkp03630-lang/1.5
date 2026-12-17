@@ -902,7 +902,8 @@ void loadSparseIndex() {
 }
 
 bool loadChapterCache(const String &filePath) {
-  migrateLegacyChapterCache(filePath);
+  // Use legacy cache files in place. Copying a large cache synchronously here
+  // blocks key handling and delays the first reader screen.
   String cachePath = resolveChapterCachePath(filePath);
   if (!SD.exists(cachePath)) return false;
   File f = SD.open(cachePath, FILE_READ);
@@ -945,9 +946,8 @@ bool loadChapterCache(const String &filePath) {
 
 void startAsyncScan() {
   if (asyncScanRunning || asyncScanComplete || !sdCardAvailable || currentFileName.length() == 0) return;
-  // 优先把旧缓存迁移到 /index；若迁移失败则沿用旧文件继续扫描。
-  if (!SD.exists("/index")) SD.mkdir("/index");
-  migrateLegacyChapterCache(currentFileName);
+  // Resolve legacy cache files in place; do not copy them synchronously
+  // while the user is waiting for the reader to open.
   String cachePath = resolveChapterCachePath(currentFileName);
 
   if (!SD.exists(cachePath) || asyncScanFileSize <= 0) {
