@@ -60,7 +60,8 @@ jobs:
           printf '%s\\n' \
             'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
             '' \
-            '解压后本目录直接包含 duliyedu.ino、*.h、*.cpp。' \
+            '解压后先进入 duliyedu 文件夹。' \
+            'duliyedu 文件夹内直接包含 duliyedu.ino、*.h、*.cpp 和编译说明.txt。' \
             '请在 Arduino IDE 中打开 duliyedu.ino，不要移动同目录头文件和源文件。' \
             '' \
             '开发板：ESP32C3 Dev Module' \
