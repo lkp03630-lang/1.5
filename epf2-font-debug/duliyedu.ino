@@ -44,13 +44,21 @@ int partialRefreshCount = 0;
 // GPIO8 is the DevKitM-1 addressable RGB LED. Keep the pulse on a
 // dedicated task so the main loop and key-event processing are never blocked.
 static TaskHandle_t workLedPulseTaskHandle = nullptr;
+static void clearWorkLed() {
+  // Send the WS2812 OFF frame, then hold DIN low so the last color is not retained.
+  rgbLedWrite(8, 0, 0, 0);
+  pinMode(8, OUTPUT);
+  digitalWrite(8, LOW);
+  delayMicroseconds(100);
+  pinMode(8, INPUT);
+}
 static void workLedPulseTask(void *parameter) {
   (void)parameter;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     rgbLedWrite(8, 18, 0, 0);
     vTaskDelay(pdMS_TO_TICKS(55));
-    rgbLedWrite(8, 0, 0, 0);
+    clearWorkLed();
     // Coalesce refresh notifications received during this pulse.
     (void)ulTaskNotifyTake(pdTRUE, 0);
   }
@@ -730,7 +738,7 @@ void enterSleep() {
 
   // Stop the pulse task before sending the final OFF frame for deep sleep.
   if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
-  rgbLedWrite(8, 0, 0, 0);
+  clearWorkLed();
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
@@ -2771,7 +2779,7 @@ void setup() {
   delay(100);
 
   // Clear any retained WS2812 color left by a previous firmware image.
-  rgbLedWrite(8, 0, 0, 0);
+  clearWorkLed();
   const BaseType_t ledTaskCreated = xTaskCreate(
       workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
       &workLedPulseTaskHandle);
