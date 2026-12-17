@@ -172,8 +172,6 @@ static String fitUiText(const String& source, int maxWidth) {
     if (offset + bytes > (int)source.length()) break;
     String next = out + source.substring(offset, offset + bytes);
     if (u8g2Fonts.getUTF8Width(next.c_str()) > maxWidth) {
-      while (out.length() && u8g2Fonts.getUTF8Width((out + "…").c_str()) > maxWidth)
-        out.remove(out.length() - 1);
       if (u8g2Fonts.getUTF8Width((out + "…").c_str()) <= maxWidth) out += "…";
       return out;
     }
@@ -1271,7 +1269,7 @@ void displayDisplaySettings() {
       }
       u8g2Fonts.setFont(FONT_TINY);
       const char* hint = "UP/DOWN选择型号  MODE切换刷新";
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 3);
+      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 6);
       u8g2Fonts.print(hint);
     } else {
       const char* sectionTitle = "刷新模式";
@@ -1299,7 +1297,7 @@ void displayDisplaySettings() {
       const char* hint = partialAllowed
           ? "UP/DOWN选择刷新策略  MODE切换型号"
           : "当前组合不支持局刷，仅执行全刷";
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 5);
+      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 6);
       u8g2Fonts.print(hint);
     }
 
