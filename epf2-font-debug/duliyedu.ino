@@ -1308,7 +1308,7 @@ void displayFileList() {
     drawMainText(titleStr.c_str(), 6, 15);
 
     u8g2Fonts.setFont(FONT_TINY);
-    const String tip = "短按M两次返回";
+    const String tip = (currentPath == "/") ? "短按M打开" : "短按M两次返回";
     u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
     u8g2Fonts.print(tip);
     display.drawFastHLine(0, 22, w, GxEPD_BLACK);
