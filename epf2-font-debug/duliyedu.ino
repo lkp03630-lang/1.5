@@ -30,10 +30,12 @@
 #define KEY_DOWN 0
 
 // MODE 单独消抖；方向键略微提高消抖和最短按压时间，过滤刷新积压时的抖动边沿。
-#define MODE_DEBOUNCE_MS 25
-#define OTHER_KEY_DEBOUNCE_MS 25
-#define MODE_MIN_PRESS_MS 35
-#define OTHER_MIN_PRESS_MS 25
+#define MODE_DEBOUNCE_MS 18
+#define UP_DEBOUNCE_MS 18
+#define DOWN_DEBOUNCE_MS 25
+#define MODE_MIN_PRESS_MS 20
+#define UP_MIN_PRESS_MS 18
+#define DOWN_MIN_PRESS_MS 25
 
 // ==================== 驱动与全局对象 ====================
 DisplayAdapter display;
@@ -194,6 +196,29 @@ enum EReaderIcon16 : uint8_t {
   READER_ICON_CHAPTERS, READER_ICON_BOOKMARK, READER_ICON_BACK
 };
 
+// 2px vector strokes keep the icons readable on the 2.9-inch panel without bitmap RAM.
+static void drawIconBoldLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t color) {
+  display.drawLine(x0, y0, x1, y1, color);
+  if (abs(x1 - x0) >= abs(y1 - y0)) display.drawLine(x0, y0 + 1, x1, y1 + 1, color);
+  else display.drawLine(x0 + 1, y0, x1 + 1, y1, color);
+}
+static void drawIconBoldHLine(int16_t x, int16_t y, int16_t w, uint16_t color) {
+  display.drawFastHLine(x, y, w, color);
+  display.drawFastHLine(x, y + 1, w, color);
+}
+static void drawIconBoldVLine(int16_t x, int16_t y, int16_t h, uint16_t color) {
+  display.drawFastVLine(x, y, h, color);
+  display.drawFastVLine(x + 1, y, h, color);
+}
+static void drawIconBoldRoundRect(int16_t x, int16_t y, int16_t w, int16_t h, int16_t r, uint16_t color) {
+  display.drawRoundRect(x, y, w, h, r, color);
+  if (w > 3 && h > 3) display.drawRoundRect(x + 1, y + 1, w - 2, h - 2, r > 0 ? r - 1 : 0, color);
+}
+static void drawIconBoldCircle(int16_t x, int16_t y, int16_t r, uint16_t color) {
+  display.drawCircle(x, y, r, color);
+  if (r > 1) display.drawCircle(x, y, r - 1, color);
+}
+
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
 static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
   const uint16_t c = GxEPD_BLACK;
@@ -201,66 +226,66 @@ static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
   // 36×36 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
   switch (icon) {
     case READER_ICON_BOOK:
-      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(2), ICON_SCALE(20), ICON_SCALE(20), ICON_SCALE(2), c);
-      display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(3), x + ICON_SCALE(12), y + ICON_SCALE(20), c);
-      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(6), x + ICON_SCALE(10), y + ICON_SCALE(7), c);
-      display.drawLine(x + ICON_SCALE(14), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(6), c);
-      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(10), x + ICON_SCALE(10), y + ICON_SCALE(11), c);
-      display.drawLine(x + ICON_SCALE(14), y + ICON_SCALE(11), x + ICON_SCALE(20), y + ICON_SCALE(10), c);
+      drawIconBoldRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(2), ICON_SCALE(20), ICON_SCALE(20), ICON_SCALE(2), c);
+      drawIconBoldLine(x + ICON_SCALE(12), y + ICON_SCALE(3), x + ICON_SCALE(12), y + ICON_SCALE(20), c);
+      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(6), x + ICON_SCALE(10), y + ICON_SCALE(7), c);
+      drawIconBoldLine(x + ICON_SCALE(14), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(6), c);
+      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(10), x + ICON_SCALE(10), y + ICON_SCALE(11), c);
+      drawIconBoldLine(x + ICON_SCALE(14), y + ICON_SCALE(11), x + ICON_SCALE(20), y + ICON_SCALE(10), c);
       break;
     case READER_ICON_FOLDER:
-      display.drawLine(x + ICON_SCALE(2), y + ICON_SCALE(7), x + ICON_SCALE(9), y + ICON_SCALE(7), c);
-      display.drawLine(x + ICON_SCALE(9), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(10), c);
-      display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(10), x + ICON_SCALE(22), y + ICON_SCALE(10), c);
-      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(9), ICON_SCALE(20), ICON_SCALE(13), ICON_SCALE(2), c);
+      drawIconBoldLine(x + ICON_SCALE(2), y + ICON_SCALE(7), x + ICON_SCALE(9), y + ICON_SCALE(7), c);
+      drawIconBoldLine(x + ICON_SCALE(9), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(10), c);
+      drawIconBoldLine(x + ICON_SCALE(12), y + ICON_SCALE(10), x + ICON_SCALE(22), y + ICON_SCALE(10), c);
+      drawIconBoldRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(9), ICON_SCALE(20), ICON_SCALE(13), ICON_SCALE(2), c);
       break;
     case READER_ICON_BOOKSHELF:
-      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(21), ICON_SCALE(22), c);
-      display.drawRoundRect(x + ICON_SCALE(3), y + ICON_SCALE(7), ICON_SCALE(5), ICON_SCALE(14), ICON_SCALE(1), c);
-      display.drawRoundRect(x + ICON_SCALE(9), y + ICON_SCALE(3), ICON_SCALE(6), ICON_SCALE(18), ICON_SCALE(1), c);
-      display.drawRoundRect(x + ICON_SCALE(16), y + ICON_SCALE(8), ICON_SCALE(5), ICON_SCALE(13), ICON_SCALE(1), c);
+      drawIconBoldHLine(x + ICON_SCALE(1), y + ICON_SCALE(21), ICON_SCALE(22), c);
+      drawIconBoldRoundRect(x + ICON_SCALE(3), y + ICON_SCALE(7), ICON_SCALE(5), ICON_SCALE(14), ICON_SCALE(1), c);
+      drawIconBoldRoundRect(x + ICON_SCALE(9), y + ICON_SCALE(3), ICON_SCALE(6), ICON_SCALE(18), ICON_SCALE(1), c);
+      drawIconBoldRoundRect(x + ICON_SCALE(16), y + ICON_SCALE(8), ICON_SCALE(5), ICON_SCALE(13), ICON_SCALE(1), c);
       break;
     case READER_ICON_SETTINGS:
-      display.drawCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), ICON_SCALE(7), c);
+      drawIconBoldCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), ICON_SCALE(7), c);
       display.fillCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), ICON_SCALE(2), c);
-      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(1), ICON_SCALE(4), c);
-      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(19), ICON_SCALE(4), c);
-      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(11), ICON_SCALE(4), c);
-      display.drawFastHLine(x + ICON_SCALE(19), y + ICON_SCALE(11), ICON_SCALE(4), c);
-      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(4), x + ICON_SCALE(7), y + ICON_SCALE(7), c);
-      display.drawLine(x + ICON_SCALE(17), y + ICON_SCALE(17), x + ICON_SCALE(20), y + ICON_SCALE(20), c);
-      display.drawLine(x + ICON_SCALE(17), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(4), c);
-      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(20), x + ICON_SCALE(7), y + ICON_SCALE(17), c);
+      drawIconBoldVLine(x + ICON_SCALE(11), y + ICON_SCALE(1), ICON_SCALE(4), c);
+      drawIconBoldVLine(x + ICON_SCALE(11), y + ICON_SCALE(19), ICON_SCALE(4), c);
+      drawIconBoldHLine(x + ICON_SCALE(1), y + ICON_SCALE(11), ICON_SCALE(4), c);
+      drawIconBoldHLine(x + ICON_SCALE(19), y + ICON_SCALE(11), ICON_SCALE(4), c);
+      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(4), x + ICON_SCALE(7), y + ICON_SCALE(7), c);
+      drawIconBoldLine(x + ICON_SCALE(17), y + ICON_SCALE(17), x + ICON_SCALE(20), y + ICON_SCALE(20), c);
+      drawIconBoldLine(x + ICON_SCALE(17), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(4), c);
+      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(20), x + ICON_SCALE(7), y + ICON_SCALE(17), c);
       break;
     case READER_ICON_DISPLAY:
-      display.drawRoundRect(x + ICON_SCALE(1), y + ICON_SCALE(3), ICON_SCALE(22), ICON_SCALE(15), ICON_SCALE(2), c);
-      display.drawFastVLine(x + ICON_SCALE(12), y + ICON_SCALE(18), ICON_SCALE(4), c);
-      display.drawFastHLine(x + ICON_SCALE(7), y + ICON_SCALE(22), ICON_SCALE(11), c);
-      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(8), ICON_SCALE(14), c);
+      drawIconBoldRoundRect(x + ICON_SCALE(1), y + ICON_SCALE(3), ICON_SCALE(22), ICON_SCALE(15), ICON_SCALE(2), c);
+      drawIconBoldVLine(x + ICON_SCALE(12), y + ICON_SCALE(18), ICON_SCALE(4), c);
+      drawIconBoldHLine(x + ICON_SCALE(7), y + ICON_SCALE(22), ICON_SCALE(11), c);
+      drawIconBoldHLine(x + ICON_SCALE(5), y + ICON_SCALE(8), ICON_SCALE(14), c);
       break;
     case READER_ICON_FONT:
-      display.drawLine(x + ICON_SCALE(3), y + ICON_SCALE(21), x + ICON_SCALE(10), y + ICON_SCALE(3), c);
-      display.drawLine(x + ICON_SCALE(10), y + ICON_SCALE(3), x + ICON_SCALE(17), y + ICON_SCALE(21), c);
-      display.drawFastHLine(x + ICON_SCALE(6), y + ICON_SCALE(14), ICON_SCALE(9), c);
-      display.drawLine(x + ICON_SCALE(16), y + ICON_SCALE(13), x + ICON_SCALE(21), y + ICON_SCALE(21), c);
+      drawIconBoldLine(x + ICON_SCALE(3), y + ICON_SCALE(21), x + ICON_SCALE(10), y + ICON_SCALE(3), c);
+      drawIconBoldLine(x + ICON_SCALE(10), y + ICON_SCALE(3), x + ICON_SCALE(17), y + ICON_SCALE(21), c);
+      drawIconBoldHLine(x + ICON_SCALE(6), y + ICON_SCALE(14), ICON_SCALE(9), c);
+      drawIconBoldLine(x + ICON_SCALE(16), y + ICON_SCALE(13), x + ICON_SCALE(21), y + ICON_SCALE(21), c);
       break;
     case READER_ICON_CHAPTERS:
       for (int8_t row = 0; row < 3; ++row) {
         display.fillRect(x + ICON_SCALE(2), y + ICON_SCALE(4) + row * ICON_SCALE(7), ICON_SCALE(4), ICON_SCALE(4), c);
-        display.drawFastHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * ICON_SCALE(7), ICON_SCALE(12), c);
+        drawIconBoldHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * ICON_SCALE(7), ICON_SCALE(12), c);
       }
       break;
     case READER_ICON_BOOKMARK:
-      display.drawRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(2), ICON_SCALE(16), ICON_SCALE(20), ICON_SCALE(2), c);
-      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(21), x + ICON_SCALE(12), y + ICON_SCALE(15), c);
-      display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(15), x + ICON_SCALE(20), y + ICON_SCALE(21), c);
+      drawIconBoldRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(2), ICON_SCALE(16), ICON_SCALE(20), ICON_SCALE(2), c);
+      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(21), x + ICON_SCALE(12), y + ICON_SCALE(15), c);
+      drawIconBoldLine(x + ICON_SCALE(12), y + ICON_SCALE(15), x + ICON_SCALE(20), y + ICON_SCALE(21), c);
       break;
     case READER_ICON_BACK:
-      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(7), ICON_SCALE(16), c);
-      display.drawLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(2), c);
-      display.drawLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(12), c);
-      display.drawLine(x + ICON_SCALE(20), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(19), c);
-      display.drawLine(x + ICON_SCALE(20), y + ICON_SCALE(19), x + ICON_SCALE(9), y + ICON_SCALE(19), c);
+      drawIconBoldHLine(x + ICON_SCALE(5), y + ICON_SCALE(7), ICON_SCALE(16), c);
+      drawIconBoldLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(2), c);
+      drawIconBoldLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(12), c);
+      drawIconBoldLine(x + ICON_SCALE(20), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(19), c);
+      drawIconBoldLine(x + ICON_SCALE(20), y + ICON_SCALE(19), x + ICON_SCALE(9), y + ICON_SCALE(19), c);
       break;
   }
   #undef ICON_SCALE
@@ -1299,7 +1324,8 @@ void displayFileList() {
         }
 
         // 选中态仅用短黑色标记，不绘制方框/卡片边框。
-        if (i == selectedFileIndex) display.fillRect(x, y + 3, 3, 24, GxEPD_BLACK);
+        // 选中标记改为小方点，避免首个文件夹图标旁出现像残留线段的竖条。
+        if (i == selectedFileIndex) display.fillRect(x, y + 12, 4, 4, GxEPD_BLACK);
 
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
         drawReaderIcon36(icon, x + 1, y + 0);
@@ -2385,7 +2411,8 @@ void processKeyEvent(const KeyEvent &event) {
   if (event.level == (track->down ? LOW : HIGH)) return;
 
   const uint32_t debounceMs =
-    (event.key == 0) ? MODE_DEBOUNCE_MS : OTHER_KEY_DEBOUNCE_MS;
+    (event.key == 0) ? MODE_DEBOUNCE_MS :
+    (event.key == 1) ? UP_DEBOUNCE_MS : DOWN_DEBOUNCE_MS;
 
   if (track->lastEdgeAt != 0 && (uint32_t)(event.timeMs - track->lastEdgeAt) < debounceMs) return;
 
@@ -2419,7 +2446,8 @@ void processKeyEvent(const KeyEvent &event) {
   uint32_t heldMs = (uint32_t)(event.timeMs - track->downAt);
 
   const uint32_t minPressMs =
-    (event.key == 0) ? MODE_MIN_PRESS_MS : OTHER_MIN_PRESS_MS;
+    (event.key == 0) ? MODE_MIN_PRESS_MS :
+    (event.key == 1) ? UP_MIN_PRESS_MS : DOWN_MIN_PRESS_MS;
 
   if (heldMs < minPressMs) return;
 
@@ -2558,7 +2586,8 @@ void processStableKeyEdges(uint32_t now) {
     if (!pending.valid) continue;
 
     const uint32_t debounceMs =
-      (i == 0) ? MODE_DEBOUNCE_MS : OTHER_KEY_DEBOUNCE_MS;
+      (i == 0) ? MODE_DEBOUNCE_MS :
+      (i == 1) ? UP_DEBOUNCE_MS : DOWN_DEBOUNCE_MS;
 
     if ((uint32_t)(now - pending.event.timeMs) >= debounceMs) {
       KeyEvent stableEvent = pending.event;
