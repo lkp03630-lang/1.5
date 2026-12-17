@@ -1774,10 +1774,6 @@ void displayReaderContent() {
     } else {
       skipBOM(txtFile);
     }
-    if (!pageSeekOk) {
-      // The failed seek fallback above has already positioned the file at 0.
-    }
-
     while (txtFile.available() && drawnLines < linesPerPage) {
       loopCounter++;
       if (loopCounter % 100 == 0) {
