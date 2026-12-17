@@ -1792,21 +1792,7 @@ void saveDisplaySettingsAndPrepareReplacement() {
 }
 void displayReaderContent() {
   readerContentEmpty = false;
-  if (!sdCardAvailable) {
-    // Treat an unavailable SD card as an unrecoverable reader page so the
-    // MODE long-press escape path remains available instead of trapping the UI.
-    readerContentEmpty = true;
-    Serial.printf("[READER FILE ERROR] SD unavailable path=%s page=%d\\n",
-                  currentFileName.c_str(), currentPage + 1);
-    return;
-  }
-  if (!txtFile) {
-    // A failed/lost File handle must also activate the reader escape path.
-    readerContentEmpty = true;
-    Serial.printf("[READER FILE ERROR] invalid file handle path=%s page=%d\\n",
-                  currentFileName.c_str(), currentPage + 1);
-    return;
-  }
+  if (!txtFile || !sdCardAvailable) return;
 
   // Also guard completed-cache opens, where no background scan will run to
   // correct an out-of-range bookmark.
@@ -2367,49 +2353,18 @@ void openSelectedFile() {
   if (currentPath == "@systemfolders" && !SD.exists(fullPath)) {
     if (!SD.mkdir(fullPath)) return;
   }
-  File file = SD.open(fullPath, FILE_READ);
-  if (!file) {
-    Serial.printf("[OPEN] SD.open FAILED path=%s exists=%d\\n",
-                  fullPath.c_str(), SD.exists(fullPath) ? 1 : 0);
-    return;
-  }
-  const bool openedAsDirectory = file.isDirectory();
-  const size_t openedSize = file.size();
-  Serial.printf("[OPEN] opened path=%s name=%s directory=%d size=%lu\\n",
-                fullPath.c_str(), file.name(), openedAsDirectory ? 1 : 0,
-                (unsigned long)openedSize);
-  if (openedAsDirectory) {
+  File file = SD.open(fullPath);
+  if (!file) return;
+  if (file.isDirectory()) {
     file.close();
     currentPath = fullPath;
     scanFilesInDirectory(currentPath);
-    Serial.printf("[OPEN] directory scan path=%s entries=%d\\n",
-                  currentPath.c_str(), fileCount);
     REQUEST_FULL_REFRESH();
     return;
-  }
-  if (openedSize == 0) {
-    Serial.printf("[OPEN] EMPTY FILE path=%s\\n", fullPath.c_str());
   }
 
   if (txtFile) txtFile.close();
   txtFile = file;
-  // Verify the retained reader handle independently of the temporary SD.open()
-  // handle. A failed copy/seek must not leave the UI in a blank reader screen.
-  bool readerFileReady = (bool)txtFile && !txtFile.isDirectory() &&
-                         txtFile.size() == openedSize && txtFile.seek(0);
-  int firstByte = -1;
-  if (readerFileReady && openedSize > 0) {
-    firstByte = txtFile.read();
-    readerFileReady = firstByte >= 0 && txtFile.seek(0);
-  }
-  if (!readerFileReady) {
-    Serial.printf("[OPEN VERIFY] reader handle invalid path=%s openedSize=%lu handleSize=%lu firstByte=%d\\n",
-                  fullPath.c_str(), (unsigned long)openedSize,
-                  (unsigned long)txtFile.size(), firstByte);
-    txtFile.close();
-    REQUEST_FULL_REFRESH();
-    return;
-  }
   currentFileName = fullPath;
   Serial.printf("[OPEN] reader selected path=%s size=%lu verified=1\\n",
                 currentFileName.c_str(), (unsigned long)txtFile.size());
