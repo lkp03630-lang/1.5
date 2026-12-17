@@ -1430,8 +1430,11 @@ static void displaySettingsSingleClick() {
 }
 
 static void moveDisplaySettingsSelection(int direction) {
-  // 确认框只接受 MODE 单击/双击；方向键不改变保存动作。
-  if (displaySavePrompt) return;
+  if (displaySavePrompt) {
+    displaySavePromptChoice = (displaySavePromptChoice + 2 + (direction < 0 ? 1 : 1)) % 2;
+    needRefresh = true;
+    return;
+  }
   if (displaySettingsPopup == 1) {
     uint8_t count = 0;
     displayMenuRelations(count);
@@ -1630,15 +1633,18 @@ void displayDisplaySettings() {
       display.drawRect(dialogX, dialogY, dialogW, dialogH, GxEPD_BLACK);
       u8g2Fonts.setFont(FONT_SMALL);
       const char* promptTitle = "确认保存并更换屏幕？";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(promptTitle) / 2, dialogY + 31);
+      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(promptTitle) / 2, dialogY + 25);
       u8g2Fonts.print(promptTitle);
       u8g2Fonts.setFont(FONT_TINY);
-      const char* hintLine1 = "短按M一次：保存并校验";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine1) / 2, dialogY + 58);
-      u8g2Fonts.print(hintLine1);
-      const char* hintLine2 = "短按M两次：取消并返回";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine2) / 2, dialogY + 79);
-      u8g2Fonts.print(hintLine2);
+      const char* cancelText = displaySavePromptChoice == 0 ? "> 取消" : "  取消";
+      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(cancelText) / 2, dialogY + 51);
+      u8g2Fonts.print(cancelText);
+      const char* saveText = displaySavePromptChoice == 1 ? "> 保存并校验" : "  保存并校验";
+      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
+      u8g2Fonts.print(saveText);
+      const char* hintLine = "UP/DOWN选择  短按M确认";
+      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine) / 2, dialogY + 91);
+      u8g2Fonts.print(hintLine);
     }
   } while (display.nextPage());
   endDisplayRefresh();
