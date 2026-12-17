@@ -1192,9 +1192,9 @@ void displayDisplaySettings() {
   const int w = display.width();
   const int h = display.height();
   const int panelX = 4;
-  const int panelY = 23;
+  const int panelY = 26;
   const int panelW = w - 8;
-  const int panelH = h - 27;
+  const int panelH = h - 30;
 
   beginDisplayRefresh(true);
   display.firstPage();
@@ -1206,33 +1206,33 @@ void displayDisplaySettings() {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
 
     const char* pageTitle = "屏幕设置";
-    drawMainText(pageTitle, (w - measureMainText(pageTitle)) / 2, 15);
+    drawMainText(pageTitle, (w - measureMainText(pageTitle)) / 2, 18);
     const char* tabText = selectedDisplaySetting == 0 ? "型号 1/2" : "刷新 2/2";
     u8g2Fonts.setFont(FONT_TINY);
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tabText) - 6, 14);
+    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tabText) - 6, 18);
     u8g2Fonts.print(tabText);
-    display.drawFastHLine(0, 20, w, GxEPD_BLACK);
+    display.drawFastHLine(0, 23, w, GxEPD_BLACK);
 
     // 弹窗外框始终留出安全边距；内部列表只绘制可见行。
     display.drawRect(panelX, panelY, panelW, panelH, GxEPD_BLACK);
     u8g2Fonts.setFont(FONT_MAIN);
     if (selectedDisplaySetting == 0) {
       const char* sectionTitle = "适配屏幕型号";
-      drawMainText(sectionTitle, (w - measureMainText(sectionTitle)) / 2, 41);
+      drawMainText(sectionTitle, (w - measureMainText(sectionTitle)) / 2, 45);
 
       uint8_t relationCount = 0;
       const EpaperPanelDriverRelation** menuRelations = displayMenuRelations(relationCount);
       const int selectedIndex = displayMenuSelectedIndex();
       const int rowGap = 21;
-      const int firstBaseline = 64;
-      const int visibleRows = min(3, max(1, (h - 70) / rowGap));
+      const int firstBaseline = 66;
+      const int visibleRows = min(3, max(1, (h - 76) / rowGap));
       int firstVisible = selectedIndex - visibleRows / 2;
       if (firstVisible < 0) firstVisible = 0;
       if (firstVisible + visibleRows > relationCount)
         firstVisible = max(0, (int)relationCount - visibleRows);
 
       if (relationCount == 0) {
-        drawMainText("暂无已编译的适配组合", 12, 72);
+        drawMainText("暂无已编译的适配组合", 12, 76);
       } else {
         for (int row = 0; row < visibleRows && firstVisible + row < relationCount; ++row) {
           const int index = firstVisible + row;
@@ -1248,7 +1248,7 @@ void displayDisplaySettings() {
       }
       u8g2Fonts.setFont(FONT_TINY);
       const char* hint = "UP/DOWN选择型号  MODE切换刷新";
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 5);
+      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 3);
       u8g2Fonts.print(hint);
     } else {
       const char* sectionTitle = "刷新模式";
@@ -1259,7 +1259,7 @@ void displayDisplaySettings() {
         partialAllowed ? "优先局刷" : "优先局刷（不支持）",
         "强制全刷"
       };
-      const int rowY[3] = { 65, 87, 109 };
+      const int rowY[3] = { 67, 88, 109 };
       for (uint8_t i = 0; i < 3; ++i) {
         const bool disabled = (i == DISPLAY_REFRESH_PREFER_PARTIAL && !partialAllowed);
         const bool selected = !disabled && pendingDisplayRefresh == i;
