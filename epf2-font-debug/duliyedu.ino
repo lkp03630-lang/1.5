@@ -2235,7 +2235,6 @@ void openSelectedFile() {
     pendingDisplayRefresh = cfg.getUChar("refresh", DISPLAY_DEFAULT_REFRESH);
     cfg.end();
     displaySettingsMode = true;
-    displayModeClickPending = false;
     displaySettingsCategory = 0;
     displaySettingsPopup = 0;
     displayPopupSelected = 0;
