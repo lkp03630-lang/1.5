@@ -2584,20 +2584,9 @@ void processKeyEvent(const KeyEvent &event) {
 
     if (askContinueReading) popupStartTime = event.timeMs;
 
-    // 方向键在稳定按下后立即执行一次，不必等松开；后续长按连发由 handleKeys() 负责。
-    if (!askContinueReading && event.key != 0) {
-      if (keyTestMode) {
-        keyTestPressCount[event.key]++;
-        keyTestLastKey = event.key;
-        keyTestLastHeldMs = 0;
-        keyTestLastLong = false;
-        needRefresh = true;
-      } else if (displaySettingsMode) {
-        moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
-      } else {
-        handleKey(event.key == 1 ? 'U' : 'D');
-      }
-    }
+    // 方向键按下时只记录状态，不立即执行导航动作。
+    // 单击统一在稳定释放后执行一次；长按只由 handleKeys() 连发，
+    // 避免“按下单击 + 长按首个节拍”叠加成两次翻页。
     return;
   }
 
@@ -2618,6 +2607,7 @@ void processKeyEvent(const KeyEvent &event) {
       if (keyTestLastLong && !longAlreadyTriggered) handleModeLongPress();
       else needRefresh = true;
     } else {
+      keyTestPressCount[event.key]++;
       if (heldMs >= KEY_REPEAT_START_MS) {
         const uint32_t repeatElapsed = heldMs - KEY_REPEAT_START_MS;
         uint32_t target = 1;
@@ -2660,6 +2650,12 @@ void processKeyEvent(const KeyEvent &event) {
   }
 
   if (displaySettingsMode) {
+    if (event.key == 1 || event.key == 2) {
+      // 设置页方向键也在稳定释放后只执行一次；长按由统一连发逻辑处理。
+      if (heldMs < KEY_REPEAT_START_MS)
+        moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
+      return;
+    }
     if (event.key == 0) {
       if (heldMs >= DISPLAY_MODE_LONG_PRESS_MS) {
         if (!longAlreadyTriggered && !displaySavePrompt) handleModeLongPress();
@@ -2686,7 +2682,11 @@ void processKeyEvent(const KeyEvent &event) {
     return;
   }
 
-  // 连发只在按住期间由 handleKeys() 按节奏执行。
+  // 短按只在稳定释放后执行一次；达到长按连发阈值后不再补发短按。
+  if (heldMs < KEY_REPEAT_START_MS) {
+    if (event.key == 1) handleKey('U');
+    else if (event.key == 2) handleKey('D');
+  }
   // 松开时绝不补发刷新阻塞期间错过的次数，避免一次释放后连续翻页。
   track->repeatCount = 0;
 }
