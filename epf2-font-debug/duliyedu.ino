@@ -2023,12 +2023,15 @@ void displayReaderMenu() {
     display.drawFastHLine(5, 26, w - 10, GxEPD_BLACK);
     for (uint8_t i = 0; i < 4; ++i) {
       String label = String(i == readingMenuSelected ? "> " : "  ") + options[i];
-      drawMainText(label.c_str(), 18, 47 + i * 18);
+      drawMainText(label.c_str(), 18, 43 + i * 17);
     }
     u8g2Fonts.setFont(FONT_TINY);
-    if (readingMenuMessage.length())
-      drawMainText(readingMenuMessage.c_str(), 8, h - 24);
-    drawMainText("UP/DOWN选择 M短按确认 M长按返回", 8, h - 7);
+    if (readingMenuMessage.length()) {
+      u8g2Fonts.setCursor(8, h - 18);
+      u8g2Fonts.print(readingMenuMessage);
+    }
+    u8g2Fonts.setCursor(8, h - 3);
+    u8g2Fonts.print("UP/DOWN选择 M短按确认 M长按返回");
   } while (display.nextPage());
   endDisplayRefresh();
 }
@@ -2060,8 +2063,10 @@ void displayKeyTest() {
       ? String("最近：") + names[keyTestLastKey] + (keyTestLastLong ? " 长按 " : " 短按 ") +
         String(keyTestLastHeldMs) + "ms"
       : String("最近：暂无");
-    drawMainText(last.c_str(), 8, h - 23);
-    drawMainText("M短按记录  M长按退出", 8, h - 7);
+    u8g2Fonts.setCursor(8, h - 23);
+    u8g2Fonts.print(last);
+    u8g2Fonts.setCursor(8, h - 7);
+    u8g2Fonts.print("M短按记录  M长按退出");
   } while (display.nextPage());
   endDisplayRefresh();
 }
