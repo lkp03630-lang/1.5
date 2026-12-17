@@ -404,6 +404,9 @@ struct PendingKeyEdge {
 PendingKeyEdge pendingKeyEdges[3] = {};
 bool displayModeClickPending = false;
 uint32_t displayModeClickAt = 0;
+// 普通界面的 MODE 双短按用于返回上一层；单击动作延迟到双击窗口结束后执行。
+bool modeBackClickPending = false;
+uint32_t modeBackClickAt = 0;
 static const uint32_t DISPLAY_MODE_DOUBLE_CLICK_MS = 450;
 
 static unsigned long lastPopupKeyTime = 0;
@@ -1305,7 +1308,7 @@ void displayFileList() {
     drawMainText(titleStr.c_str(), 6, 15);
 
     u8g2Fonts.setFont(FONT_TINY);
-    const String tip = "长按MODE返回";
+    const String tip = "短按M两次返回";
     u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
     u8g2Fonts.print(tip);
     display.drawFastHLine(0, 22, w, GxEPD_BLACK);
@@ -2019,7 +2022,7 @@ void displayAskContinue() {
     drawMainText(continueLabel, x0, optY);
     drawMainText(homeLabel, x1, optY);
 
-    char tipStr[] = "长按取消";
+    char tipStr[] = "短按M两次取消";
     int tipW = u8g2Fonts.getUTF8Width(tipStr);
     u8g2Fonts.setCursor((w - tipW) / 2, cardY + cardH - 8);
     u8g2Fonts.print(tipStr);
@@ -2237,6 +2240,8 @@ void openSelectedFile() {
   }
 
   if (displayName == "..") {
+    // 父目录返回统一由 MODE 双短按处理，单击该条目不改变目录层级。
+    return;
     stopAsyncScan();
     if (currentPath == "/") return;
     int lastSlash = currentPath.lastIndexOf('/');
@@ -2314,47 +2319,80 @@ void openSelectedFile() {
 }
 
 void handleModeLongPress() {
+  // 长按 MODE 只用于从正文进入章节目录；任何“返回上一层”均由双短按执行。
+  if (currentMode != READER || showingChapters || readerContentEmpty || !txtFile) return;
+
+  int currentChapter = 0;
+  for (int i = 0; i < chapterTotal; i++) {
+    if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
+    else break;
+  }
+  selectedChapterIndex = currentChapter;
+  g_chapterListStartIndex = -1;
+  showingChapters = true;
+  REQUEST_FULL_REFRESH();
+}
+
+void handleModeDoubleClickBack() {
+  modeBackClickPending = false;
+
+  if (askContinueReading) {
+    // 继续阅读弹窗的双短按表示取消，返回当前目录。
+    confirmContinuePopup(true);
+    return;
+  }
+
   if (showingChapters) {
     showingChapters = false;
+    g_chapterListStartIndex = -1;
+    readerWaitingForScan = false;
     REQUEST_FULL_REFRESH();
     startAsyncScan();
-  } else if (currentMode == READER) {
-    // 空白阅读页没有可供定位的章节；长按 MODE 在此状态直接返回书架，
-    // 避免用户被带入章节目录后仍无法退出空白页。
-    if (readerContentEmpty || !txtFile) {
-      stopAsyncScan();
-      showingChapters = false;
-      readerWaitingForScan = false;
-      askContinueReading = false;
-      currentMode = FILE_LIST;
-      setCpuFrequencyMhz(160);
-      currentPath = "/";
-      selectedFileIndex = 0;
-      scanFilesInDirectory(currentPath);
-      REQUEST_FULL_REFRESH();
-      Serial.println("[NAV] long-press from empty reader; returned to root shelf");
-      return;
-    }
-    int currentChapter = 0;
-    for (int i = 0; i < chapterTotal; i++) {
-      if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
-      else break;
-    }
-    selectedChapterIndex = currentChapter;
-    g_chapterListStartIndex = -1;
-    showingChapters = true;
-    REQUEST_FULL_REFRESH();
-  } else if (currentMode == FILE_LIST) {
-    // 书架页的提示始终是“长按MODE返回”。无论当前在根目录、
-    // 子目录还是空列表，都重新回到根目录并重新扫描，避免空列表
-    // 状态下长按没有任何反馈、只能重启恢复。
+    Serial.println("[NAV] double MODE: chapter list -> reader");
+    return;
+  }
+
+  if (currentMode == READER) {
     stopAsyncScan();
-    currentPath = "/";
+    saveBookmark();
+    setCpuFrequencyMhz(160);
+    currentMode = FILE_LIST;
+    REQUEST_FULL_REFRESH();
+    Serial.println("[NAV] double MODE: reader -> containing folder");
+    return;
+  }
+
+  if (currentMode == FILE_LIST && currentPath != "/") {
+    stopAsyncScan();
+    if (currentPath == "@systemfolders") {
+      currentPath = "/";
+    } else {
+      int lastSlash = currentPath.lastIndexOf('/');
+      currentPath = (lastSlash <= 0) ? "/" : currentPath.substring(0, lastSlash);
+    }
     selectedFileIndex = 0;
     scanFilesInDirectory(currentPath);
     REQUEST_FULL_REFRESH();
-    Serial.printf("[NAV] long-press return to root; entries=%d\\n", fileCount);
+    Serial.printf("[NAV] double MODE: parent folder -> %s; entries=%d\\n",
+                  currentPath.c_str(), fileCount);
   }
+}
+
+void handleModeSingleClick() {
+  if (askContinueReading) {
+    confirmContinuePopup(false);
+    return;
+  }
+  // 阅读正文中的单短按不再执行返回；返回书架必须双短按。
+  if (currentMode == READER && !showingChapters) return;
+  // “..”是返回入口，禁止单短按触发，统一改为双短按返回父目录。
+  if (currentMode == FILE_LIST && fileCount > 0) {
+    String entry = fileList[selectedFileIndex];
+    int sep = entry.indexOf('|');
+    String name = (sep >= 0) ? entry.substring(0, sep) : entry;
+    if (name == "..") return;
+  }
+  handleKey('M');
 }
 
 void confirmContinuePopup(bool longPress) {
@@ -2484,8 +2522,15 @@ void processKeyEvent(const KeyEvent &event) {
           displayAskContinue();
         }
       }
-    } else {
-      confirmContinuePopup(heldMs >= 800);
+    } else if (heldMs < 800) {
+      if (modeBackClickPending &&
+          (uint32_t)(event.timeMs - modeBackClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
+        modeBackClickPending = false;
+        handleModeDoubleClickBack();
+      } else {
+        modeBackClickPending = true;
+        modeBackClickAt = event.timeMs;
+      }
     }
     return;
   }
@@ -2507,11 +2552,17 @@ void processKeyEvent(const KeyEvent &event) {
       } else if (displayModeClickPending &&
                  (uint32_t)(event.timeMs - displayModeClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
         displayModeClickPending = false;
-        displaySavePrompt = false;
-        displaySettingsPopup = 0;
-        displaySettingsMode = false;
-        needRefresh = true;
-        Serial.println("[DISPLAY CFG] MODE double-click: exit settings without saving");
+        if (displaySavePrompt) {
+          displaySavePrompt = false;
+          needRefresh = true;
+        } else if (displaySettingsPopup != 0) {
+          displaySettingsPopup = 0;
+          needRefresh = true;
+        } else {
+          displaySettingsMode = false;
+          needRefresh = true;
+          Serial.println("[DISPLAY CFG] MODE double-click: returned to shelf without saving");
+        }
       } else {
         displayModeClickPending = true;
         displayModeClickAt = event.timeMs;
@@ -2524,9 +2575,15 @@ void processKeyEvent(const KeyEvent &event) {
 
   if (event.key == 0) {
     if (heldMs >= 800) {
+      modeBackClickPending = false;
       handleModeLongPress();
+    } else if (modeBackClickPending &&
+               (uint32_t)(event.timeMs - modeBackClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
+      modeBackClickPending = false;
+      handleModeDoubleClickBack();
     } else {
-      handleKey('M');
+      modeBackClickPending = true;
+      modeBackClickAt = event.timeMs;
     }
     return;
   }
@@ -2635,6 +2692,11 @@ void handleKeys() {
     displayModeClickPending = false;
     displaySettingsSingleClick();
   }
+  if (!displaySettingsMode && modeBackClickPending &&
+      (uint32_t)(now - modeBackClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
+    modeBackClickPending = false;
+    handleModeSingleClick();
+  }
   uint32_t edgeCountSnapshot;
   uint32_t modeEdges, upEdges, downEdges;
 
@@ -2717,17 +2779,7 @@ void shortModePress() {
   switch (currentMode) {
     case FILE_LIST: openSelectedFile(); break;
     case READER:
-      if (showingChapters) {
-        showingChapters = false;
-        REQUEST_FULL_REFRESH();
-        startAsyncScan();
-      } else {
-        stopAsyncScan();
-        saveBookmark();
-        setCpuFrequencyMhz(160);
-        currentMode = FILE_LIST;
-        REQUEST_FULL_REFRESH();
-      }
+      // 正文页返回书架统一由 MODE 双短按处理；单短按不执行返回。
       break;
     default: break;
   }
