@@ -30,10 +30,10 @@
 #define KEY_DOWN 0
 
 // MODE 单独消抖；方向键略微提高消抖和最短按压时间，过滤刷新积压时的抖动边沿。
-#define MODE_DEBOUNCE_MS 35
-#define OTHER_KEY_DEBOUNCE_MS 35
-#define MODE_MIN_PRESS_MS 50
-#define OTHER_MIN_PRESS_MS 35
+#define MODE_DEBOUNCE_MS 25
+#define OTHER_KEY_DEBOUNCE_MS 25
+#define MODE_MIN_PRESS_MS 35
+#define OTHER_MIN_PRESS_MS 25
 
 // ==================== 驱动与全局对象 ====================
 DisplayAdapter display;
@@ -209,73 +209,75 @@ enum EReaderIcon16 : uint8_t {
 };
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
-static void drawReaderIcon24(uint8_t icon, int16_t x, int16_t y) {
+static void drawReaderIcon30(uint8_t icon, int16_t x, int16_t y) {
   const uint16_t c = GxEPD_BLACK;
-  // 24×24 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
+  #define ICON_SCALE(v) (((v) * 5 + 2) / 4)
+  // 30×30 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
   switch (icon) {
     case READER_ICON_BOOK:
-      display.drawRoundRect(x + 2, y + 2, 20, 20, 2, c);
-      display.drawLine(x + 12, y + 3, x + 12, y + 20, c);
-      display.drawLine(x + 4, y + 6, x + 10, y + 7, c);
-      display.drawLine(x + 14, y + 7, x + 20, y + 6, c);
-      display.drawLine(x + 4, y + 10, x + 10, y + 11, c);
-      display.drawLine(x + 14, y + 11, x + 20, y + 10, c);
+      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(2), 20, 20, 2, c);
+      display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(3), x + ICON_SCALE(12), y + ICON_SCALE(20), c);
+      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(6), x + ICON_SCALE(10), y + ICON_SCALE(7), c);
+      display.drawLine(x + ICON_SCALE(14), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(6), c);
+      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(10), x + ICON_SCALE(10), y + ICON_SCALE(11), c);
+      display.drawLine(x + ICON_SCALE(14), y + ICON_SCALE(11), x + ICON_SCALE(20), y + ICON_SCALE(10), c);
       break;
     case READER_ICON_FOLDER:
-      display.drawLine(x + 2, y + 7, x + 9, y + 7, c);
-      display.drawLine(x + 9, y + 7, x + 12, y + 10, c);
-      display.drawLine(x + 12, y + 10, x + 22, y + 10, c);
-      display.drawRoundRect(x + 2, y + 9, 20, 13, 2, c);
+      display.drawLine(x + ICON_SCALE(2), y + ICON_SCALE(7), x + ICON_SCALE(9), y + ICON_SCALE(7), c);
+      display.drawLine(x + ICON_SCALE(9), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(10), c);
+      display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(10), x + ICON_SCALE(22), y + ICON_SCALE(10), c);
+      display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(9), 20, 13, 2, c);
       break;
     case READER_ICON_BOOKSHELF:
-      display.drawFastHLine(x + 1, y + 21, 22, c);
-      display.drawRoundRect(x + 3, y + 7, 5, 14, 1, c);
-      display.drawRoundRect(x + 9, y + 3, 6, 18, 1, c);
-      display.drawRoundRect(x + 16, y + 8, 5, 13, 1, c);
+      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(21), 22, c);
+      display.drawRoundRect(x + ICON_SCALE(3), y + ICON_SCALE(7), 5, 14, 1, c);
+      display.drawRoundRect(x + ICON_SCALE(9), y + ICON_SCALE(3), 6, 18, 1, c);
+      display.drawRoundRect(x + ICON_SCALE(16), y + ICON_SCALE(8), 5, 13, 1, c);
       break;
     case READER_ICON_SETTINGS:
-      display.drawCircle(x + 12, y + 12, 7, c);
-      display.fillCircle(x + 12, y + 12, 2, c);
-      display.drawFastVLine(x + 11, y + 1, 4, c);
-      display.drawFastVLine(x + 11, y + 19, 4, c);
-      display.drawFastHLine(x + 1, y + 11, 4, c);
-      display.drawFastHLine(x + 19, y + 11, 4, c);
-      display.drawLine(x + 4, y + 4, x + 7, y + 7, c);
-      display.drawLine(x + 17, y + 17, x + 20, y + 20, c);
-      display.drawLine(x + 17, y + 7, x + 20, y + 4, c);
-      display.drawLine(x + 4, y + 20, x + 7, y + 17, c);
+      display.drawCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), 7, c);
+      display.fillCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), 2, c);
+      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(1), 4, c);
+      display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(19), 4, c);
+      display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(11), 4, c);
+      display.drawFastHLine(x + ICON_SCALE(19), y + ICON_SCALE(11), 4, c);
+      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(4), x + ICON_SCALE(7), y + ICON_SCALE(7), c);
+      display.drawLine(x + ICON_SCALE(17), y + ICON_SCALE(17), x + ICON_SCALE(20), y + ICON_SCALE(20), c);
+      display.drawLine(x + ICON_SCALE(17), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(4), c);
+      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(20), x + ICON_SCALE(7), y + ICON_SCALE(17), c);
       break;
     case READER_ICON_DISPLAY:
-      display.drawRoundRect(x + 1, y + 3, 22, 15, 2, c);
-      display.drawFastVLine(x + 12, y + 18, 4, c);
-      display.drawFastHLine(x + 7, y + 22, 11, c);
-      display.drawFastHLine(x + 5, y + 8, 14, c);
+      display.drawRoundRect(x + ICON_SCALE(1), y + ICON_SCALE(3), 22, 15, 2, c);
+      display.drawFastVLine(x + ICON_SCALE(12), y + ICON_SCALE(18), 4, c);
+      display.drawFastHLine(x + ICON_SCALE(7), y + ICON_SCALE(22), 11, c);
+      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(8), 14, c);
       break;
     case READER_ICON_FONT:
-      display.drawLine(x + 3, y + 21, x + 10, y + 3, c);
-      display.drawLine(x + 10, y + 3, x + 17, y + 21, c);
-      display.drawFastHLine(x + 6, y + 14, 9, c);
-      display.drawLine(x + 16, y + 13, x + 21, y + 21, c);
+      display.drawLine(x + ICON_SCALE(3), y + ICON_SCALE(21), x + ICON_SCALE(10), y + ICON_SCALE(3), c);
+      display.drawLine(x + ICON_SCALE(10), y + ICON_SCALE(3), x + ICON_SCALE(17), y + ICON_SCALE(21), c);
+      display.drawFastHLine(x + ICON_SCALE(6), y + ICON_SCALE(14), 9, c);
+      display.drawLine(x + ICON_SCALE(16), y + ICON_SCALE(13), x + ICON_SCALE(21), y + ICON_SCALE(21), c);
       break;
     case READER_ICON_CHAPTERS:
       for (int8_t row = 0; row < 3; ++row) {
-        display.fillRect(x + 2, y + 4 + row * 7, 4, 4, c);
-        display.drawFastHLine(x + 10, y + 6 + row * 7, 12, c);
+        display.fillRect(x + ICON_SCALE(2), y + ICON_SCALE(4) + row * 7, 4, 4, c);
+        display.drawFastHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * 7, 12, c);
       }
       break;
     case READER_ICON_BOOKMARK:
-      display.drawRoundRect(x + 4, y + 2, 16, 20, 2, c);
-      display.drawLine(x + 4, y + 21, x + 12, y + 15, c);
-      display.drawLine(x + 12, y + 15, x + 20, y + 21, c);
+      display.drawRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(2), 16, 20, 2, c);
+      display.drawLine(x + ICON_SCALE(4), y + ICON_SCALE(21), x + ICON_SCALE(12), y + ICON_SCALE(15), c);
+      display.drawLine(x + ICON_SCALE(12), y + ICON_SCALE(15), x + ICON_SCALE(20), y + ICON_SCALE(21), c);
       break;
     case READER_ICON_BACK:
-      display.drawFastHLine(x + 5, y + 7, 16, c);
-      display.drawLine(x + 5, y + 7, x + 12, y + 2, c);
-      display.drawLine(x + 5, y + 7, x + 12, y + 12, c);
-      display.drawLine(x + 20, y + 7, x + 20, y + 19, c);
-      display.drawLine(x + 20, y + 19, x + 9, y + 19, c);
+      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(7), 16, c);
+      display.drawLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(2), c);
+      display.drawLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(12), c);
+      display.drawLine(x + ICON_SCALE(20), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(19), c);
+      display.drawLine(x + ICON_SCALE(20), y + ICON_SCALE(19), x + ICON_SCALE(9), y + ICON_SCALE(19), c);
       break;
   }
+  #undef ICON_SCALE
 }
 static uint8_t classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
   if (displayName == "..") return READER_ICON_BACK;
@@ -397,19 +399,13 @@ void IRAM_ATTR recordKeyEdge(uint8_t key, uint8_t pin) {
 }
 
 // 设置页刷新边界：刷新期间发生的按键不参与短按、双击或长按判定。
+// E-paper refreshes can block for seconds. Never clear the key queue or
+// held-state trackers at refresh boundaries: doing so loses MODE/UP edges.
 void resetDisplaySettingsKeyTiming() {
-  if (!displaySettingsMode) return;
-  modeKeyTrack = { false, 0, 0, 0 };
-  upKeyTrack = { false, 0, 0, 0 };
-  downKeyTrack = { false, 0, 0, 0 };
-  for (uint8_t i = 0; i < 3; ++i) pendingKeyEdges[i].valid = false;
-  displayModeClickPending = false;
-  portENTER_CRITICAL(&keyEventMux);
-  keyEventTail = keyEventHead;
-  portEXIT_CRITICAL(&keyEventMux);
+  // Intentionally retained as a compatibility hook; no state is discarded.
 }
-void onDisplayRefreshBegin() { resetDisplaySettingsKeyTiming(); }
-void onDisplayRefreshEnd() { resetDisplaySettingsKeyTiming(); }
+void onDisplayRefreshBegin() {}
+void onDisplayRefreshEnd() {}
 
 // =====================================================
 // 按键状态监测：每5秒输出一次
@@ -1203,10 +1199,10 @@ void displayFileList() {
         if (i == selectedFileIndex) display.fillRect(x, y + 3, 3, 24, GxEPD_BLACK);
 
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
-        drawReaderIcon24(icon, x + 5, y + 3);
+        drawReaderIcon30(icon, x + 3, y + 1);
 
-        const int textX = x + 34;
-        const int maxW = cellW - 38;
+        const int textX = x + 40;
+        const int maxW = cellW - 44;
         String lines[2] = { "", "" };
         int lineCount = 0, lineWidth = 0, offset = 0;
         while (offset < (int)displayStr.length() && lineCount < 2) {
@@ -1350,38 +1346,40 @@ void displayDisplaySettings() {
     display.drawFastVLine(dividerX, 29, h - 31, GxEPD_BLACK);
 
     const char* categories[4] = {"屏幕型号", "刷新方式", "屏幕信息", "更换屏幕"};
+    // Avoid reverse-video Chinese glyphs: the EPF2 renderer is monochrome
+    // black-on-white. Mark the active row with a larger solid bar instead.
+    u8g2Fonts.setFont(FONT_TINY);
     for (uint8_t i = 0; i < 4; ++i) {
       const int y = 43 + i * 20;
-      if (i == displaySettingsCategory) {
-        display.fillRect(2, y - 12, leftW - 6, 17, GxEPD_BLACK);
-        u8g2Fonts.setForegroundColor(GxEPD_WHITE);
-      } else {
-        u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-      }
-      u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(7, y);
-      u8g2Fonts.print(categories[i]);
+      if (i == displaySettingsCategory)
+        display.fillRect(2, y - 13, 4, 17, GxEPD_BLACK);
+      drawMainText(categories[i], 10, y);
     }
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
 
     // 右侧始终显示当前分类摘要；只有具体细项才进入弹窗。
     u8g2Fonts.setFont(FONT_TINY);
     if (displaySettingsCategory == 0) {
+      const int colGap = 8;
+      const int colW = (w - rightX - 5 - colGap) / 2;
+      const int driverX = rightX + colW + colGap;
       u8g2Fonts.setCursor(rightX, 42);
-      u8g2Fonts.print("当前屏幕");
-      String panel = relation ? String(relation->panelDisplayName) : String("未识别屏幕");
+      u8g2Fonts.print("屏幕型号");
+      u8g2Fonts.setCursor(driverX, 42);
+      u8g2Fonts.print("驱动");
+      String panel = relation ? String(relation->panelDisplayName) : String("未识别");
       panel.replace("英寸", " 英寸");
-      panel = fitUiText(panel, w - rightX - 5);
+      panel = fitUiText(panel, colW);
+      String driver = relation ? String(relation->driverDisplayName) : String("未知");
+      driver = fitUiText(driver, w - driverX - 5);
       u8g2Fonts.setFont(FONT_SMALL);
-      u8g2Fonts.setCursor(rightX, 62);
+      u8g2Fonts.setCursor(rightX, 66);
       u8g2Fonts.print(panel);
-      u8g2Fonts.setFont(FONT_TINY);
-      String driver = relation ? String("当前驱动：") + relation->driverDisplayName : String("当前驱动：未知");
-      driver = fitUiText(driver, w - rightX - 5);
-      u8g2Fonts.setCursor(rightX, 82);
+      u8g2Fonts.setCursor(driverX, 66);
       u8g2Fonts.print(driver);
+      u8g2Fonts.setFont(FONT_TINY);
       u8g2Fonts.setCursor(rightX, 105);
-      u8g2Fonts.print("MODE：选择屏幕/驱动");
+      u8g2Fonts.print("MODE：更改型号与驱动");
     } else if (displaySettingsCategory == 1) {
       u8g2Fonts.setCursor(rightX, 42);
       u8g2Fonts.print("当前刷新策略");
