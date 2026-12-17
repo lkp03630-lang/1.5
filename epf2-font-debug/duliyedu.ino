@@ -404,6 +404,8 @@ struct PendingKeyEdge {
 PendingKeyEdge pendingKeyEdges[3] = {};
 bool displayModeClickPending = false;
 uint32_t displayModeClickAt = 0;
+bool displaySavePromptClickPending = false;
+uint32_t displaySavePromptClickAt = 0;
 // 普通界面的 MODE 双短按用于返回上一层；单击动作延迟到双击窗口结束后执行。
 bool modeBackClickPending = false;
 uint32_t modeBackClickAt = 0;
@@ -1371,7 +1373,8 @@ void displayFileList() {
         }
 
         u8g2Fonts.setFont(FONT_TINY);
-        const int firstBaseline = y + 12;
+        // 名称在图标右侧的文字区域垂直居中；单行与双行分别计算起始基线。
+        const int firstBaseline = (lineCount == 0) ? (y + 22) : (y + 13);
         for (int k = 0; k <= lineCount; ++k) {
           if (lines[k].length()) {
             u8g2Fonts.setCursor(textX, firstBaseline + k * 12);
@@ -1437,11 +1440,8 @@ static void displaySettingsSingleClick() {
 }
 
 static void moveDisplaySettingsSelection(int direction) {
-  if (displaySavePrompt) {
-    displaySavePromptChoice = (displaySavePromptChoice + 1) % 2;
-    needRefresh = true;
-    return;
-  }
+  // 确认框只接受 MODE 单击/双击；方向键不改变保存动作。
+  if (displaySavePrompt) return;
   if (displaySettingsPopup == 1) {
     uint8_t count = 0;
     displayMenuRelations(count);
@@ -1639,19 +1639,16 @@ void displayDisplaySettings() {
       display.fillRect(dialogX, dialogY, dialogW, dialogH, GxEPD_WHITE);
       display.drawRect(dialogX, dialogY, dialogW, dialogH, GxEPD_BLACK);
       u8g2Fonts.setFont(FONT_SMALL);
-      const char* promptTitle = "保存设置并更换屏幕？";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(promptTitle) / 2, dialogY + 23);
+      const char* promptTitle = "确认保存并更换屏幕？";
+      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(promptTitle) / 2, dialogY + 31);
       u8g2Fonts.print(promptTitle);
-      const char* cancelText = displaySavePromptChoice == 0 ? "> 取消" : "  取消";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(cancelText) / 2, dialogY + 49);
-      u8g2Fonts.print(cancelText);
-      const char* saveText = displaySavePromptChoice == 1 ? "> 保存并断电更换" : "  保存并断电更换";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
-      u8g2Fonts.print(saveText);
       u8g2Fonts.setFont(FONT_TINY);
-      const char* hintLine = "UP/DOWN选择  短按M确认";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine) / 2, dialogY + 94);
-      u8g2Fonts.print(hintLine);
+      const char* hintLine1 = "短按M一次：保存并校验";
+      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine1) / 2, dialogY + 58);
+      u8g2Fonts.print(hintLine1);
+      const char* hintLine2 = "短按M两次：取消并返回";
+      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine2) / 2, dialogY + 79);
+      u8g2Fonts.print(hintLine2);
     }
   } while (display.nextPage());
   endDisplayRefresh();
@@ -2548,15 +2545,20 @@ void processKeyEvent(const KeyEvent &event) {
           displaySettingsPopup = 0;
           displaySavePrompt = true;
           displaySavePromptChoice = 0;
+          displaySavePromptClickPending = false;
           needRefresh = true;
         }
       } else if (displaySavePrompt) {
-        // 保存确认框中，短按 M 立即确认当前选项，避免双击/延迟单击造成操作不明。
-        if (displaySavePromptChoice == 1) {
-          saveDisplaySettingsAndPrepareReplacement();
-        } else {
+        // 确认框：先暂存单击，等待双击窗口；第二次短按取消，超时则执行保存。
+        if (displaySavePromptClickPending &&
+            (uint32_t)(event.timeMs - displaySavePromptClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
+          displaySavePromptClickPending = false;
           displaySavePrompt = false;
           needRefresh = true;
+          Serial.println("[DISPLAY CFG] MODE double-click: cancelled replacement");
+        } else {
+          displaySavePromptClickPending = true;
+          displaySavePromptClickAt = event.timeMs;
         }
       } else if (displayModeClickPending &&
                  (uint32_t)(event.timeMs - displayModeClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
@@ -2694,6 +2696,11 @@ void handleKeys() {
   // 只有电平稳定达到消抖时间，才交给按键处理函数
   uint32_t now = millis();
   processStableKeyEdges(now);
+  if (displaySettingsMode && displaySavePrompt && displaySavePromptClickPending &&
+      (uint32_t)(now - displaySavePromptClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
+    displaySavePromptClickPending = false;
+    saveDisplaySettingsAndPrepareReplacement();
+  }
   if (displaySettingsMode && !displaySavePrompt && displayModeClickPending &&
       (uint32_t)(now - displayModeClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
     displayModeClickPending = false;
