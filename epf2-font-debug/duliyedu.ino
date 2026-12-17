@@ -242,8 +242,8 @@ static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
       display.drawRoundRect(x + ICON_SCALE(16), y + ICON_SCALE(8), ICON_SCALE(5), ICON_SCALE(13), ICON_SCALE(1), c);
       break;
     case READER_ICON_SETTINGS:
-      display.drawCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), 7, c);
-      display.fillCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), 2, c);
+      display.drawCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), ICON_SCALE(7), c);
+      display.fillCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), ICON_SCALE(2), c);
       display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(1), ICON_SCALE(4), c);
       display.drawFastVLine(x + ICON_SCALE(11), y + ICON_SCALE(19), ICON_SCALE(4), c);
       display.drawFastHLine(x + ICON_SCALE(1), y + ICON_SCALE(11), ICON_SCALE(4), c);
@@ -267,8 +267,8 @@ static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
       break;
     case READER_ICON_CHAPTERS:
       for (int8_t row = 0; row < 3; ++row) {
-        display.fillRect(x + ICON_SCALE(2), y + ICON_SCALE(4) + row * 7, ICON_SCALE(4), ICON_SCALE(4), c);
-        display.drawFastHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * 7, ICON_SCALE(12), c);
+        display.fillRect(x + ICON_SCALE(2), y + ICON_SCALE(4) + row * ICON_SCALE(7), ICON_SCALE(4), ICON_SCALE(4), c);
+        display.drawFastHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * ICON_SCALE(7), ICON_SCALE(12), c);
       }
       break;
     case READER_ICON_BOOKMARK:
@@ -1355,7 +1355,7 @@ void displayDisplaySettings() {
     const char* categories[4] = {"屏幕型号", "刷新方式", "屏幕信息", "更换屏幕"};
     // Avoid reverse-video Chinese glyphs: the EPF2 renderer is monochrome
     // black-on-white. Mark the active row with a larger solid bar instead.
-    u8g2Fonts.setFont(FONT_SMALL);
+    u8g2Fonts.setFont(FONT_MAIN);
     for (uint8_t i = 0; i < 4; ++i) {
       const int y = 43 + i * 21;
       if (i == displaySettingsCategory)
@@ -1445,7 +1445,7 @@ void displayDisplaySettings() {
         const int innerX = boxX + 8;
         const int innerW = boxW - 16;
         const int gap = 8;
-        const int panelW = (innerW - gap) / 2;
+        const int panelW = (innerW - gap) * 5 / 8;
         const int driverX = innerX + panelW + gap;
         u8g2Fonts.setFont(FONT_TINY);
         u8g2Fonts.setCursor(innerX, 36);
