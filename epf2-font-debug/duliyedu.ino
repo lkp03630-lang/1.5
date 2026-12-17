@@ -1092,7 +1092,7 @@ void displayFileList() {
   const int cols = 2;
   const int rows = 3;
   const int marginX = 8;
-  const int startY = 34;
+  const int startY = 29;
   const int gapX = 8;
   const int rowH = (h - startY - 3) / rows;
   const int cellW = (w - marginX * 2 - gapX) / cols;
@@ -1124,13 +1124,13 @@ void displayFileList() {
       }
     }
     titleStr = safeTruncate(titleStr, 150);
-    drawMainText(titleStr.c_str(), 6, 15);
+    drawMainText(titleStr.c_str(), 6, 18);
 
     u8g2Fonts.setFont(FONT_TINY);
     const String tip = "长按MODE返回";
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 15);
+    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
     u8g2Fonts.print(tip);
-    display.drawFastHLine(0, 25, w, GxEPD_BLACK);
+    display.drawFastHLine(0, 22, w, GxEPD_BLACK);
 
     if (fileCount == 0) {
       u8g2Fonts.setFont(FONT_MAIN);
