@@ -78,12 +78,14 @@ jobs:
             '本包只含编译所需主程序、本地头文件和源文件；不含测试文本、字体源 ZIP、历史 BIN 和构建缓存。' \
             'EPF2 字体不是编译依赖；运行时按项目说明放入 SD 卡 /fonts/ 目录。' \
             > /tmp/arduino-source/duliyedu/编译说明.txt
+          cd /tmp/arduino-source
+          zip -r /tmp/ESP32C3-Reader-ArduinoIDE-Source.zip duliyedu
 
       - name: Upload Arduino IDE source package
         uses: actions/upload-artifact@v4
         with:
           name: ESP32C3-Reader-ArduinoIDE-Source
-          path: /tmp/arduino-source/duliyedu/
+          path: /tmp/ESP32C3-Reader-ArduinoIDE-Source.zip
           if-no-files-found: error
           retention-days: 30
 
