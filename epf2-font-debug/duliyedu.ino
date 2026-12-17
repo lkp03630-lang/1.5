@@ -2746,8 +2746,8 @@ void handleKeys() {
       if (target > track->repeatCount) {
         const uint16_t extra = (uint16_t)(target - track->repeatCount);
         if (keyTestMode) {
+          // 只累计数据；松开时统一刷新诊断页，避免按住期间反复刷新电子纸。
           keyTestRepeatCount[key] += extra;
-          needRefresh = true;
         } else if (displaySettingsMode) {
           for (uint16_t n = 0; n < extra; ++n)
             moveDisplaySettingsSelection(key == 1 ? -1 : 1);
