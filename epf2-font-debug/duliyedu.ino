@@ -2554,6 +2554,19 @@ void processKeyEvent(const KeyEvent &event) {
       if (keyTestLastLong) handleModeLongPress();
       else needRefresh = true;
     } else {
+      if (heldMs >= KEY_REPEAT_START_MS) {
+        const repeatElapsed = heldMs - KEY_REPEAT_START_MS;
+        uint32_t target = 1;
+        if (repeatElapsed <= KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER)
+          target += repeatElapsed / KEY_REPEAT_INITIAL_MS;
+        else {
+          target += KEY_REPEAT_ACCEL_AFTER;
+          target += (repeatElapsed - KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER) /
+                    KEY_REPEAT_FAST_MS;
+        }
+        if (target > track->repeatCount)
+          keyTestRepeatCount[event.key] += target - track->repeatCount;
+      }
       needRefresh = true;
     }
     return;
@@ -2713,7 +2726,7 @@ void handleKeys() {
       (unsigned long)downEdges);
   }
 
-  if (!askContinueReading && !keyTestMode) {
+  if (!askContinueReading) {
     KeyTrack* repeatTracks[2] = { &upKeyTrack, &downKeyTrack };
     for (uint8_t key = 1; key <= 2; ++key) {
       KeyTrack* track = repeatTracks[key - 1];
