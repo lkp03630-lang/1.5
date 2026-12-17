@@ -1792,7 +1792,17 @@ void saveDisplaySettingsAndPrepareReplacement() {
 }
 void displayReaderContent() {
   readerContentEmpty = false;
-  if (!txtFile || !sdCardAvailable) return;
+  if (!txtFile || !sdCardAvailable) {
+    Serial.printf("[READER BLOCKED] valid=%d sd=%d mode=%d path=%s\\n",
+                  (bool)txtFile ? 1 : 0, sdCardAvailable ? 1 : 0,
+                  (int)currentMode, currentFileName.c_str());
+    return;
+  }
+  Serial.printf("[READER BEGIN] path=%s size=%lu pos=%lu available=%d page=%d cache=%d scan=%d\\n",
+                currentFileName.c_str(), (unsigned long)txtFile.size(),
+                (unsigned long)txtFile.position(), txtFile.available(),
+                currentPage + 1, asyncScanComplete ? 1 : 0,
+                asyncScanRunning ? 1 : 0);
 
   // Also guard completed-cache opens, where no background scan will run to
   // correct an out-of-range bookmark.
@@ -1948,6 +1958,9 @@ void displayReaderContent() {
     } else {
       skipBOM(txtFile);
     }
+    Serial.printf("[READER READ] before pos=%lu available=%d skip=%d linesPerPage=%d\\n",
+                  (unsigned long)txtFile.position(), txtFile.available(),
+                  skipScreenLines, linesPerPage);
     while (txtFile.available() && drawnLines < linesPerPage) {
       loopCounter++;
       if (loopCounter % 100 == 0) {
@@ -2038,6 +2051,9 @@ void displayReaderContent() {
   } while (display.nextPage());
 
   endDisplayRefresh();
+  Serial.printf("[READER END] path=%s drawn=%d finalPos=%lu available=%d\\n",
+                currentFileName.c_str(), drawnLines,
+                (unsigned long)txtFile.position(), txtFile.available());
   txtFile.seek(0);
   waitRefresh();
 }
@@ -2354,7 +2370,16 @@ void openSelectedFile() {
     if (!SD.mkdir(fullPath)) return;
   }
   File file = SD.open(fullPath);
-  if (!file) return;
+  if (!file) {
+    Serial.printf("[OPEN FAIL] path=%s sd=%d count=%d selected=%d\\n",
+                  fullPath.c_str(), sdCardAvailable ? 1 : 0,
+                  fileCount, selectedFileIndex);
+    return;
+  }
+  Serial.printf("[OPEN HANDLE] path=%s dir=%d size=%lu pos=%lu available=%d\\n",
+                fullPath.c_str(), file.isDirectory() ? 1 : 0,
+                (unsigned long)file.size(), (unsigned long)file.position(),
+                file.available());
   if (file.isDirectory()) {
     file.close();
     currentPath = fullPath;
@@ -2366,8 +2391,10 @@ void openSelectedFile() {
   if (txtFile) txtFile.close();
   txtFile = file;
   currentFileName = fullPath;
-  Serial.printf("[OPEN] reader selected path=%s size=%lu verified=1\\n",
-                currentFileName.c_str(), (unsigned long)txtFile.size());
+  Serial.printf("[OPEN READY] path=%s valid=%d size=%lu pos=%lu available=%d\\n",
+                currentFileName.c_str(), (bool)txtFile ? 1 : 0,
+                (unsigned long)txtFile.size(), (unsigned long)txtFile.position(),
+                txtFile.available());
   winCount = 0;
   winStart = 0;
   sparseCount = 0;
