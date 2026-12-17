@@ -44,13 +44,20 @@ int partialRefreshCount = 0;
 // GPIO8 is the DevKitM-1 addressable RGB LED. A dedicated task makes the
 // activity indication a short pulse even while the display driver waits for BUSY.
 static TaskHandle_t workLedPulseTaskHandle = nullptr;
+static void clearWorkLed() {
+  rgbLedWrite(8, 0, 0, 0);
+  pinMode(8, OUTPUT);
+  digitalWrite(8, LOW);
+  delayMicroseconds(100);
+  pinMode(8, INPUT);
+}
 static void workLedPulseTask(void *parameter) {
   (void)parameter;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     rgbLedWrite(8, 18, 0, 0);
     vTaskDelay(pdMS_TO_TICKS(55));
-    rgbLedWrite(8, 0, 0, 0);
+    clearWorkLed();
   }
 }
 static void pulseWorkLed() {
@@ -211,8 +218,8 @@ enum EReaderIcon16 : uint8_t {
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
 static void drawReaderIcon30(uint8_t icon, int16_t x, int16_t y) {
   const uint16_t c = GxEPD_BLACK;
-  #define ICON_SCALE(v) (((v) * 5 + 2) / 4)
-  // 30×30 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
+  #define ICON_SCALE(v) (((v) * 3 + 1) / 2)
+  // 36×36 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
   switch (icon) {
     case READER_ICON_BOOK:
       display.drawRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(2), ICON_SCALE(20), ICON_SCALE(20), ICON_SCALE(2), c);
@@ -729,7 +736,7 @@ void enterSleep() {
   // Stop the pulse task before sending the final OFF frame. Otherwise a
   // queued notification could turn the RGB LED back on during sleep entry.
   if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
-  rgbLedWrite(8, 0, 0, 0); // WS2812 RGB indicator: idle/off
+  clearWorkLed(); // WS2812 RGB indicator: force DIN low after the OFF frame
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
@@ -1199,10 +1206,10 @@ void displayFileList() {
         if (i == selectedFileIndex) display.fillRect(x, y + 3, 3, 24, GxEPD_BLACK);
 
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
-        drawReaderIcon30(icon, x + 3, y + 1);
+        drawReaderIcon30(icon, x + 1, y + 0);
 
-        const int textX = x + 40;
-        const int maxW = cellW - 44;
+        const int textX = x + 50;
+        const int maxW = cellW - 54;
         String lines[2] = { "", "" };
         int lineCount = 0, lineWidth = 0, offset = 0;
         while (offset < (int)displayStr.length() && lineCount < 2) {
@@ -1321,7 +1328,7 @@ static void moveDisplaySettingsSelection(int direction) {
 void displayDisplaySettings() {
   const int w = display.width();
   const int h = display.height();
-  const int leftW = 78;
+  const int leftW = 92;
   const int dividerX = leftW;
   const int rightX = leftW + 8;
   const bool partialAllowed = pendingDisplaySupportsPartial();
@@ -1348,11 +1355,11 @@ void displayDisplaySettings() {
     const char* categories[4] = {"屏幕型号", "刷新方式", "屏幕信息", "更换屏幕"};
     // Avoid reverse-video Chinese glyphs: the EPF2 renderer is monochrome
     // black-on-white. Mark the active row with a larger solid bar instead.
-    u8g2Fonts.setFont(FONT_TINY);
+    u8g2Fonts.setFont(FONT_SMALL);
     for (uint8_t i = 0; i < 4; ++i) {
-      const int y = 43 + i * 20;
+      const int y = 43 + i * 21;
       if (i == displaySettingsCategory)
-        display.fillRect(2, y - 13, 4, 17, GxEPD_BLACK);
+        display.fillRect(2, y - 14, 4, 18, GxEPD_BLACK);
       drawMainText(categories[i], 10, y);
     }
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
@@ -1431,24 +1438,37 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(popupTitle)) / 2, 20);
       u8g2Fonts.print(popupTitle);
       display.drawFastHLine(boxX + 4, 25, boxW - 8, GxEPD_BLACK);
-      u8g2Fonts.setFont(FONT_TINY);
+      u8g2Fonts.setFont(FONT_SMALL);
       if (displaySettingsPopup == 1) {
         uint8_t count = 0;
         const EpaperPanelDriverRelation** items = displayMenuRelations(count);
+        const int innerX = boxX + 8;
+        const int innerW = boxW - 16;
+        const int gap = 8;
+        const int panelW = (innerW - gap) / 2;
+        const int driverX = innerX + panelW + gap;
+        u8g2Fonts.setFont(FONT_TINY);
+        u8g2Fonts.setCursor(innerX, 36);
+        u8g2Fonts.print("屏幕型号");
+        u8g2Fonts.setCursor(driverX, 36);
+        u8g2Fonts.print("驱动");
+        u8g2Fonts.setFont(FONT_SMALL);
         for (uint8_t row = 0; row < 3 && displayPopupScroll + row < count; ++row) {
           const uint8_t idx = displayPopupScroll + row;
-          const int y = 43 + row * 25;
-          if (idx == displayPopupSelected) display.drawRect(boxX + 4, y - 13, boxW - 8, 22, GxEPD_BLACK);
+          const int y = 56 + row * 21;
+          if (idx == displayPopupSelected)
+            display.drawRect(boxX + 4, y - 14, boxW - 8, 19, GxEPD_BLACK);
           String panel = items[idx]->panelDisplayName;
           panel.replace("英寸", " 英寸");
-          panel = fitUiText(panel, w - 26);
-          u8g2Fonts.setCursor(boxX + 10, y - 2);
+          panel = fitUiText(panel, panelW);
+          String driver = String(items[idx]->driverDisplayName);
+          driver = fitUiText(driver, innerW - panelW - gap);
+          u8g2Fonts.setCursor(innerX, y);
           u8g2Fonts.print(panel);
-          String driver = String("驱动：") + items[idx]->driverDisplayName;
-          driver = fitUiText(driver, w - 26);
-          u8g2Fonts.setCursor(boxX + 10, y + 8);
+          u8g2Fonts.setCursor(driverX, y);
           u8g2Fonts.print(driver);
         }
+        u8g2Fonts.setFont(FONT_TINY);
         u8g2Fonts.setCursor(boxX + 10, h - 12);
         u8g2Fonts.print("UP/DOWN滚动  MODE确认");
       } else {
@@ -2639,7 +2659,7 @@ void setup() {
   delay(100);
 
   // Clear any retained WS2812 color left by a previous firmware image.
-  rgbLedWrite(8, 0, 0, 0);
+  clearWorkLed();
   const BaseType_t ledTaskCreated = xTaskCreate(
       workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
       &workLedPulseTaskHandle);
