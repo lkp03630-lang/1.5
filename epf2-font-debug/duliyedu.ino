@@ -30,6 +30,7 @@
 #define KEY_DOWN 0
 
 // MODE 单独消抖；方向键略微提高消抖和最短按压时间，过滤刷新积压时的抖动边沿。
+// MODE/UP轻触响应窗口缩短；DOWN维持原有窗口，单独处理三键消抖。
 #define MODE_DEBOUNCE_MS 18
 #define UP_DEBOUNCE_MS 18
 #define DOWN_DEBOUNCE_MS 25
