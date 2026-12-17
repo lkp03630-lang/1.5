@@ -2604,7 +2604,29 @@ void processKeyEvent(const KeyEvent &event) {
     return;
   }
 
-  // UP/DOWN 的单步动作已在按下边沿执行，释放边沿只结束本次按压。
+  // 若电子纸刷新阻塞了主循环，释放边沿仍补齐这次长按期间应执行的连发次数。
+  // 正常运行时 handleKeys() 已经执行过的次数由 repeatCount 记录，不会重复补发。
+  if (heldMs >= KEY_REPEAT_START_MS) {
+    const uint32_t repeatElapsed = heldMs - KEY_REPEAT_START_MS;
+    uint32_t target = 1;
+    if (repeatElapsed <= KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER) {
+      target += repeatElapsed / KEY_REPEAT_INITIAL_MS;
+    } else {
+      target += KEY_REPEAT_ACCEL_AFTER;
+      target += (repeatElapsed - KEY_REPEAT_INITIAL_MS * KEY_REPEAT_ACCEL_AFTER) /
+                KEY_REPEAT_FAST_MS;
+    }
+    if (target > 100) target = 100;
+    if (target > track->repeatCount) {
+      const uint16_t extra = (uint16_t)(target - track->repeatCount);
+      if (displaySettingsMode) {
+        for (uint16_t n = 0; n < extra; ++n)
+          moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
+      } else {
+        applyDirectionalRepeat(event.key, extra);
+      }
+    }
+  }
   track->repeatCount = 0;
 }
 
