@@ -41,8 +41,6 @@ U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences prefs;
 int partialRefreshCount = 0;
 
-// GPIO8 is the DevKitM-1 addressable RGB LED. Keep the indicator pulse
-// synchronous and deterministic: no background task or queued notifications.
 // GPIO8 is the DevKitM-1 addressable RGB LED. Keep the pulse on a
 // dedicated task so the main loop and key-event processing are never blocked.
 static TaskHandle_t workLedPulseTaskHandle = nullptr;
