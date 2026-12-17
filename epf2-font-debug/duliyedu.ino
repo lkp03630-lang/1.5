@@ -2505,6 +2505,9 @@ void processKeyEvent(const KeyEvent &event) {
 
   if (heldMs < minPressMs) return;
 
+  // 方向键开始新的导航动作时，丢弃尚未完成的 MODE 单击候选，避免延迟误执行。
+  if (event.key != 0) modeBackClickPending = false;
+
   if (askContinueReading) {
     if (event.key == 1) {
       if ((unsigned long)(event.timeMs - lastPopupKeyTime) > 250) {
@@ -2531,6 +2534,8 @@ void processKeyEvent(const KeyEvent &event) {
         modeBackClickPending = true;
         modeBackClickAt = event.timeMs;
       }
+    } else {
+      modeBackClickPending = false;
     }
     return;
   }
@@ -2565,6 +2570,7 @@ void processKeyEvent(const KeyEvent &event) {
         displayModeClickAt = event.timeMs;
       }
     } else if (event.key == 1 || event.key == 2) {
+      displayModeClickPending = false;
       moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
     }
     return;
