@@ -78,7 +78,10 @@ String fileList[MAX_FILES + 2];
 int fileCount = 0;
 int selectedFileIndex = 0;
 bool displaySettingsMode = false;
-uint8_t selectedDisplaySetting = 0; // 0=屏幕型号，1=刷新模式
+uint8_t displaySettingsCategory = 0; // 左侧分类：型号、刷新、信息、更换
+uint8_t displaySettingsPopup = 0; // 0=无弹窗，1=屏幕/驱动选择，2=刷新方式
+uint8_t displayPopupSelected = 0;
+uint8_t displayPopupScroll = 0;
 bool displaySavePrompt = false;
 uint8_t displaySavePromptChoice = 0; // 0=取消，1=保存并断电更换
 bool displayChangeNotice = false; // 保存成功后保持提示，等待更换屏幕后手动重启
@@ -188,7 +191,74 @@ enum EReaderIcon16 : uint8_t {
 };
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
-static void drawReaderIcon16(uint8_t icon, int16_t x, int16_t y) {
+static void drawReaderIcon24(uint8_t icon, int16_t x, int16_t y) {
+  const uint16_t c = GxEPD_BLACK;
+  // 24×24 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
+  switch (icon) {
+    case READER_ICON_BOOK:
+      display.drawRoundRect(x + 2, y + 2, 20, 20, 2, c);
+      display.drawLine(x + 12, y + 3, x + 12, y + 20, c);
+      display.drawLine(x + 4, y + 6, x + 10, y + 7, c);
+      display.drawLine(x + 14, y + 7, x + 20, y + 6, c);
+      display.drawLine(x + 4, y + 10, x + 10, y + 11, c);
+      display.drawLine(x + 14, y + 11, x + 20, y + 10, c);
+      break;
+    case READER_ICON_FOLDER:
+      display.drawLine(x + 2, y + 7, x + 9, y + 7, c);
+      display.drawLine(x + 9, y + 7, x + 12, y + 10, c);
+      display.drawLine(x + 12, y + 10, x + 22, y + 10, c);
+      display.drawRoundRect(x + 2, y + 9, 20, 13, 2, c);
+      break;
+    case READER_ICON_BOOKSHELF:
+      display.drawFastHLine(x + 1, y + 21, 22, c);
+      display.drawRoundRect(x + 3, y + 7, 5, 14, 1, c);
+      display.drawRoundRect(x + 9, y + 3, 6, 18, 1, c);
+      display.drawRoundRect(x + 16, y + 8, 5, 13, 1, c);
+      break;
+    case READER_ICON_SETTINGS:
+      display.drawCircle(x + 12, y + 12, 7, c);
+      display.fillCircle(x + 12, y + 12, 2, c);
+      display.drawFastVLine(x + 11, y + 1, 4, c);
+      display.drawFastVLine(x + 11, y + 19, 4, c);
+      display.drawFastHLine(x + 1, y + 11, 4, c);
+      display.drawFastHLine(x + 19, y + 11, 4, c);
+      display.drawLine(x + 4, y + 4, x + 7, y + 7, c);
+      display.drawLine(x + 17, y + 17, x + 20, y + 20, c);
+      display.drawLine(x + 17, y + 7, x + 20, y + 4, c);
+      display.drawLine(x + 4, y + 20, x + 7, y + 17, c);
+      break;
+    case READER_ICON_DISPLAY:
+      display.drawRoundRect(x + 1, y + 3, 22, 15, 2, c);
+      display.drawFastVLine(x + 12, y + 18, 4, c);
+      display.drawFastHLine(x + 7, y + 22, 11, c);
+      display.drawFastHLine(x + 5, y + 8, 14, c);
+      break;
+    case READER_ICON_FONT:
+      display.drawLine(x + 3, y + 21, x + 10, y + 3, c);
+      display.drawLine(x + 10, y + 3, x + 17, y + 21, c);
+      display.drawFastHLine(x + 6, y + 14, 9, c);
+      display.drawLine(x + 16, y + 13, x + 21, y + 21, c);
+      break;
+    case READER_ICON_CHAPTERS:
+      for (int8_t row = 0; row < 3; ++row) {
+        display.fillRect(x + 2, y + 4 + row * 7, 4, 4, c);
+        display.drawFastHLine(x + 10, y + 6 + row * 7, 12, c);
+      }
+      break;
+    case READER_ICON_BOOKMARK:
+      display.drawRoundRect(x + 4, y + 2, 16, 20, 2, c);
+      display.drawLine(x + 4, y + 21, x + 12, y + 15, c);
+      display.drawLine(x + 12, y + 15, x + 20, y + 21, c);
+      break;
+    case READER_ICON_BACK:
+      display.drawFastHLine(x + 5, y + 7, 16, c);
+      display.drawLine(x + 5, y + 7, x + 12, y + 2, c);
+      display.drawLine(x + 5, y + 7, x + 12, y + 12, c);
+      display.drawLine(x + 20, y + 7, x + 20, y + 19, c);
+      display.drawLine(x + 20, y + 19, x + 9, y + 19, c);
+      break;
+  }
+}
   const uint16_t c = GxEPD_BLACK;
   switch (icon) {
     case READER_ICON_BOOK:
@@ -1164,13 +1234,13 @@ void displayFileList() {
         }
 
         // 选中态仅用短黑色标记，不绘制方框/卡片边框。
-        if (i == selectedFileIndex) display.fillRect(x, y + 5, 3, 17, GxEPD_BLACK);
+        if (i == selectedFileIndex) display.fillRect(x, y + 3, 3, 24, GxEPD_BLACK);
 
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
-        drawReaderIcon16(icon, x + 7, y + 5);
+        drawReaderIcon24(icon, x + 5, y + 3);
 
-        const int textX = x + 28;
-        const int maxW = cellW - 31;
+        const int textX = x + 34;
+        const int maxW = cellW - 38;
         String lines[2] = { "", "" };
         int lineCount = 0, lineWidth = 0, offset = 0;
         while (offset < (int)displayStr.length() && lineCount < 2) {
@@ -1189,7 +1259,7 @@ void displayFileList() {
         }
 
         u8g2Fonts.setFont(FONT_TINY);
-        const int firstBaseline = y + 13;
+        const int firstBaseline = y + 12;
         for (int k = 0; k <= lineCount; ++k) {
           if (lines[k].length()) {
             u8g2Fonts.setCursor(textX, firstBaseline + k * 12);
@@ -1205,14 +1275,92 @@ void displayFileList() {
   endDisplayRefresh();
   waitRefresh();
 }
+static const char* displayRefreshLabel(uint8_t mode, bool partialAllowed) {
+  if (mode == DISPLAY_REFRESH_FORCE_FULL) return "强制全刷";
+  if (mode == DISPLAY_REFRESH_PREFER_PARTIAL && partialAllowed) return "优先局刷";
+  return partialAllowed ? "自动（按屏幕能力）" : "自动（仅全刷）";
+}
+
+static void displaySettingsSingleClick() {
+  if (displaySavePrompt) return;
+  if (displaySettingsPopup == 1) {
+    uint8_t count = 0;
+    displayMenuRelations(count);
+    if (count && displayPopupSelected < count) {
+      displayMenuSelectIndex(displayPopupSelected);
+      if (!pendingDisplaySupportsPartial() &&
+          pendingDisplayRefresh == DISPLAY_REFRESH_PREFER_PARTIAL)
+        pendingDisplayRefresh = DISPLAY_REFRESH_AUTO;
+    }
+    displaySettingsPopup = 0;
+  } else if (displaySettingsPopup == 2) {
+    const bool partialAllowed = pendingDisplaySupportsPartial();
+    if (partialAllowed) {
+      pendingDisplayRefresh = displayPopupSelected;
+    } else {
+      pendingDisplayRefresh = displayPopupSelected == 0
+          ? DISPLAY_REFRESH_AUTO : DISPLAY_REFRESH_FORCE_FULL;
+    }
+    displaySettingsPopup = 0;
+  } else if (displaySettingsCategory == 0) {
+    uint8_t count = 0;
+    displayMenuRelations(count);
+    int current = displayMenuSelectedIndex();
+    displayPopupSelected = current < 0 ? 0 : (uint8_t)current;
+    displayPopupScroll = 0;
+    displaySettingsPopup = 1;
+  } else if (displaySettingsCategory == 1) {
+    const bool partialAllowed = pendingDisplaySupportsPartial();
+    displayPopupSelected = partialAllowed
+        ? pendingDisplayRefresh
+        : (pendingDisplayRefresh == DISPLAY_REFRESH_FORCE_FULL ? 1 : 0);
+    displayPopupScroll = 0;
+    displaySettingsPopup = 2;
+  } else if (displaySettingsCategory == 3) {
+    displaySavePrompt = true;
+    displaySavePromptChoice = 0;
+  }
+  needRefresh = true;
+}
+
+static void moveDisplaySettingsSelection(int direction) {
+  if (displaySavePrompt) {
+    displaySavePromptChoice = (displaySavePromptChoice + 1) % 2;
+    needRefresh = true;
+    return;
+  }
+  if (displaySettingsPopup == 1) {
+    uint8_t count = 0;
+    displayMenuRelations(count);
+    if (count) {
+      displayPopupSelected = (uint8_t)((displayPopupSelected + count +
+          (direction < 0 ? count - 1 : 1)) % count);
+      const uint8_t visible = 3;
+      if (displayPopupSelected < displayPopupScroll)
+        displayPopupScroll = displayPopupSelected;
+      else if (displayPopupSelected >= displayPopupScroll + visible)
+        displayPopupScroll = displayPopupSelected - visible + 1;
+    }
+  } else if (displaySettingsPopup == 2) {
+    const bool partialAllowed = pendingDisplaySupportsPartial();
+    const uint8_t count = partialAllowed ? 3 : 2;
+    displayPopupSelected = (uint8_t)((displayPopupSelected + count +
+        (direction < 0 ? count - 1 : 1)) % count);
+  } else {
+    displaySettingsCategory = (uint8_t)((displaySettingsCategory + 4 +
+        (direction < 0 ? 3 : 1)) % 4);
+  }
+  needRefresh = true;
+}
+
 void displayDisplaySettings() {
-  // 设置项采用独立弹窗式面板，按当前选项滚动显示，长型号不会挤出屏幕边框。
   const int w = display.width();
   const int h = display.height();
-  const int panelX = 4;
-  const int panelY = 28;
-  const int panelW = w - 8;
-  const int panelH = h - 32;
+  const int leftW = 78;
+  const int dividerX = leftW;
+  const int rightX = leftW + 8;
+  const bool partialAllowed = pendingDisplaySupportsPartial();
+  const EpaperPanelDriverRelation* relation = pendingDisplayRelation();
 
   beginDisplayRefresh(true);
   display.firstPage();
@@ -1223,107 +1371,154 @@ void displayDisplaySettings() {
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
 
-    const char* pageTitle = "屏幕设置";
-    drawMainText(pageTitle, (w - measureMainText(pageTitle)) / 2, 15);
-    const char* tabText = selectedDisplaySetting == 0 ? "型号 1/2" : "刷新 2/2";
+    const char* title = "屏幕设置";
+    drawMainText(title, 6, 17);
     u8g2Fonts.setFont(FONT_TINY);
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tabText) - 6, 15);
-    u8g2Fonts.print(tabText);
+    const char* hintTop = "MODE进入/确认";
+    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(hintTop) - 5, 17);
+    u8g2Fonts.print(hintTop);
     display.drawFastHLine(0, 25, w, GxEPD_BLACK);
+    display.drawFastVLine(dividerX, 29, h - 31, GxEPD_BLACK);
 
-    // 弹窗外框始终留出安全边距；内部列表只绘制可见行。
-    display.drawRect(panelX, panelY, panelW, panelH, GxEPD_BLACK);
-    u8g2Fonts.setFont(FONT_MAIN);
-    if (selectedDisplaySetting == 0) {
-      const char* sectionTitle = "适配屏幕型号";
-      drawMainText(sectionTitle, (w - measureMainText(sectionTitle)) / 2, 43);
-
-      uint8_t relationCount = 0;
-      const EpaperPanelDriverRelation** menuRelations = displayMenuRelations(relationCount);
-      const int selectedIndex = displayMenuSelectedIndex();
-      const int rowGap = 20;
-      const int firstBaseline = 64;
-      const int visibleRows = min(3, max(1, (h - 76) / rowGap));
-      int firstVisible = selectedIndex - visibleRows / 2;
-      if (firstVisible < 0) firstVisible = 0;
-      if (firstVisible + visibleRows > relationCount)
-        firstVisible = max(0, (int)relationCount - visibleRows);
-
-      if (relationCount == 0) {
-        drawMainText("暂无已编译的适配组合", 12, 76);
+    const char* categories[4] = {"屏幕型号", "刷新方式", "屏幕信息", "更换屏幕"};
+    for (uint8_t i = 0; i < 4; ++i) {
+      const int y = 43 + i * 20;
+      if (i == displaySettingsCategory) {
+        display.fillRect(2, y - 12, leftW - 6, 17, GxEPD_BLACK);
+        u8g2Fonts.setForegroundColor(GxEPD_WHITE);
       } else {
-        for (int row = 0; row < visibleRows && firstVisible + row < relationCount; ++row) {
-          const int index = firstVisible + row;
-          const int baseline = firstBaseline + row * rowGap;
-          const bool selected = index == selectedIndex;
-          if (selected) display.drawRect(8, baseline - 16, w - 16, 20, GxEPD_BLACK);
-          String label = String(selected ? "> " : "  ") +
-                         menuRelations[index]->panelDisplayName + " / " +
-                         menuRelations[index]->driverDisplayName;
-          u8g2Fonts.setFont(FONT_SMALL);
-          label = fitUiText(label, w - 26);
-          u8g2Fonts.setCursor(13, baseline);
-          u8g2Fonts.print(label);
-          u8g2Fonts.setFont(FONT_MAIN);
-        }
+        u8g2Fonts.setForegroundColor(GxEPD_BLACK);
       }
       u8g2Fonts.setFont(FONT_TINY);
-      const char* hint = "UP/DOWN选择型号  MODE切换刷新";
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 6);
-      u8g2Fonts.print(hint);
+      u8g2Fonts.setCursor(7, y);
+      u8g2Fonts.print(categories[i]);
+    }
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+
+    // 右侧始终显示当前分类摘要；只有具体细项才进入弹窗。
+    u8g2Fonts.setFont(FONT_TINY);
+    if (displaySettingsCategory == 0) {
+      u8g2Fonts.setCursor(rightX, 42);
+      u8g2Fonts.print("当前屏幕");
+      String panel = relation ? String(relation->panelDisplayName) : String("未识别屏幕");
+      panel.replace("英寸", " 英寸");
+      panel = fitUiText(panel, w - rightX - 5);
+      u8g2Fonts.setFont(FONT_SMALL);
+      u8g2Fonts.setCursor(rightX, 62);
+      u8g2Fonts.print(panel);
+      u8g2Fonts.setFont(FONT_TINY);
+      String driver = relation ? String("当前驱动：") + relation->driverDisplayName : String("当前驱动：未知");
+      driver = fitUiText(driver, w - rightX - 5);
+      u8g2Fonts.setCursor(rightX, 82);
+      u8g2Fonts.print(driver);
+      u8g2Fonts.setCursor(rightX, 105);
+      u8g2Fonts.print("MODE：选择屏幕/驱动");
+    } else if (displaySettingsCategory == 1) {
+      u8g2Fonts.setCursor(rightX, 42);
+      u8g2Fonts.print("当前刷新策略");
+      String refresh = displayRefreshLabel(pendingDisplayRefresh, partialAllowed);
+      refresh = fitUiText(refresh, w - rightX - 5);
+      u8g2Fonts.setFont(FONT_SMALL);
+      u8g2Fonts.setCursor(rightX, 64);
+      u8g2Fonts.print(refresh);
+      u8g2Fonts.setFont(FONT_TINY);
+      u8g2Fonts.setCursor(rightX, 88);
+      u8g2Fonts.print(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新");
+      u8g2Fonts.setCursor(rightX, 107);
+      u8g2Fonts.print("MODE：选择刷新策略");
+    } else if (displaySettingsCategory == 2) {
+      u8g2Fonts.setCursor(rightX, 42);
+      u8g2Fonts.print("当前配置");
+      String panel = relation ? String(relation->panelDisplayName) : String("未知屏幕");
+      panel.replace("英寸", " 英寸");
+      panel = fitUiText(panel, w - rightX - 5);
+      u8g2Fonts.setFont(FONT_SMALL);
+      u8g2Fonts.setCursor(rightX, 61);
+      u8g2Fonts.print(panel);
+      u8g2Fonts.setFont(FONT_TINY);
+      String driver = relation ? String("驱动：") + relation->driverDisplayName : String("驱动：未知");
+      driver = fitUiText(driver, w - rightX - 5);
+      u8g2Fonts.setCursor(rightX, 81);
+      u8g2Fonts.print(driver);
+      u8g2Fonts.setCursor(rightX, 99);
+      u8g2Fonts.print(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷");
     } else {
-      const char* sectionTitle = "刷新模式";
-      drawMainText(sectionTitle, (w - measureMainText(sectionTitle)) / 2, 41);
-      const bool partialAllowed = pendingDisplaySupportsPartial();
-      const char* labels[3] = {
-        partialAllowed ? "自动" : "自动（仅全刷）",
-        partialAllowed ? "优先局刷" : "优先局刷（不支持）",
-        "强制全刷"
-      };
-      const int rowY[3] = { 64, 84, 104 };
-      for (uint8_t i = 0; i < 3; ++i) {
-        const bool disabled = (i == DISPLAY_REFRESH_PREFER_PARTIAL && !partialAllowed);
-        const bool selected = !disabled && pendingDisplayRefresh == i;
-        if (selected) display.drawRect(8, rowY[i] - 16, w - 16, 20, GxEPD_BLACK);
-        String label = String(selected ? "> " : "  ") + labels[i];
-        if (disabled) label = "  " + String(labels[i]);
-        u8g2Fonts.setFont(FONT_SMALL);
-        label = fitUiText(label, w - 26);
-        u8g2Fonts.setCursor(13, rowY[i]);
-        u8g2Fonts.print(label);
-        u8g2Fonts.setFont(FONT_MAIN);
-      }
+      u8g2Fonts.setCursor(rightX, 42);
+      u8g2Fonts.print("更换电子纸");
+      u8g2Fonts.setFont(FONT_SMALL);
+      u8g2Fonts.setCursor(rightX, 64);
+      u8g2Fonts.print("保存后关闭电源");
       u8g2Fonts.setFont(FONT_TINY);
-      const char* hint = partialAllowed
-          ? "UP/DOWN选择刷新策略  MODE切换型号"
-          : "当前组合不支持局刷，仅执行全刷";
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(hint)) / 2, h - 6);
-      u8g2Fonts.print(hint);
+      u8g2Fonts.setCursor(rightX, 84);
+      u8g2Fonts.print("断开 USB 和外部供电");
+      u8g2Fonts.setCursor(rightX, 103);
+      u8g2Fonts.print("MODE：确认更换流程");
+    }
+
+    if (displaySettingsPopup == 1 || displaySettingsPopup == 2) {
+      const int boxX = 6, boxY = 5, boxW = w - 12, boxH = h - 10;
+      display.fillRect(boxX, boxY, boxW, boxH, GxEPD_WHITE);
+      display.drawRect(boxX, boxY, boxW, boxH, GxEPD_BLACK);
+      u8g2Fonts.setFont(FONT_SMALL);
+      const char* popupTitle = displaySettingsPopup == 1 ? "选择屏幕型号与驱动" : "选择刷新方式";
+      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(popupTitle)) / 2, 20);
+      u8g2Fonts.print(popupTitle);
+      display.drawFastHLine(boxX + 4, 25, boxW - 8, GxEPD_BLACK);
+      u8g2Fonts.setFont(FONT_TINY);
+      if (displaySettingsPopup == 1) {
+        uint8_t count = 0;
+        const EpaperPanelDriverRelation** items = displayMenuRelations(count);
+        for (uint8_t row = 0; row < 3 && displayPopupScroll + row < count; ++row) {
+          const uint8_t idx = displayPopupScroll + row;
+          const int y = 43 + row * 25;
+          if (idx == displayPopupSelected) display.drawRect(boxX + 4, y - 13, boxW - 8, 22, GxEPD_BLACK);
+          String panel = items[idx]->panelDisplayName;
+          panel.replace("英寸", " 英寸");
+          panel = fitUiText(panel, w - 26);
+          u8g2Fonts.setCursor(boxX + 10, y - 2);
+          u8g2Fonts.print(panel);
+          String driver = String("驱动：") + items[idx]->driverDisplayName;
+          driver = fitUiText(driver, w - 26);
+          u8g2Fonts.setCursor(boxX + 10, y + 8);
+          u8g2Fonts.print(driver);
+        }
+        u8g2Fonts.setCursor(boxX + 10, h - 12);
+        u8g2Fonts.print("UP/DOWN滚动  MODE确认");
+      } else {
+        const char* refreshLabels[3] = {"自动（按屏幕能力）", "优先局刷", "强制全刷"};
+        const uint8_t count = partialAllowed ? 3 : 2;
+        for (uint8_t row = 0; row < count; ++row) {
+          const uint8_t mode = partialAllowed ? row : (row == 0 ? 0 : 2);
+          const int y = 48 + row * 24;
+          if (row == displayPopupSelected) display.drawRect(boxX + 4, y - 14, boxW - 8, 21, GxEPD_BLACK);
+          String label = refreshLabels[mode];
+          label = fitUiText(label, w - 28);
+          u8g2Fonts.setCursor(boxX + 12, y);
+          u8g2Fonts.print(label);
+        }
+        u8g2Fonts.setCursor(boxX + 10, h - 12);
+        u8g2Fonts.print(partialAllowed ? "UP/DOWN选择  MODE确认" : "此屏幕组合不支持局刷");
+      }
     }
 
     if (displaySavePrompt) {
-      // 保存确认弹窗覆盖设置面板，两个选项均在屏幕安全区域内。
       const int dialogW = min(230, w - 16);
       const int dialogH = min(104, h - 8);
       const int dialogX = (w - dialogW) / 2;
       const int dialogY = (h - dialogH) / 2;
       const int centerX = w / 2;
-
       display.fillRect(dialogX, dialogY, dialogW, dialogH, GxEPD_WHITE);
       display.drawRect(dialogX, dialogY, dialogW, dialogH, GxEPD_BLACK);
       u8g2Fonts.setFont(FONT_SMALL);
       const char* promptTitle = "保存设置并更换屏幕？";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(promptTitle) / 2, dialogY + 23);
       u8g2Fonts.print(promptTitle);
-
-      const char* cancelText = (displaySavePromptChoice == 0) ? "> 取消" : "  取消";
+      const char* cancelText = displaySavePromptChoice == 0 ? "> 取消" : "  取消";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(cancelText) / 2, dialogY + 49);
       u8g2Fonts.print(cancelText);
-
-      const char* saveText = (displaySavePromptChoice == 1) ? "> 保存并断电更换" : "  保存并断电更换";
+      const char* saveText = displaySavePromptChoice == 1 ? "> 保存并断电更换" : "  保存并断电更换";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
       u8g2Fonts.print(saveText);
-
       u8g2Fonts.setFont(FONT_TINY);
       const char* hintLine = "UP/DOWN选择 MODE确认";
       u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine) / 2, dialogY + 94);
@@ -1333,7 +1528,6 @@ void displayDisplaySettings() {
   endDisplayRefresh();
   waitRefresh();
 }
-
 void showDisplayChangeNotice() {
   // 保存成功后清屏并显示更换屏幕提示；不自动重启，等待用户更换面板后手动重新上电。
   displayChangeNotice = true;
@@ -1896,7 +2090,10 @@ void openSelectedFile() {
     cfg.end();
     displaySettingsMode = true;
     displayModeClickPending = false;
-    selectedDisplaySetting = 0;
+    displaySettingsCategory = 0;
+    displaySettingsPopup = 0;
+    displayPopupSelected = 0;
+    displayPopupScroll = 0;
     displaySavePrompt = false;
     displaySavePromptChoice = 0;
     REQUEST_FULL_REFRESH();
@@ -2132,12 +2329,12 @@ void processKeyEvent(const KeyEvent &event) {
     return;
   }
 
-  // 屏幕设置页三键操作：MODE短按选择项目，UP/DOWN修改当前项目；
-  // MODE长按打开保存确认框，确认框内短按MODE执行当前选择。
+  // 屏幕设置：左侧分类导航；MODE打开右侧细项弹窗/确认，长按保存更换。
   if (displaySettingsMode) {
     if (event.key == 0) {
       if (heldMs >= 800) {
         displayModeClickPending = false;
+        displaySettingsPopup = 0;
         if (!displaySavePrompt) {
           displaySavePrompt = true;
           displaySavePromptChoice = 0;
@@ -2150,6 +2347,7 @@ void processKeyEvent(const KeyEvent &event) {
                  (uint32_t)(event.timeMs - displayModeClickAt) <= DISPLAY_MODE_DOUBLE_CLICK_MS) {
         displayModeClickPending = false;
         displaySavePrompt = false;
+        displaySettingsPopup = 0;
         displaySettingsMode = false;
         needRefresh = true;
         Serial.println("[DISPLAY CFG] MODE double-click: exit settings without saving");
@@ -2158,35 +2356,7 @@ void processKeyEvent(const KeyEvent &event) {
         displayModeClickAt = event.timeMs;
       }
     } else if (event.key == 1 || event.key == 2) {
-      if (displaySavePrompt) {
-        // 两个方向都循环切换：UP或DOWN均可在“取消/保存并断电更换”间移动。
-        displaySavePromptChoice = (displaySavePromptChoice + 1) % 2;
-      } else if (selectedDisplaySetting == 0) {
-        uint8_t relationCount = 0;
-        displayMenuRelations(relationCount);
-        int selectedIndex = displayMenuSelectedIndex();
-        if (relationCount && selectedIndex >= 0) {
-          uint8_t nextIndex = (event.key == 1)
-              ? (uint8_t)((selectedIndex + relationCount - 1) % relationCount)
-              : (uint8_t)((selectedIndex + 1) % relationCount);
-          displayMenuSelectIndex(nextIndex);
-          if (!pendingDisplaySupportsPartial() &&
-              pendingDisplayRefresh == DISPLAY_REFRESH_PREFER_PARTIAL)
-            pendingDisplayRefresh = DISPLAY_REFRESH_AUTO;
-        }
-      } else {
-        if (!pendingDisplaySupportsPartial()) {
-          // 彩色屏或未确认支持局刷的组合，只允许自动全刷/强制全刷。
-          pendingDisplayRefresh =
-              pendingDisplayRefresh == DISPLAY_REFRESH_FORCE_FULL
-                  ? DISPLAY_REFRESH_AUTO : DISPLAY_REFRESH_FORCE_FULL;
-        } else if (event.key == 1) {
-          pendingDisplayRefresh = (pendingDisplayRefresh + 2) % 3;
-        } else {
-          pendingDisplayRefresh = (pendingDisplayRefresh + 1) % 3;
-        }
-      }
-      needRefresh = true;
+      moveDisplaySettingsSelection(event.key == 1 ? -1 : 1);
     }
     return;
   }
@@ -2300,8 +2470,7 @@ void handleKeys() {
   if (displaySettingsMode && !displaySavePrompt && displayModeClickPending &&
       (uint32_t)(now - displayModeClickAt) >= DISPLAY_MODE_DOUBLE_CLICK_MS) {
     displayModeClickPending = false;
-    selectedDisplaySetting = (selectedDisplaySetting + 1) % 2;
-    needRefresh = true;
+    displaySettingsSingleClick();
   }
   uint32_t edgeCountSnapshot;
   uint32_t modeEdges, upEdges, downEdges;
