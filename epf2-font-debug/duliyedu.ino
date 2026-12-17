@@ -2185,11 +2185,15 @@ void handleModeLongPress() {
     showingChapters = true;
     REQUEST_FULL_REFRESH();
   } else if (currentMode == FILE_LIST) {
-    if (currentPath != "/") {
-      currentPath = "/";
-      scanFilesInDirectory(currentPath);
-      REQUEST_FULL_REFRESH();
-    }
+    // 书架页的提示始终是“长按MODE返回”。无论当前在根目录、
+    // 子目录还是空列表，都重新回到根目录并重新扫描，避免空列表
+    // 状态下长按没有任何反馈、只能重启恢复。
+    stopAsyncScan();
+    currentPath = "/";
+    selectedFileIndex = 0;
+    scanFilesInDirectory(currentPath);
+    REQUEST_FULL_REFRESH();
+    Serial.printf("[NAV] long-press return to root; entries=%d\\n", fileCount);
   }
 }
 
