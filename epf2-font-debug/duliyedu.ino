@@ -317,6 +317,7 @@ int asyncScanTotalLines = 0;
 int asyncScanScreenLines = 0;
 int asyncScanFilePos = 0;
 long asyncScanFileSize = 0;
+uint32_t asyncScanFileSignature = 0;
 int asyncScanIntroLine = -1;
 int asyncScanChapterCount = 0;
 int lastSavedChapterCount = 0;
@@ -802,8 +803,9 @@ void writeScanHeader(File &f, bool complete) {
   if (!f) return;
   char header[180];
   int n = snprintf(header, sizeof(header),
-                   "# v5 size=%010ld count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d\n",
-                   (long)asyncScanFileSize, (long)asyncScanChapterCount,
+                   "# v6 size=%010ld sig=%08lX count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d\n",
+                   (long)asyncScanFileSize, (unsigned long)asyncScanFileSignature,
+                   (long)asyncScanChapterCount,
                    (long)asyncScanFilePos, (long)asyncScanLogicLine,
                    (long)asyncScanScreenLines, (long)asyncScanIntroLine,
                    asyncScanFoundIntro ? 1 : 0, complete ? 0 : 1);
@@ -903,6 +905,40 @@ void loadSparseIndex() {
   f.close();
 }
 
+// Fingerprint three bounded regions of the source TXT. This detects same-size
+// replacements/edits without reading the whole book during the open operation.
+static bool calculateChapterSourceSignature(File &src, uint32_t &signature) {
+  if (!src) return false;
+  const uint32_t fileSize = (uint32_t)src.size();
+  uint32_t hash = 2166136261UL;
+  for (uint8_t b = 0; b < 4; ++b) {
+    hash ^= (uint8_t)(fileSize >> (b * 8));
+    hash *= 16777619UL;
+  }
+
+  const uint32_t sampleSize = 128;
+  uint32_t offsets[3] = {
+    0,
+    (fileSize > sampleSize) ? (fileSize / 2 - min(fileSize / 2, sampleSize / 2)) : 0,
+    (fileSize > sampleSize) ? (fileSize - sampleSize) : 0
+  };
+  uint8_t buffer[sampleSize];
+  for (uint8_t region = 0; region < 3; ++region) {
+    uint32_t offset = offsets[region];
+    if (offset > fileSize) return false;
+    uint32_t amount = min(sampleSize, fileSize - offset);
+    if (!src.seek(offset)) return false;
+    int got = amount ? src.read(buffer, amount) : 0;
+    if (got < 0 || (uint32_t)got != amount) return false;
+    for (uint32_t i = 0; i < amount; ++i) {
+      hash ^= buffer[i];
+      hash *= 16777619UL;
+    }
+  }
+  signature = hash;
+  return true;
+}
+
 bool loadChapterCache(const String &filePath) {
   // Use legacy cache files in place. Copying a large cache synchronously here
   // blocks key handling and delays the first reader screen.
@@ -912,14 +948,23 @@ bool loadChapterCache(const String &filePath) {
   if (!f) return false;
   String header = f.readStringUntil('\n');
   long cachedSize = 0, cachedCount = 0, savedPos = 0, savedLogic = 0, savedLines = 0, savedIntro = -1;
+  unsigned long cachedSignature = 0;
   int found = 0, state = 1;
-  bool valid = header.startsWith("# v5 ") && sscanf(header.c_str(), "# v5 size=%ld count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d", &cachedSize, &cachedCount, &savedPos, &savedLogic, &savedLines, &savedIntro, &found, &state) == 8;
+  bool valid = header.startsWith("# v6 ") &&
+      sscanf(header.c_str(), "# v6 size=%ld sig=%lx count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d",
+             &cachedSize, &cachedSignature, &cachedCount, &savedPos, &savedLogic,
+             &savedLines, &savedIntro, &found, &state) == 9;
   File src = SD.open(filePath, FILE_READ);
   long actualSize = src ? src.size() : -1;
+  uint32_t actualSignature = 0;
+  bool signatureOk = src && calculateChapterSourceSignature(src, actualSignature);
   if (src) src.close();
   long headerLen = f.position();
   long required = headerLen + cachedCount * 16;
-  if (!valid || cachedSize != actualSize || cachedCount < 0 || cachedCount > 131072 || savedPos < 0 || savedPos > actualSize || headerLen <= 0 || f.size() < required) {
+  if (!valid || !signatureOk || cachedSize != actualSize ||
+      (uint32_t)cachedSignature != actualSignature ||
+      cachedCount < 0 || cachedCount > 131072 || savedPos < 0 ||
+      savedPos > actualSize || headerLen <= 0 || f.size() < required) {
     f.close();
     return false;
   }
@@ -927,6 +972,7 @@ bool loadChapterCache(const String &filePath) {
 
   g_cacheHeaderLen = headerLen;
   asyncScanFileSize = actualSize;
+  asyncScanFileSignature = actualSignature;
   asyncScanChapterCount = cachedCount;
   asyncScanFilePos = savedPos;
   asyncScanLogicLine = savedLogic;
@@ -963,6 +1009,16 @@ void startAsyncScan() {
       return;
     }
     asyncScanFileSize = src0.size();
+    if (!calculateChapterSourceSignature(src0, asyncScanFileSignature)) {
+      Serial.printf("[SCAN START] source signature failed path=%s; fall back to first page\n",
+                    currentFileName.c_str());
+      src0.close();
+      asyncScanFileSize = 0;
+      currentPage = 0;
+      readerWaitingForScan = false;
+      needRefresh = true;
+      return;
+    }
     src0.close();
     asyncScanChapterCount = 0;
     asyncScanFilePos = 0;
@@ -2273,6 +2329,7 @@ void openSelectedFile() {
   g_hasIntro = false;
   g_cachePartial = false;
   asyncScanFileSize = 0;
+  asyncScanFileSignature = 0;
   asyncScanFilePos = 0;
   asyncScanLogicLine = 0;
   asyncScanScreenLines = 0;
