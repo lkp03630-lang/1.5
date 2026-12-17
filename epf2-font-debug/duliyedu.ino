@@ -497,12 +497,7 @@ int readerCharsPerLine() {
   return READER_BODY_CHARS;
 }
 int readerLinesPerPage() {
-  // 正文区域为进度百分比预留底栏，按当前屏幕高度计算可显示行数。
-  // 绘制基线为 y + 16，行距 18；底栏上方至少留 14px。
-  const int firstBaseline = 16;
-  const int lastBaseline = max(firstBaseline, display.height() - 22);
-  const int fitLines = (lastBaseline - firstBaseline) / 18 + 1;
-  return max(1, min(READER_LINES_PER_PAGE, fitLines));
+  return READER_LINES_PER_PAGE;
 }
 int readerIntroCharsPerLine() {
   return READER_INTRO_CHARS;
@@ -889,9 +884,8 @@ void writeScanHeader(File &f, bool complete) {
   if (!f) return;
   char header[180];
   int n = snprintf(header, sizeof(header),
-                   "# v6 size=%010ld sig=%08lX count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d\n",
-                   (long)asyncScanFileSize, (unsigned long)asyncScanFileSignature,
-                   (long)asyncScanChapterCount,
+                   "# v5 size=%010ld count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d\n",
+                   (long)asyncScanFileSize, (long)asyncScanChapterCount,
                    (long)asyncScanFilePos, (long)asyncScanLogicLine,
                    (long)asyncScanScreenLines, (long)asyncScanIntroLine,
                    asyncScanFoundIntro ? 1 : 0, complete ? 0 : 1);
@@ -1026,31 +1020,21 @@ static bool calculateChapterSourceSignature(File &src, uint32_t &signature) {
 }
 
 bool loadChapterCache(const String &filePath) {
-  // Use legacy cache files in place. Copying a large cache synchronously here
-  // blocks key handling and delays the first reader screen.
+  migrateLegacyChapterCache(filePath);
   String cachePath = resolveChapterCachePath(filePath);
   if (!SD.exists(cachePath)) return false;
   File f = SD.open(cachePath, FILE_READ);
   if (!f) return false;
   String header = f.readStringUntil('\n');
   long cachedSize = 0, cachedCount = 0, savedPos = 0, savedLogic = 0, savedLines = 0, savedIntro = -1;
-  unsigned long cachedSignature = 0;
   int found = 0, state = 1;
-  bool valid = header.startsWith("# v6 ") &&
-      sscanf(header.c_str(), "# v6 size=%ld sig=%lx count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d",
-             &cachedSize, &cachedSignature, &cachedCount, &savedPos, &savedLogic,
-             &savedLines, &savedIntro, &found, &state) == 9;
+  bool valid = header.startsWith("# v5 ") && sscanf(header.c_str(), "# v5 size=%ld count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d", &cachedSize, &cachedCount, &savedPos, &savedLogic, &savedLines, &savedIntro, &found, &state) == 8;
   File src = SD.open(filePath, FILE_READ);
   long actualSize = src ? src.size() : -1;
-  uint32_t actualSignature = 0;
-  bool signatureOk = src && calculateChapterSourceSignature(src, actualSignature);
   if (src) src.close();
   long headerLen = f.position();
   long required = headerLen + cachedCount * 16;
-  if (!valid || !signatureOk || cachedSize != actualSize ||
-      (uint32_t)cachedSignature != actualSignature ||
-      cachedCount < 0 || cachedCount > 131072 || savedPos < 0 ||
-      savedPos > actualSize || headerLen <= 0 || f.size() < required) {
+  if (!valid || cachedSize != actualSize || cachedCount < 0 || cachedCount > 131072 || savedPos < 0 || savedPos > actualSize || headerLen <= 0 || f.size() < required) {
     f.close();
     return false;
   }
@@ -1058,7 +1042,6 @@ bool loadChapterCache(const String &filePath) {
 
   g_cacheHeaderLen = headerLen;
   asyncScanFileSize = actualSize;
-  asyncScanFileSignature = actualSignature;
   asyncScanChapterCount = cachedCount;
   asyncScanFilePos = savedPos;
   asyncScanLogicLine = savedLogic;
@@ -1069,7 +1052,7 @@ bool loadChapterCache(const String &filePath) {
   asyncScanComplete = (state == 0);
   g_cachePartial = !asyncScanComplete;
   chapterTotal = chapterCount = cachedCount;
-  totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
+  totalPages = max(1, (asyncScanScreenLines + READER_LINES_PER_PAGE - 1) / READER_LINES_PER_PAGE);
   g_introEndLine = asyncScanFoundIntro ? asyncScanIntroLine : -1;
   g_hasIntro = asyncScanFoundIntro;
   winCount = 0;
@@ -1080,31 +1063,15 @@ bool loadChapterCache(const String &filePath) {
 
 void startAsyncScan() {
   if (asyncScanRunning || asyncScanComplete || !sdCardAvailable || currentFileName.length() == 0) return;
-  // Resolve legacy cache files in place; do not copy them synchronously
-  // while the user is waiting for the reader to open.
+  // 优先把旧缓存迁移到 /index；若迁移失败则沿用旧文件继续扫描。
+  if (!SD.exists("/index")) SD.mkdir("/index");
+  migrateLegacyChapterCache(currentFileName);
   String cachePath = resolveChapterCachePath(currentFileName);
 
   if (!SD.exists(cachePath) || asyncScanFileSize <= 0) {
     File src0 = SD.open(currentFileName, FILE_READ);
-    if (!src0) {
-      Serial.printf("[SCAN START] initial source open failed path=%s; fall back to first page\\n",
-                    currentFileName.c_str());
-      currentPage = 0;
-      readerWaitingForScan = false;
-      needRefresh = true;
-      return;
-    }
+    if (!src0) return;
     asyncScanFileSize = src0.size();
-    if (!calculateChapterSourceSignature(src0, asyncScanFileSignature)) {
-      Serial.printf("[SCAN START] source signature failed path=%s; fall back to first page\n",
-                    currentFileName.c_str());
-      src0.close();
-      asyncScanFileSize = 0;
-      currentPage = 0;
-      readerWaitingForScan = false;
-      needRefresh = true;
-      return;
-    }
     src0.close();
     asyncScanChapterCount = 0;
     asyncScanFilePos = 0;
@@ -1120,65 +1087,22 @@ void startAsyncScan() {
     sparseCount = 0;
     if (SD.exists(cachePath)) SD.remove(cachePath);
     File create = SD.open(cachePath, FILE_WRITE);
-    if (!create) {
-      Serial.printf("[SCAN START] cache create failed path=%s; fall back to first page\\n",
-                    cachePath.c_str());
-      currentPage = 0;
-      readerWaitingForScan = false;
-      needRefresh = true;
-      return;
-    }
+    if (!create) return;
     writeScanHeader(create, false);
     create.close();
   }
 
   asyncScanCacheFile = SD.open(cachePath, "r+");
-  if (!asyncScanCacheFile) {
-    Serial.printf("[SCAN START] cache open failed path=%s; fall back to first page\n",
-                  cachePath.c_str());
-    currentPage = 0;
-    readerWaitingForScan = false;
-    needRefresh = true;
-    return;
-  }
-  const uint32_t cacheAppendPos =
-      (uint32_t)(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
-  if (!asyncScanCacheFile.seek(cacheAppendPos)) {
-    Serial.printf("[SCAN START] cache seek failed path=%s offset=%lu; fall back to first page\n",
-                  cachePath.c_str(), (unsigned long)cacheAppendPos);
-    asyncScanCacheFile.close();
-    currentPage = 0;
-    readerWaitingForScan = false;
-    needRefresh = true;
-    return;
-  }
+  if (!asyncScanCacheFile) return;
+  asyncScanCacheFile.seek(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
 
   asyncScanFile = SD.open(currentFileName, FILE_READ);
   if (!asyncScanFile) {
-    Serial.printf("[SCAN START] source open failed path=%s; fall back to first page\n",
-                  currentFileName.c_str());
     asyncScanCacheFile.close();
-    currentPage = 0;
-    readerWaitingForScan = false;
-    needRefresh = true;
     return;
   }
-  bool sourceSeekOk = true;
-  if (asyncScanFilePos <= 0) {
-    skipBOM(asyncScanFile);
-  } else {
-    sourceSeekOk = asyncScanFile.seek(asyncScanFilePos);
-  }
-  if (!sourceSeekOk) {
-    Serial.printf("[SCAN START] source seek failed path=%s offset=%lu; fall back to first page\n",
-                  currentFileName.c_str(), (unsigned long)asyncScanFilePos);
-    asyncScanFile.close();
-    asyncScanCacheFile.close();
-    currentPage = 0;
-    readerWaitingForScan = false;
-    needRefresh = true;
-    return;
-  }
+  if (asyncScanFilePos <= 0) skipBOM(asyncScanFile);
+  else asyncScanFile.seek(asyncScanFilePos);
   asyncScanLineBuffer = "";
   asyncScanLineBuffer.reserve(256);
   asyncScanCheckpointBatches = 0;
@@ -1203,7 +1127,7 @@ void processScannedLine(String line, int32_t lineStartPos) {
 
   if (isChapterTitleLine(trimmed) && asyncScanChapterCount < 131072) {
     int32_t rec[4];
-    rec[0] = asyncScanScreenLines / readerLinesPerPage();
+    rec[0] = asyncScanScreenLines / READER_LINES_PER_PAGE;
     rec[1] = lineStartPos;
     rec[2] = asyncScanScreenLines;
     rec[3] = asyncScanLogicLine;
@@ -1220,12 +1144,7 @@ void processScannedLine(String line, int32_t lineStartPos) {
 void scanBookBatch() {
   if (!asyncScanRunning) return;
   if (!asyncScanFile || !asyncScanCacheFile) {
-    Serial.printf("[SCAN] active handle lost file=%s page=%d; fall back to first page\\n",
-                  currentFileName.c_str(), currentPage + 1);
     stopAsyncScan();
-    currentPage = 0;
-    readerWaitingForScan = false;
-    needRefresh = true;
     return;
   }
 
@@ -1261,9 +1180,9 @@ void scanBookBatch() {
 
   bool chapterCountChanged = (asyncScanChapterCount != oldChapterCount);
   asyncScanTotalLines = asyncScanScreenLines;
-  totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
+  totalPages = max(1, (asyncScanScreenLines + READER_LINES_PER_PAGE - 1) / READER_LINES_PER_PAGE);
 
-  if (readerWaitingForScan && currentMode == READER && !showingChapters && (long)(currentPage + 1) * readerLinesPerPage() <= asyncScanScreenLines) {
+  if (readerWaitingForScan && currentMode == READER && !showingChapters && (long)(currentPage + 1) * READER_LINES_PER_PAGE <= asyncScanScreenLines) {
     readerWaitingForScan = false;
     needRefresh = true;
   }
@@ -1293,21 +1212,10 @@ void scanBookBatch() {
     asyncScanComplete = true;
     g_cachePartial = false;
     chapterTotal = chapterCount = asyncScanChapterCount;
-    totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
+    totalPages = max(1, (asyncScanScreenLines + READER_LINES_PER_PAGE - 1) / READER_LINES_PER_PAGE);
     winCount = 0;
     winStart = 0;
     loadSparseIndex();
-
-    // A saved bookmark can point past the end if the text file was replaced,
-    // shortened, or its line wrapping changed. Never leave the reader on a
-    // page that cannot contain text.
-    if (currentMode == READER && !showingChapters && currentPage >= totalPages) {
-      Serial.printf("[READER CLAMP] requestedPage=%d totalPages=%d file=%s\n",
-                    currentPage + 1, totalPages, currentFileName.c_str());
-      currentPage = totalPages - 1;
-      readerWaitingForScan = false;
-      needRefresh = true;
-    }
     if (showingChapters) needRefresh = true;
   }
 }
@@ -1791,26 +1699,7 @@ void saveDisplaySettingsAndPrepareReplacement() {
   showDisplayChangeNotice();
 }
 void displayReaderContent() {
-  readerContentEmpty = false;
-  if (!txtFile || !sdCardAvailable) {
-    Serial.printf("[READER BLOCKED] valid=%d sd=%d mode=%d path=%s\n",
-                  (bool)txtFile ? 1 : 0, sdCardAvailable ? 1 : 0,
-                  (int)currentMode, currentFileName.c_str());
-    return;
-  }
-  Serial.printf("[READER BEGIN] path=%s size=%lu pos=%lu available=%d page=%d cache=%d scan=%d\n",
-                currentFileName.c_str(), (unsigned long)txtFile.size(),
-                (unsigned long)txtFile.position(), txtFile.available(),
-                currentPage + 1, asyncScanComplete ? 1 : 0,
-                asyncScanRunning ? 1 : 0);
-
-  // Also guard completed-cache opens, where no background scan will run to
-  // correct an out-of-range bookmark.
-  if (asyncScanComplete && totalPages > 0 && currentPage >= totalPages) {
-    Serial.printf("[READER CLAMP] cachedPage=%d totalPages=%d file=%s\n",
-                  currentPage + 1, totalPages, currentFileName.c_str());
-    currentPage = totalPages - 1;
-  }
+  if (!txtFile || !sdCardAvailable) return;
 
   int w = display.width();
   int h = display.height();
@@ -1831,7 +1720,8 @@ void displayReaderContent() {
       u8g2Fonts.begin(display);
       u8g2Fonts.setFont(FONT_MAIN);
       u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-      drawMainText("正在扫描目标页...", 18, 45);
+      u8g2Fonts.setCursor(18, 45);
+      u8g2Fonts.print("正在扫描目标页...");
       u8g2Fonts.setFont(FONT_SMALL);
       u8g2Fonts.setCursor(18, 75);
       u8g2Fonts.print("目标：第 ");
@@ -1885,29 +1775,6 @@ void displayReaderContent() {
     }
   }
 
-  // Chapter-cache offsets are only trustworthy when they still point to
-  // a chapter heading in the current text file. Files can be replaced while
-  // keeping the same byte size, so size-only cache validation is insufficient.
-  if (jumpPos >= 0) {
-    const uint32_t savedPosition = txtFile.position();
-    bool validJump = txtFile.seek((uint32_t)jumpPos);
-    String probeLine;
-    if (validJump) {
-      probeLine = txtFile.readStringUntil('\n');
-      probeLine.replace("\r", "");
-      validJump = isChapterTitleLine(probeLine);
-    }
-    txtFile.seek(savedPosition);
-    if (!validJump) {
-      Serial.printf("[READER INDEX] stale chapter offset=%d page=%d; fallback to linear read\n",
-                    jumpPos, currentPage + 1);
-      jumpPos = -1;
-      skipScreenLines = currentPage * linesPerPage;
-      isBodyFromJump = false;
-      isBodyFromChapterIndex = false;
-    }
-  }
-
   Serial.printf(
     "[READER PAGE] page=%d chapterRefresh=%d isBodyFromJump=%d isBodyFromChapterIndex=%d\n",
     currentPage + 1,
@@ -1938,29 +1805,6 @@ void displayReaderContent() {
     bool isBodyMode = (isBodyFromJump || isBodyFromChapterIndex);
     int loopCounter = 0;
 
-    // A cached offset may pass its heading check but still fail on the actual
-    // read pass (for example after an SD I/O error). Fall back to a linear
-    // read from the beginning instead of rendering an empty page.
-    bool pageSeekOk = true;
-    if (jumpPos >= 0) {
-      pageSeekOk = txtFile.seek((uint32_t)jumpPos);
-      if (!pageSeekOk) {
-        Serial.printf("[READER SEEK] chapter offset failed=%d page=%d; fallback to linear read\\n",
-                      jumpPos, currentPage + 1);
-        jumpPos = -1;
-        skipScreenLines = currentPage * linesPerPage;
-        isBodyFromJump = false;
-        isBodyFromChapterIndex = false;
-        isBodyMode = false;
-        logicLineNum = 0;
-        skipBOM(txtFile);
-      }
-    } else {
-      skipBOM(txtFile);
-    }
-    Serial.printf("[READER READ] before pos=%lu available=%d skip=%d linesPerPage=%d\n",
-                  (unsigned long)txtFile.position(), txtFile.available(),
-                  skipScreenLines, linesPerPage);
     while (txtFile.available() && drawnLines < linesPerPage) {
       loopCounter++;
       if (loopCounter % 100 == 0) {
@@ -1995,11 +1839,8 @@ void displayReaderContent() {
           String sub = rawLine.substring(lineStart, i);
           globalScreenLine++;
           if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
-            if (wqyEpf2.ready()) wqyEpf2.drawUtf8(display, u8g2Fonts, sub.c_str(), leftMargin, y + 16);
-            else {
-              u8g2Fonts.setCursor(leftMargin, y + 16);
-              u8g2Fonts.print(sub);
-            }
+            u8g2Fonts.setCursor(leftMargin, y + 16);
+            u8g2Fonts.print(sub);
             y += lineHeight;
             drawnLines++;
           }
@@ -2015,11 +1856,8 @@ void displayReaderContent() {
         String sub = rawLine.substring(lineStart);
         globalScreenLine++;
         if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
-          if (wqyEpf2.ready()) wqyEpf2.drawUtf8(display, u8g2Fonts, sub.c_str(), leftMargin, y + 16);
-          else {
-            u8g2Fonts.setCursor(leftMargin, y + 16);
-            u8g2Fonts.print(sub);
-          }
+          u8g2Fonts.setCursor(leftMargin, y + 16);
+          u8g2Fonts.print(sub);
           y += lineHeight;
           drawnLines++;
         }
@@ -2028,13 +1866,8 @@ void displayReaderContent() {
     }
 
     if (drawnLines == 0) {
-      readerContentEmpty = true;
-      Serial.printf("[READER EMPTY] file=%s size=%lu page=%d pos=%lu available=%d scan=%d lines=%ld\\n",
-                    currentFileName.c_str(), (unsigned long)txtFile.size(),
-                    currentPage + 1, (unsigned long)txtFile.position(),
-                    txtFile.available(), asyncScanRunning ? 1 : 0,
-                    (long)asyncScanScreenLines);
-      drawMainText("到底了，请按UP键返回", 10, 30);
+      u8g2Fonts.setCursor(10, 30);
+      u8g2Fonts.print("到底了，请按UP键返回");
     }
 
     int percent;
@@ -2046,27 +1879,21 @@ void displayReaderContent() {
     String percentStr = asyncScanRunning ? "~" + String(percent) + "%" : String(percent) + "%";
     u8g2Fonts.setFont(FONT_TINY);
     int pw = u8g2Fonts.getUTF8Width(percentStr.c_str());
-    u8g2Fonts.setCursor(w - pw - 1, h - 3);
+    u8g2Fonts.setCursor(w - pw - 1, h - 1);
     u8g2Fonts.print(percentStr);
   } while (display.nextPage());
 
   endDisplayRefresh();
-  Serial.printf("[READER END] path=%s drawn=%d finalPos=%lu available=%d\n",
-                currentFileName.c_str(), drawnLines,
-                (unsigned long)txtFile.position(), txtFile.available());
   txtFile.seek(0);
   waitRefresh();
 }
 
 void displayChapterList() {
-  int w = display.width();
+  int w = display.width(), h = display.height();
   if (selectedChapterIndex < 0) selectedChapterIndex = 0;
   if (chapterTotal > 0 && selectedChapterIndex >= chapterTotal) selectedChapterIndex = chapterTotal - 1;
 
-  const int headerH = 20;
-  const int firstItemY = 38;
-  const int lineH = 18;
-  const int maxDisplay = max(1, min(5, (display.height() - 8 - firstItemY) / lineH + 1));
+  int maxDisplay = 5, headerH = 25, lineH = 24, firstItemY = headerH + 25;
   int startIndex = (g_chapterListStartIndex >= 0) ? g_chapterListStartIndex : selectedChapterIndex - (maxDisplay / 2);
   if (startIndex < 0) startIndex = 0;
   if (startIndex + maxDisplay > chapterTotal) startIndex = max(0, chapterTotal - maxDisplay);
@@ -2075,8 +1902,6 @@ void displayChapterList() {
   g_chapterListStartIndex = startIndex;
   int endIndex = min(startIndex + maxDisplay, chapterTotal);
 
-  u8g2Fonts.begin(display);
-  u8g2Fonts.setFont(FONT_MAIN);
   String titleBuf[5];
   for (int i = startIndex; i < endIndex; i++) {
     int pos = getChapterPos(i);
@@ -2092,17 +1917,19 @@ void displayChapterList() {
     u8g2Fonts.begin(display);
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    String chapterHeader = asyncScanRunning ? ("目录  扫描中 " + String(chapterTotal) + "章") : "目录";
-    drawMainText(chapterHeader.c_str(), 10, headerH);
+    u8g2Fonts.setCursor(10, headerH);
+    u8g2Fonts.print(asyncScanRunning ? ("目录  扫描中 " + String(chapterTotal) + "章") : "目录");
 
     if (chapterTotal == 0) {
-      drawMainText(asyncScanRunning ? "正在扫描章节..." : "未检测到章节", 10, firstItemY);
+      u8g2Fonts.setCursor(10, firstItemY);
+      u8g2Fonts.print(asyncScanRunning ? "正在扫描章节..." : "未检测到章节");
     } else {
       for (int i = startIndex; i < endIndex; i++) {
         int y = firstItemY + (i - startIndex) * lineH;
-        String chapterLabel = String(i == selectedChapterIndex ? "> " : "  ") +
-                              titleBuf[i - startIndex];
-        drawMainText(chapterLabel.c_str(), 10, y);
+        u8g2Fonts.setCursor(10, y);
+        if (i == selectedChapterIndex) u8g2Fonts.print("> ");
+        else u8g2Fonts.print("  ");
+        u8g2Fonts.print(titleBuf[i - startIndex]);
       }
     }
   } while (display.nextPage());
@@ -2112,7 +1939,7 @@ void displayChapterList() {
 
 void displayAskContinue() {
   int w = display.width(), h = display.height();
-  int cardX = 20, cardY = 10, cardW = w - 40, cardH = h - 20;
+  int cardX = 20, cardY = 15, cardW = w - 40, cardH = h - 30;
   char titleStr[] = "继续阅读", infoStr[32];
   sprintf(infoStr, "读到第 %d 页", savedBookmarkPage + 1);
 
@@ -2135,25 +1962,33 @@ void displayAskContinue() {
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
 
-    int titleW = measureMainText(titleStr);
-    drawMainText(titleStr, (w - titleW) / 2, cardY + 22);
+    int titleW = u8g2Fonts.getUTF8Width(titleStr);
+    u8g2Fonts.setCursor((w - titleW) / 2, cardY + 22);
+    u8g2Fonts.print(titleStr);
 
-    int infoW = measureMainText(infoStr);
-    drawMainText(infoStr, (w - infoW) / 2, cardY + 46);
+    int infoW = u8g2Fonts.getUTF8Width(infoStr);
+    u8g2Fonts.setCursor((w - infoW) / 2, cardY + 46);
+    u8g2Fonts.print(infoStr);
 
-    int optY = cardY + 68;
-    const char* continueLabel = continueChoice == 0 ? "> 继续" : "  继续";
-    const char* homeLabel = continueChoice == 1 ? "> 首页" : "  首页";
-    int textW0 = measureMainText(continueLabel);
-    int textW1 = measureMainText(homeLabel);
+    int optY = cardY + 75;
+    const char *opt0 = "继续";
+    const char *opt1 = "首页";
+    int textW0 = u8g2Fonts.getUTF8Width("> 继续");
+    int textW1 = u8g2Fonts.getUTF8Width("> 首页");
     int x0 = w / 2 - 55 - textW0 / 2;
     int x1 = w / 2 + 55 - textW1 / 2;
-    drawMainText(continueLabel, x0, optY);
-    drawMainText(homeLabel, x1, optY);
+
+    u8g2Fonts.setCursor(x0, optY);
+    if (continueChoice == 0) u8g2Fonts.print("> 继续");
+    else u8g2Fonts.print("  继续");
+
+    u8g2Fonts.setCursor(x1, optY);
+    if (continueChoice == 1) u8g2Fonts.print("> 首页");
+    else u8g2Fonts.print("  首页");
 
     char tipStr[] = "长按取消";
     int tipW = u8g2Fonts.getUTF8Width(tipStr);
-    u8g2Fonts.setCursor((w - tipW) / 2, cardY + cardH - 8);
+    u8g2Fonts.setCursor((w - tipW) / 2, h - 12);
     u8g2Fonts.print(tipStr);
   } while (display.nextPage());
 
@@ -2316,9 +2151,6 @@ void openSelectedFile() {
   int sep = entry.indexOf('|');
   String displayName = (sep != -1) ? entry.substring(0, sep) : entry;
   String fullPath = (sep != -1) ? entry.substring(sep + 1) : "";
-  Serial.printf("[OPEN] selected=%d count=%d path=%s name=%s target=%s\\n",
-                selectedFileIndex, fileCount, currentPath.c_str(),
-                displayName.c_str(), fullPath.c_str());
 
   if (fullPath == "@systemfolders") {
     currentPath = "@systemfolders";
@@ -2371,15 +2203,8 @@ void openSelectedFile() {
   }
   File file = SD.open(fullPath);
   if (!file) {
-    Serial.printf("[OPEN FAIL] path=%s sd=%d count=%d selected=%d\n",
-                  fullPath.c_str(), sdCardAvailable ? 1 : 0,
-                  fileCount, selectedFileIndex);
     return;
   }
-  Serial.printf("[OPEN HANDLE] path=%s dir=%d size=%lu pos=%lu available=%d\n",
-                fullPath.c_str(), file.isDirectory() ? 1 : 0,
-                (unsigned long)file.size(), (unsigned long)file.position(),
-                file.available());
   if (file.isDirectory()) {
     file.close();
     currentPath = fullPath;
@@ -2391,10 +2216,6 @@ void openSelectedFile() {
   if (txtFile) txtFile.close();
   txtFile = file;
   currentFileName = fullPath;
-  Serial.printf("[OPEN READY] path=%s valid=%d size=%lu pos=%lu available=%d\n",
-                currentFileName.c_str(), (bool)txtFile ? 1 : 0,
-                (unsigned long)txtFile.size(), (unsigned long)txtFile.position(),
-                txtFile.available());
   winCount = 0;
   winStart = 0;
   sparseCount = 0;
