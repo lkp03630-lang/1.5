@@ -1324,7 +1324,7 @@ void displayDisplaySettings() {
   const bool partialAllowed = pendingDisplaySupportsPartial();
   const EpaperPanelDriverRelation* relation = pendingDisplayRelation();
 
-  beginDisplayRefresh(true);
+  beginDisplayRefresh();
   display.firstPage();
   do {
     display.fillScreen(GxEPD_WHITE);
