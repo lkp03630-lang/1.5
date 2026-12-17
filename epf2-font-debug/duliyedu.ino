@@ -679,7 +679,7 @@ void enterSleep() {
 
   // Match the original uploaded firmware's GPIO state before deep sleep.
   pinMode(8, OUTPUT);
-  digitalWrite(8, HIGH);
+  digitalWrite(8, LOW); // active-high work indicator: idle/off
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
@@ -1069,11 +1069,16 @@ void scanBookBatch() {
 
 // ==================== 界面显示 ====================
 void displayFileList() {
-  int w = display.width(), h = display.height();
-  int maxDisplay = 6, cols = 3, rows = 2;
-  int marginX = 4, startY = 26, gapX = 2, gapY = 4;
-  int cardW = (w - marginX * 2 - gapX * (cols - 1)) / cols;
-  int cardH = (h - startY - 4 - gapY) / rows;
+  const int w = display.width(), h = display.height();
+  // 无卡片边框的图标式书架：两列、三行，图标在左、名称在右。
+  const int cols = 2;
+  const int rows = 3;
+  const int marginX = 8;
+  const int startY = 29;
+  const int gapX = 8;
+  const int rowH = (h - startY - 3) / rows;
+  const int cellW = (w - marginX * 2 - gapX) / cols;
+  const int maxDisplay = cols * rows;
 
   beginDisplayRefresh();
   display.firstPage();
@@ -1089,120 +1094,99 @@ void displayFileList() {
     else if (currentPath == "@systemfolders") titleStr = "系统文件夹";
     else {
       bool hasBook = false;
-      for (int i = 0; i < fileCount; i++) {
+      for (int i = 0; i < fileCount; ++i) {
         int sep = fileList[i].indexOf('|');
-        String name = (sep != -1) ? fileList[i].substring(0, sep) : fileList[i];
-        if (name != ".." && !name.endsWith("/")) {
-          hasBook = true;
-          break;
-        }
+        String name = (sep >= 0) ? fileList[i].substring(0, sep) : fileList[i];
+        if (name != ".." && !name.endsWith("/")) { hasBook = true; break; }
       }
       if (hasBook) titleStr = "我的书架";
       else {
         int lastSlash = currentPath.lastIndexOf('/');
-        titleStr = "📁 " + currentPath.substring(lastSlash + 1);
+        titleStr = currentPath.substring(lastSlash + 1);
       }
     }
-
-    titleStr = safeTruncate(titleStr, 160);
-    drawMainText(titleStr.c_str(), 6, 20);
+    titleStr = safeTruncate(titleStr, 150);
+    drawMainText(titleStr.c_str(), 6, 18);
 
     u8g2Fonts.setFont(FONT_TINY);
-    String tip = "长按MODE返回";
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 20);
+    const String tip = "长按MODE返回";
+    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
     u8g2Fonts.print(tip);
-    display.drawFastHLine(0, 23, w, GxEPD_BLACK);
+    display.drawFastHLine(0, 22, w, GxEPD_BLACK);
 
     if (fileCount == 0) {
       u8g2Fonts.setFont(FONT_MAIN);
-      drawMainText(" 空空如也...", 10, 60);
+      drawMainText("空空如也...", 12, 62);
     } else {
-      int startIndex = (selectedFileIndex / maxDisplay) * maxDisplay;
-      int endIndex = min(startIndex + maxDisplay, fileCount);
-
-      for (int i = startIndex; i < endIndex; i++) {
-        int pos = i - startIndex;
-        int col = pos % cols, row = pos / cols;
-        int x = marginX + col * (cardW + gapX);
-        int y = startY + row * (cardH + gapY);
+      const int startIndex = (selectedFileIndex / maxDisplay) * maxDisplay;
+      const int endIndex = min(startIndex + maxDisplay, fileCount);
+      for (int i = startIndex; i < endIndex; ++i) {
+        const int pos = i - startIndex;
+        const int col = pos % cols;
+        const int row = pos / cols;
+        const int x = marginX + col * (cellW + gapX);
+        const int y = startY + row * rowH;
 
         String item = fileList[i];
-        int sep = item.indexOf('|');
-        String displayStr = (sep != -1) ? item.substring(0, sep) : item;
-        String fullPath = (sep != -1) ? item.substring(sep + 1) : "";
-        bool isDir = (displayStr == ".." || displayStr.endsWith("/"));
+        const int sep = item.indexOf('|');
+        String displayStr = (sep >= 0) ? item.substring(0, sep) : item;
+        String fullPath = (sep >= 0) ? item.substring(sep + 1) : "";
+        const bool isDir = (displayStr == ".." || displayStr.endsWith("/"));
 
         if (!isDir) {
           int authorPos = displayStr.indexOf("+作者");
-          if (authorPos == -1) authorPos = displayStr.indexOf(" 作者：");
-          if (authorPos == -1) authorPos = displayStr.indexOf(" 作者:");
-          if (authorPos == -1) authorPos = displayStr.indexOf("作者：");
-          if (authorPos == -1) authorPos = displayStr.indexOf("作者:");
+          if (authorPos < 0) authorPos = displayStr.indexOf(" 作者：");
+          if (authorPos < 0) authorPos = displayStr.indexOf(" 作者:");
+          if (authorPos < 0) authorPos = displayStr.indexOf("作者：");
+          if (authorPos < 0) authorPos = displayStr.indexOf("作者:");
           if (authorPos > 0) displayStr = displayStr.substring(0, authorPos);
           displayStr.replace(".txt", "");
           displayStr.replace(".TXT", "");
           displayStr.trim();
         }
 
-        uint16_t textColor = GxEPD_BLACK;
-        if (i == selectedFileIndex) {
-          display.drawRect(x, y, cardW, cardH, GxEPD_BLACK);
-          display.drawRect(x + 1, y + 1, cardW - 2, cardH - 2, GxEPD_BLACK);
-          // 当前选中书本标志：放大至 12x12，移到卡片右下角
-          display.fillTriangle(
-            x + cardW - 4, y + cardH - 16,
-            x + cardW - 4, y + cardH - 4,
-            x + cardW - 16, y + cardH - 4,
-            GxEPD_BLACK);
-        } else {
-          display.drawRect(x, y, cardW, cardH, GxEPD_BLACK);
-        }
+        // 选中态仅用短黑色标记，不绘制方框/卡片边框。
+        if (i == selectedFileIndex) display.fillRect(x, y + 5, 3, 17, GxEPD_BLACK);
 
-        u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-        u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-        // 16px monochrome glyphs keep the three-column cards readable without SD bitmap loads.
-        drawReaderIcon16(classifyFileIcon(displayStr, fullPath, isDir),
-                         x + 4, y + (cardH - 16) / 2);
+        const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
+        drawReaderIcon16(icon, x + 7, y + 5);
 
-        u8g2Fonts.setFont(FONT_TINY);
-        int textX = x + 23, textYStart = y + 14, maxW = cardW - 29;
-        String lines[3] = { "", "", "" };
-        int lineCount = 0, currentW = 0, i_char = 0;
-
-        while (i_char < displayStr.length() && lineCount < 3) {
-          unsigned char c = displayStr[i_char];
-          int charBytes = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
-          String ch = displayStr.substring(i_char, i_char + charBytes);
-          int charW = u8g2Fonts.getUTF8Width(ch.c_str());
-          if (currentW + charW > maxW) {
-            if (lineCount == 2) {
-              lines[lineCount] += "..";
-              break;
-            } else {
-              lineCount++;
-              currentW = 0;
-              continue;
-            }
+        const int textX = x + 28;
+        const int maxW = cellW - 31;
+        String lines[2] = { "", "" };
+        int lineCount = 0, lineWidth = 0, offset = 0;
+        while (offset < (int)displayStr.length() && lineCount < 2) {
+          const unsigned char ch0 = (unsigned char)displayStr[offset];
+          const int bytes = (ch0 < 0x80) ? 1 : ((ch0 & 0xE0) == 0xC0 ? 2 : ((ch0 & 0xF0) == 0xE0 ? 3 : 4));
+          String ch = displayStr.substring(offset, min((int)displayStr.length(), offset + bytes));
+          const int cw = u8g2Fonts.getUTF8Width(ch.c_str());
+          if (lineWidth + cw > maxW) {
+            if (lineCount == 1) lines[1] += "…";
+            else { ++lineCount; lineWidth = 0; continue; }
+            break;
           }
           lines[lineCount] += ch;
-          currentW += charW;
-          i_char += charBytes;
+          lineWidth += cw;
+          offset += bytes;
         }
 
-        for (int k = 0; k <= lineCount; k++) {
-          if (lines[k].length() > 0) {
-            u8g2Fonts.setCursor(textX, textYStart + k * 14);
+        u8g2Fonts.setFont(FONT_TINY);
+        const int firstBaseline = y + 13;
+        for (int k = 0; k <= lineCount; ++k) {
+          if (lines[k].length()) {
+            u8g2Fonts.setCursor(textX, firstBaseline + k * 12);
             u8g2Fonts.print(lines[k]);
           }
         }
-        if (isDir) display.drawRect(x + cardW - 8, y + cardH - 6, 4, 3, textColor);
+        // 每个项目之间只用淡化的短分隔线，避免形成方框视觉。
+        if (row < rows - 1 && row * cols + col < endIndex - startIndex - cols)
+          display.drawFastHLine(x + 5, y + rowH - 1, cellW - 10, GxEPD_BLACK);
       }
     }
   } while (display.nextPage());
   endDisplayRefresh();
   waitRefresh();
 }
-
 void displayDisplaySettings() {
   // 设置项采用独立弹窗式面板，按当前选项滚动显示，长型号不会挤出屏幕边框。
   const int w = display.width();
@@ -2463,9 +2447,10 @@ void handleDownKey() {
 }
 
 void updateDisplay() {
-  if (displayChangeNotice) return;
-  if (askContinueReading) return;
+  if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
+    // GPIO8 is an active-high work lamp on this board: illuminate only during a real refresh.
+    digitalWrite(8, HIGH);
     switch (currentMode) {
       case FILE_LIST:
         if (displaySettingsMode) displayDisplaySettings();
@@ -2476,6 +2461,7 @@ void updateDisplay() {
         else displayReaderContent();
         break;
     }
+    digitalWrite(8, LOW);
     needRefresh = false;
   }
 }
@@ -2486,7 +2472,7 @@ void setup() {
 
   // Match the original uploaded firmware's idle state for the onboard indicator pin.
   pinMode(8, OUTPUT);
-  digitalWrite(8, HIGH);
+  digitalWrite(8, LOW); // work indicator stays off until display work starts
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
