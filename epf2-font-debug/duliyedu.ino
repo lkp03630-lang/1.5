@@ -391,13 +391,14 @@ volatile bool displayRefreshInProgress = false;
 
 struct KeyTrack {
   bool down;
+  bool longTriggered;
   uint32_t downAt;
   uint32_t lastEdgeAt;
   uint16_t repeatCount;
 };
-KeyTrack modeKeyTrack = { false, 0, 0, 0 };
-KeyTrack upKeyTrack = { false, 0, 0, 0 };
-KeyTrack downKeyTrack = { false, 0, 0, 0 };
+KeyTrack modeKeyTrack = { false, false, 0, 0, 0 };
+KeyTrack upKeyTrack = { false, false, 0, 0, 0 };
+KeyTrack downKeyTrack = { false, false, 0, 0, 0 };
 
 // ==================== 按键稳定边沿缓存 ====================
 // 每个按键保留一个尚未确认的边沿，达到稳定时间后再交给原按键逻辑。
@@ -2510,6 +2511,7 @@ void processKeyEvent(const KeyEvent &event) {
 
   if (event.level == LOW) {
     track->down = true;
+    track->longTriggered = false;
     track->downAt = event.timeMs;
     track->repeatCount = 0;
     lastActivityTime = event.timeMs;
@@ -2540,7 +2542,9 @@ void processKeyEvent(const KeyEvent &event) {
 
   if (!track->down) return;
 
+  const bool longAlreadyTriggered = track->longTriggered;
   track->down = false;
+  track->longTriggered = false;
   uint32_t heldMs = (uint32_t)(event.timeMs - track->downAt);
   if (heldMs < KEY_DEBOUNCE_MS) return;
 
@@ -2550,7 +2554,7 @@ void processKeyEvent(const KeyEvent &event) {
     keyTestLastLong = heldMs >= KEY_LONG_PRESS_MS;
     if (event.key == 0) {
       keyTestPressCount[0]++;
-      if (keyTestLastLong) handleModeLongPress();
+      if (keyTestLastLong && !longAlreadyTriggered) handleModeLongPress();
       else needRefresh = true;
     } else {
       if (heldMs >= KEY_REPEAT_START_MS) {
@@ -2597,7 +2601,9 @@ void processKeyEvent(const KeyEvent &event) {
   if (displaySettingsMode) {
     if (event.key == 0) {
       if (heldMs >= DISPLAY_MODE_LONG_PRESS_MS) {
-        if (!displaySavePrompt) handleModeLongPress();
+        if (!longAlreadyTriggered && !displaySavePrompt) handleModeLongPress();
+      } else if (longAlreadyTriggered) {
+        // 长按动作已在达到阈值时执行，松开时不再补发短按。
       } else if (displaySavePrompt) {
         if (displaySavePromptChoice == 1) saveDisplaySettingsAndPrepareReplacement();
         else { displaySavePrompt = false; needRefresh = true; }
@@ -2611,8 +2617,11 @@ void processKeyEvent(const KeyEvent &event) {
   }
 
   if (event.key == 0) {
-    if (heldMs >= KEY_LONG_PRESS_MS) handleModeLongPress();
-    else handleKey('M');
+    if (heldMs >= KEY_LONG_PRESS_MS) {
+      if (!longAlreadyTriggered) handleModeLongPress();
+    } else if (!longAlreadyTriggered) {
+      handleKey('M');
+    }
     return;
   }
 
@@ -2704,6 +2713,15 @@ void handleKeys() {
   // 只有电平稳定达到消抖时间，才交给按键处理函数
   uint32_t now = millis();
   processStableKeyEdges(now);
+
+  // MODE 长按达到阈值立即执行一次；释放边沿只负责结束按压，不会再补发短按。
+  if (modeKeyTrack.down && !modeKeyTrack.longTriggered &&
+      (uint32_t)(now - modeKeyTrack.downAt) >= KEY_LONG_PRESS_MS) {
+    modeKeyTrack.longTriggered = true;
+    if (askContinueReading) confirmContinuePopup(true);
+    else handleModeLongPress();
+  }
+
   uint32_t edgeCountSnapshot;
   uint32_t modeEdges, upEdges, downEdges;
 
@@ -2778,16 +2796,19 @@ void handleKeys() {
 
     if (digitalRead(KEY_MODE) == HIGH) {
       modeKeyTrack.down = false;
+      modeKeyTrack.longTriggered = false;
       modeKeyTrack.repeatCount = 0;
     }
 
     if (digitalRead(KEY_UP) == HIGH) {
       upKeyTrack.down = false;
+      upKeyTrack.longTriggered = false;
       upKeyTrack.repeatCount = 0;
     }
 
     if (digitalRead(KEY_DOWN) == HIGH) {
       downKeyTrack.down = false;
+      downKeyTrack.longTriggered = false;
       downKeyTrack.repeatCount = 0;
     }
   }
