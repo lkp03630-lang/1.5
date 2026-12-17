@@ -512,7 +512,12 @@ int readerCharsPerLine() {
   return READER_BODY_CHARS;
 }
 int readerLinesPerPage() {
-  return READER_LINES_PER_PAGE;
+  // 正文区域为进度百分比预留底栏，按当前屏幕高度计算可显示行数。
+  // 绘制基线为 y + 16，行距 18；底栏上方至少留 14px。
+  const int firstBaseline = 16;
+  const int lastBaseline = max(firstBaseline, display.height() - 22);
+  const int fitLines = (lastBaseline - firstBaseline) / 18 + 1;
+  return max(1, min(READER_LINES_PER_PAGE, fitLines));
 }
 int readerIntroCharsPerLine() {
   return READER_INTRO_CHARS;
@@ -948,7 +953,7 @@ bool loadChapterCache(const String &filePath) {
   asyncScanComplete = (state == 0);
   g_cachePartial = !asyncScanComplete;
   chapterTotal = chapterCount = cachedCount;
-  totalPages = max(1, (asyncScanScreenLines + READER_LINES_PER_PAGE - 1) / READER_LINES_PER_PAGE);
+  totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
   g_introEndLine = asyncScanFoundIntro ? asyncScanIntroLine : -1;
   g_hasIntro = asyncScanFoundIntro;
   winCount = 0;
@@ -1023,7 +1028,7 @@ void processScannedLine(String line, int32_t lineStartPos) {
 
   if (isChapterTitleLine(trimmed) && asyncScanChapterCount < 131072) {
     int32_t rec[4];
-    rec[0] = asyncScanScreenLines / READER_LINES_PER_PAGE;
+    rec[0] = asyncScanScreenLines / readerLinesPerPage();
     rec[1] = lineStartPos;
     rec[2] = asyncScanScreenLines;
     rec[3] = asyncScanLogicLine;
@@ -1076,9 +1081,9 @@ void scanBookBatch() {
 
   bool chapterCountChanged = (asyncScanChapterCount != oldChapterCount);
   asyncScanTotalLines = asyncScanScreenLines;
-  totalPages = max(1, (asyncScanScreenLines + READER_LINES_PER_PAGE - 1) / READER_LINES_PER_PAGE);
+  totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
 
-  if (readerWaitingForScan && currentMode == READER && !showingChapters && (long)(currentPage + 1) * READER_LINES_PER_PAGE <= asyncScanScreenLines) {
+  if (readerWaitingForScan && currentMode == READER && !showingChapters && (long)(currentPage + 1) * readerLinesPerPage() <= asyncScanScreenLines) {
     readerWaitingForScan = false;
     needRefresh = true;
   }
@@ -1108,7 +1113,7 @@ void scanBookBatch() {
     asyncScanComplete = true;
     g_cachePartial = false;
     chapterTotal = chapterCount = asyncScanChapterCount;
-    totalPages = max(1, (asyncScanScreenLines + READER_LINES_PER_PAGE - 1) / READER_LINES_PER_PAGE);
+    totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
     winCount = 0;
     winStart = 0;
     loadSparseIndex();
@@ -1778,7 +1783,10 @@ void displayChapterList() {
   if (selectedChapterIndex < 0) selectedChapterIndex = 0;
   if (chapterTotal > 0 && selectedChapterIndex >= chapterTotal) selectedChapterIndex = chapterTotal - 1;
 
-  int maxDisplay = 5, headerH = 25, lineH = 24, firstItemY = headerH + 25;
+  const int headerH = 20;
+  const int firstItemY = 38;
+  const int lineH = 18;
+  const int maxDisplay = max(1, min(5, (display.height() - 8 - firstItemY) / lineH + 1));
   int startIndex = (g_chapterListStartIndex >= 0) ? g_chapterListStartIndex : selectedChapterIndex - (maxDisplay / 2);
   if (startIndex < 0) startIndex = 0;
   if (startIndex + maxDisplay > chapterTotal) startIndex = max(0, chapterTotal - maxDisplay);
@@ -1824,7 +1832,7 @@ void displayChapterList() {
 
 void displayAskContinue() {
   int w = display.width(), h = display.height();
-  int cardX = 20, cardY = 15, cardW = w - 40, cardH = h - 30;
+  int cardX = 20, cardY = 10, cardW = w - 40, cardH = h - 20;
   char titleStr[] = "继续阅读", infoStr[32];
   sprintf(infoStr, "读到第 %d 页", savedBookmarkPage + 1);
 
@@ -1853,7 +1861,7 @@ void displayAskContinue() {
     int infoW = measureMainText(infoStr);
     drawMainText(infoStr, (w - infoW) / 2, cardY + 46);
 
-    int optY = cardY + 75;
+    int optY = cardY + 68;
     const char* continueLabel = continueChoice == 0 ? "> 继续" : "  继续";
     const char* homeLabel = continueChoice == 1 ? "> 首页" : "  首页";
     int textW0 = measureMainText(continueLabel);
@@ -1865,7 +1873,7 @@ void displayAskContinue() {
 
     char tipStr[] = "长按取消";
     int tipW = u8g2Fonts.getUTF8Width(tipStr);
-    u8g2Fonts.setCursor((w - tipW) / 2, h - 12);
+    u8g2Fonts.setCursor((w - tipW) / 2, cardY + cardH - 8);
     u8g2Fonts.print(tipStr);
   } while (display.nextPage());
 
@@ -2146,7 +2154,7 @@ void handleModeLongPress() {
   } else if (currentMode == READER) {
     int currentChapter = 0;
     for (int i = 0; i < chapterTotal; i++) {
-      if (getChapterScreenLine(i) <= currentPage * READER_LINES_PER_PAGE) currentChapter = i;
+      if (getChapterScreenLine(i) <= currentPage * readerLinesPerPage()) currentChapter = i;
       else break;
     }
     selectedChapterIndex = currentChapter;
