@@ -162,6 +162,27 @@ static int drawMainText(const char* text, int16_t x, int16_t baseline) {
   return x + u8g2Fonts.getUTF8Width(text);
 }
 
+// Fit labels to the active U8g2 font width; never truncate by byte count.
+static String fitUiText(const String& source, int maxWidth) {
+  String out;
+  int offset = 0;
+  while (offset < (int)source.length()) {
+    const uint8_t c = (uint8_t)source[offset];
+    const int bytes = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
+    if (offset + bytes > (int)source.length()) break;
+    String next = out + source.substring(offset, offset + bytes);
+    if (u8g2Fonts.getUTF8Width(next.c_str()) > maxWidth) {
+      while (out.length() && u8g2Fonts.getUTF8Width((out + "…").c_str()) > maxWidth)
+        out.remove(out.length() - 1);
+      if (u8g2Fonts.getUTF8Width((out + "…").c_str()) <= maxWidth) out += "…";
+      return out;
+    }
+    out = next;
+    offset += bytes;
+  }
+  return out;
+}
+
 enum EReaderIcon16 : uint8_t {
   READER_ICON_BOOK, READER_ICON_FOLDER, READER_ICON_BOOKSHELF,
   READER_ICON_SETTINGS, READER_ICON_DISPLAY, READER_ICON_FONT,
@@ -678,8 +699,7 @@ void enterSleep() {
   pinMode(KEY_UP, INPUT_PULLUP);
 
   // Match the original uploaded firmware's GPIO state before deep sleep.
-  pinMode(8, OUTPUT);
-  digitalWrite(8, LOW); // active-high work indicator: idle/off
+  rgbLedWrite(8, 0, 0, 0); // WS2812 RGB indicator: idle/off
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
@@ -1074,7 +1094,7 @@ void displayFileList() {
   const int cols = 2;
   const int rows = 3;
   const int marginX = 8;
-  const int startY = 29;
+  const int startY = 34;
   const int gapX = 8;
   const int rowH = (h - startY - 3) / rows;
   const int cellW = (w - marginX * 2 - gapX) / cols;
@@ -1106,13 +1126,13 @@ void displayFileList() {
       }
     }
     titleStr = safeTruncate(titleStr, 150);
-    drawMainText(titleStr.c_str(), 6, 18);
+    drawMainText(titleStr.c_str(), 6, 15);
 
     u8g2Fonts.setFont(FONT_TINY);
     const String tip = "长按MODE返回";
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
+    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 15);
     u8g2Fonts.print(tip);
-    display.drawFastHLine(0, 22, w, GxEPD_BLACK);
+    display.drawFastHLine(0, 25, w, GxEPD_BLACK);
 
     if (fileCount == 0) {
       u8g2Fonts.setFont(FONT_MAIN);
@@ -1192,9 +1212,9 @@ void displayDisplaySettings() {
   const int w = display.width();
   const int h = display.height();
   const int panelX = 4;
-  const int panelY = 26;
+  const int panelY = 28;
   const int panelW = w - 8;
-  const int panelH = h - 30;
+  const int panelH = h - 32;
 
   beginDisplayRefresh(true);
   display.firstPage();
@@ -1206,25 +1226,25 @@ void displayDisplaySettings() {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
 
     const char* pageTitle = "屏幕设置";
-    drawMainText(pageTitle, (w - measureMainText(pageTitle)) / 2, 18);
+    drawMainText(pageTitle, (w - measureMainText(pageTitle)) / 2, 15);
     const char* tabText = selectedDisplaySetting == 0 ? "型号 1/2" : "刷新 2/2";
     u8g2Fonts.setFont(FONT_TINY);
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tabText) - 6, 18);
+    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tabText) - 6, 15);
     u8g2Fonts.print(tabText);
-    display.drawFastHLine(0, 23, w, GxEPD_BLACK);
+    display.drawFastHLine(0, 25, w, GxEPD_BLACK);
 
     // 弹窗外框始终留出安全边距；内部列表只绘制可见行。
     display.drawRect(panelX, panelY, panelW, panelH, GxEPD_BLACK);
     u8g2Fonts.setFont(FONT_MAIN);
     if (selectedDisplaySetting == 0) {
       const char* sectionTitle = "适配屏幕型号";
-      drawMainText(sectionTitle, (w - measureMainText(sectionTitle)) / 2, 45);
+      drawMainText(sectionTitle, (w - measureMainText(sectionTitle)) / 2, 43);
 
       uint8_t relationCount = 0;
       const EpaperPanelDriverRelation** menuRelations = displayMenuRelations(relationCount);
       const int selectedIndex = displayMenuSelectedIndex();
-      const int rowGap = 21;
-      const int firstBaseline = 66;
+      const int rowGap = 20;
+      const int firstBaseline = 64;
       const int visibleRows = min(3, max(1, (h - 76) / rowGap));
       int firstVisible = selectedIndex - visibleRows / 2;
       if (firstVisible < 0) firstVisible = 0;
@@ -1242,8 +1262,11 @@ void displayDisplaySettings() {
           String label = String(selected ? "> " : "  ") +
                          menuRelations[index]->panelDisplayName + " / " +
                          menuRelations[index]->driverDisplayName;
-          label = safeTruncate(label, w - 28);
-          drawMainText(label.c_str(), 13, baseline);
+          u8g2Fonts.setFont(FONT_SMALL);
+          label = fitUiText(label, w - 26);
+          u8g2Fonts.setCursor(13, baseline);
+          u8g2Fonts.print(label);
+          u8g2Fonts.setFont(FONT_MAIN);
         }
       }
       u8g2Fonts.setFont(FONT_TINY);
@@ -1259,14 +1282,18 @@ void displayDisplaySettings() {
         partialAllowed ? "优先局刷" : "优先局刷（不支持）",
         "强制全刷"
       };
-      const int rowY[3] = { 67, 88, 109 };
+      const int rowY[3] = { 64, 84, 104 };
       for (uint8_t i = 0; i < 3; ++i) {
         const bool disabled = (i == DISPLAY_REFRESH_PREFER_PARTIAL && !partialAllowed);
         const bool selected = !disabled && pendingDisplayRefresh == i;
         if (selected) display.drawRect(8, rowY[i] - 16, w - 16, 20, GxEPD_BLACK);
         String label = String(selected ? "> " : "  ") + labels[i];
         if (disabled) label = "  " + String(labels[i]);
-        drawMainText(label.c_str(), 13, rowY[i]);
+        u8g2Fonts.setFont(FONT_SMALL);
+        label = fitUiText(label, w - 26);
+        u8g2Fonts.setCursor(13, rowY[i]);
+        u8g2Fonts.print(label);
+        u8g2Fonts.setFont(FONT_MAIN);
       }
       u8g2Fonts.setFont(FONT_TINY);
       const char* hint = partialAllowed
@@ -2449,8 +2476,8 @@ void handleDownKey() {
 void updateDisplay() {
   if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
-    // GPIO8 is an active-high work lamp on this board: illuminate only during a real refresh.
-    digitalWrite(8, HIGH);
+    // Briefly illuminate the addressable RGB indicator only during display refresh.
+    rgbLedWrite(8, 20, 0, 0);
     switch (currentMode) {
       case FILE_LIST:
         if (displaySettingsMode) displayDisplaySettings();
@@ -2461,7 +2488,7 @@ void updateDisplay() {
         else displayReaderContent();
         break;
     }
-    digitalWrite(8, LOW);
+    rgbLedWrite(8, 0, 0, 0);
     needRefresh = false;
   }
 }
@@ -2471,8 +2498,8 @@ void setup() {
   delay(100);
 
   // Match the original uploaded firmware's idle state for the onboard indicator pin.
-  pinMode(8, OUTPUT);
-  digitalWrite(8, LOW); // work indicator stays off until display work starts
+  // ESP32-C3 DevKitM RGB indicator is addressable; use the core's RMT RGB API.
+  rgbLedWrite(8, 0, 0, 0);
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
