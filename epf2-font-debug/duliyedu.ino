@@ -1253,9 +1253,10 @@ void displayFileList() {
   const int cols = 2;
   const int rows = 3;
   const int marginX = 8;
-  const int startY = 29;
+  // 顶部起点略上移，行距增加2px，给三行图标留出更均匀的纵向间隔。
+  const int startY = 26;
   const int gapX = 8;
-  const int rowH = (h - startY - 3) / rows;
+  const int rowH = (h - startY - 3) / rows + 2;
   const int cellW = (w - marginX * 2 - gapX) / cols;
   const int maxDisplay = cols * rows;
 
