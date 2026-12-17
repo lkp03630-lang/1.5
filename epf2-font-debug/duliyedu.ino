@@ -344,7 +344,7 @@ int winStart = 0, winCount = 0;
 int chapterCount = 0, chapterTotal = 0;
 int selectedChapterIndex = 0;
 bool showingChapters = false;
-// 当前阅读页是否没有绘制出任何正文行；空白页仍可通过 MODE 双短按返回书架。
+// 当前阅读页是否没有绘制出任何正文行；空白页仍可通过 MODE 长按返回书架。
 bool readerContentEmpty = false;
 int g_chapterListStartIndex = -1;
 bool g_cachePartial = false;
@@ -432,7 +432,7 @@ void IRAM_ATTR recordKeyEdge(uint8_t key, uint8_t pin) {
   portEXIT_CRITICAL_ISR(&keyEventMux);
 }
 
-// 设置页刷新边界：刷新期间发生的按键不参与短按、双击或长按判定。
+// 设置页刷新边界：刷新期间的按键边沿保留时间戳，刷新结束后继续判定短按或长按。
 // E-paper refreshes can block for seconds. Never clear the key queue or
 // held-state trackers at refresh boundaries: doing so loses MODE/UP edges.
 void resetDisplaySettingsKeyTiming() {
