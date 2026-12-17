@@ -814,10 +814,16 @@ void clearOldReadingDataOnce() {
   prefs.end();
   if (cleanVersion >= 1) return;
 
+  // SD 未挂载时绝不写完成标记；下次启动必须重试。
+  bool cleanupComplete = sdCardAvailable;
   if (sdCardAvailable) {
     // 删除旧版根目录 /.cache_*.ch 索引。
     File root = SD.open("/");
-    if (root) {
+    if (!root || !root.isDirectory()) {
+      cleanupComplete = false;
+      Serial.println("[CACHE RESET] cannot open SD root; retry next boot");
+      if (root) root.close();
+    } else {
       while (true) {
         File entry = root.openNextFile();
         if (!entry) break;
@@ -828,43 +834,55 @@ void clearOldReadingDataOnce() {
         if (!isDir && fullPath.startsWith("/.cache") && fullPath.endsWith(".ch")) {
           if (SD.remove(fullPath))
             Serial.printf("[CACHE RESET] removed %s\\n", fullPath.c_str());
-          else
+          else {
+            cleanupComplete = false;
             Serial.printf("[CACHE RESET] failed %s\\n", fullPath.c_str());
+          }
         }
       }
       root.close();
     }
 
-    // 删除统一目录 /index/ 下的章节索引文件。
-    File indexDir = SD.open("/index");
-    if (indexDir && indexDir.isDirectory()) {
-      while (true) {
-        File entry = indexDir.openNextFile();
-        if (!entry) break;
-        String name = entry.name();
-        bool isDir = entry.isDirectory();
-        entry.close();
-        String fullPath = cacheEntryPath("/index", name);
-        if (!isDir && fullPath.endsWith(".ch")) {
-          if (SD.remove(fullPath))
-            Serial.printf("[CACHE RESET] removed %s\\n", fullPath.c_str());
-          else
-            Serial.printf("[CACHE RESET] failed %s\\n", fullPath.c_str());
+    // 删除统一目录 /index/ 下的章节索引文件；目录不存在视为无需清理。
+    if (SD.exists("/index")) {
+      File indexDir = SD.open("/index");
+      if (!indexDir || !indexDir.isDirectory()) {
+        cleanupComplete = false;
+        Serial.println("[CACHE RESET] cannot open /index; retry next boot");
+        if (indexDir) indexDir.close();
+      } else {
+        while (true) {
+          File entry = indexDir.openNextFile();
+          if (!entry) break;
+          String name = entry.name();
+          bool isDir = entry.isDirectory();
+          entry.close();
+          String fullPath = cacheEntryPath("/index", name);
+          if (!isDir && fullPath.endsWith(".ch")) {
+            if (SD.remove(fullPath))
+              Serial.printf("[CACHE RESET] removed %s\\n", fullPath.c_str());
+            else {
+              cleanupComplete = false;
+              Serial.printf("[CACHE RESET] failed %s\\n", fullPath.c_str());
+            }
+          }
         }
+        indexDir.close();
       }
-      indexDir.close();
-    } else if (indexDir) {
-      indexDir.close();
     }
   }
 
-  // 同时清除 SD 书签与 NVS 回退书签，旧页码不再参与恢复。
+  // 清除 SD 书签与 NVS 回退书签；SD 不可用时保留重试条件。
   clearBookmark();
 
-  prefs.begin("reading", false);
-  prefs.putInt("cleanver", 1);
-  prefs.end();
-  Serial.println("[READING RESET] old chapter indexes and bookmarks cleared once");
+  if (cleanupComplete) {
+    prefs.begin("reading", false);
+    prefs.putInt("cleanver", 1);
+    prefs.end();
+    Serial.println("[READING RESET] old chapter indexes and bookmarks cleared once");
+  } else {
+    Serial.println("[READING RESET] incomplete; will retry after SD is available");
+  }
 }
 
 void writeScanHeader(File &f, bool complete) {
