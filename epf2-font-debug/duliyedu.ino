@@ -456,50 +456,33 @@ void onDisplayRefreshEnd() {}
 // =====================================================
 void reportKeyMonitor() {
   static uint32_t lastReportTime = 0;
-
-  static uint32_t lastModeCount = 0;
-  static uint32_t lastUpCount = 0;
-  static uint32_t lastDownCount = 0;
-
-  uint32_t now = millis();
-
-  if (now - lastReportTime < 5000) return;
+  static uint32_t lastModeCount = 0, lastUpCount = 0, lastDownCount = 0;
+  const uint32_t now = millis();
+  if ((uint32_t)(now - lastReportTime) < 1000) return;
   lastReportTime = now;
 
-  // 读取三个GPIO当前实际电平
-  int modeLevel = digitalRead(KEY_MODE);
-  int upLevel = digitalRead(KEY_UP);
-  int downLevel = digitalRead(KEY_DOWN);
-
-  // 安全读取中断累计计数
-  uint32_t modeCount;
-  uint32_t upCount;
-  uint32_t downCount;
-
+  uint32_t modeCount, upCount, downCount;
   portENTER_CRITICAL(&keyEventMux);
   modeCount = keyEdgeCountByKey[0];
   upCount = keyEdgeCountByKey[1];
   downCount = keyEdgeCountByKey[2];
   portEXIT_CRITICAL(&keyEventMux);
 
-  Serial.printf(
-    "[KEY MONITOR] GPIO MODE=%d UP=%d DOWN=%d | "
-    "EDGE MODE=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu)\n",
-    modeLevel, upLevel, downLevel,
-    (unsigned long)modeCount,
-    (unsigned long)(modeCount - lastModeCount),
-    (unsigned long)upCount,
-    (unsigned long)(upCount - lastUpCount),
-    (unsigned long)downCount,
-    (unsigned long)(downCount - lastDownCount)
-  );
+  Serial.printf("[KEY MONITOR] GPIO M=%d UP=%d DOWN=%d | RAW M=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu) | STABLE M=%lu/%lu UP=%lu/%lu DOWN=%lu/%lu | BOUNCE M=%lu UP=%lu DOWN=%lu\\n",
+    digitalRead(KEY_MODE), digitalRead(KEY_UP), digitalRead(KEY_DOWN),
+    (unsigned long)modeCount, (unsigned long)(modeCount-lastModeCount),
+    (unsigned long)upCount, (unsigned long)(upCount-lastUpCount),
+    (unsigned long)downCount, (unsigned long)(downCount-lastDownCount),
+    (unsigned long)keyStableDownCount[0], (unsigned long)keyStableUpCount[0],
+    (unsigned long)keyStableDownCount[1], (unsigned long)keyStableUpCount[1],
+    (unsigned long)keyStableDownCount[2], (unsigned long)keyStableUpCount[2],
+    (unsigned long)keyBounceCount[0], (unsigned long)keyBounceCount[1],
+    (unsigned long)keyBounceCount[2]);
 
   lastModeCount = modeCount;
   lastUpCount = upCount;
   lastDownCount = downCount;
 }
-
-
 
 void IRAM_ATTR onModeKeyChange() {
   recordKeyEdge(0, KEY_MODE);
@@ -2064,37 +2047,45 @@ void displayKeyTest() {
   do {
     display.fillScreen(GxEPD_WHITE);
     u8g2Fonts.begin(display);
-    u8g2Fonts.setFont(FONT_MAIN);
+    u8g2Fonts.setFont(FONT_TINY);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    const char* title = "按键测试";
-    drawMainText(title, (w - measureMainText(title)) / 2, 18);
-    display.drawFastHLine(4, 25, w - 8, GxEPD_BLACK);
+
+    const char* title = "按键硬件诊断";
+    drawMainText(title, (w - measureMainText(title)) / 2, 14);
+    display.drawFastHLine(4, 19, w - 8, GxEPD_BLACK);
+
     const char* names[3] = {"M", "UP", "DOWN"};
-    uint32_t rawEdgeSnapshot[3];
+    const uint8_t pins[3] = {KEY_MODE, KEY_UP, KEY_DOWN};
+    uint32_t raw[3];
     portENTER_CRITICAL(&keyEventMux);
-    for (uint8_t i = 0; i < 3; ++i) rawEdgeSnapshot[i] = keyEdgeCountByKey[i];
+    for (uint8_t i = 0; i < 3; ++i) raw[i] = keyEdgeCountByKey[i];
     portEXIT_CRITICAL(&keyEventMux);
+
+    // Each key uses two compact 12px rows with non-overlapping baselines.
     for (uint8_t i = 0; i < 3; ++i) {
-      const int y = 45 + i * 20;
-      String line = String(names[i]) + " 原始:" + String(rawEdgeSnapshot[i]) +
-                    " 稳定:" + String(keyStableDownCount[i]) + "/" + String(keyStableUpCount[i]) +
-                    " 抖动:" + String(keyBounceCount[i]);
-      drawMainText(line.c_str(), 8, y);
-      String state = String("按键:") + String(keyTestPressCount[i]) +
-                     " 连发:" + String(keyTestRepeatCount[i]) +
-                     " 电平:" + String(digitalRead(i == 0 ? KEY_MODE : (i == 1 ? KEY_UP : KEY_DOWN)));
-      drawMainText(state.c_str(), 8, y + 11);
+      const int y = 33 + i * 23;
+      String first = String(names[i]) + " 原始:" + String(raw[i]) +
+        " 稳定:" + String(keyStableDownCount[i]) + "/" + String(keyStableUpCount[i]) +
+        " 抖动:" + String(keyBounceCount[i]);
+      String second = String("触发:") + String(keyTestPressCount[i]) +
+        " 连发:" + String(keyTestRepeatCount[i]) +
+        " GPIO:" + String(digitalRead(pins[i]));
+      u8g2Fonts.setCursor(6, y);
+      u8g2Fonts.print(first);
+      u8g2Fonts.setCursor(6, y + 11);
+      u8g2Fonts.print(second);
+      if (i < 2) display.drawFastHLine(6, y + 14, w - 12, GxEPD_BLACK);
     }
-    u8g2Fonts.setFont(FONT_TINY);
+
     String last = keyTestLastKey <= 2
-      ? String("最近：") + names[keyTestLastKey] + (keyTestLastLong ? " 长按 " : " 短按 ") +
+      ? String("最近:") + names[keyTestLastKey] + (keyTestLastLong ? " 长按 " : " 短按 ") +
         String(keyTestLastHeldMs) + "ms"
-      : String("最近：暂无");
-    u8g2Fonts.setCursor(8, h - 23);
+      : String("最近:暂无");
+    u8g2Fonts.setCursor(6, h - 21);
     u8g2Fonts.print(last);
-    u8g2Fonts.setCursor(8, h - 7);
-    u8g2Fonts.print("原始边沿/稳定按下释放/抖动；M长按退出");
+    u8g2Fonts.setCursor(6, h - 7);
+    u8g2Fonts.print("串口115200波特；M长按退出");
   } while (display.nextPage());
   endDisplayRefresh();
 }
@@ -3074,7 +3065,13 @@ void updateDisplay() {
 
 void setup() {
   Serial.begin(115200);
-  delay(100);
+  // USB CDC (CDCOnBoot=cdc): allow the serial monitor to attach after reset.
+  const uint32_t serialWaitStart = millis();
+  while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
+  delay(50);
+  Serial.println();
+  Serial.println("[BOOT] ESP32-C3 key diagnostic firmware");
+  Serial.println("[BOOT] Serial=115200; key pins MODE=1 UP=12 DOWN=0; INPUT_PULLUP");
 
   // Clear any retained WS2812 color and start the non-blocking activity pulse task.
   rgbLedWrite(8, 0, 0, 0);
