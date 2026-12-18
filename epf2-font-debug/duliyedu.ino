@@ -1126,12 +1126,13 @@ void writeScanHeader(File &f, bool complete) {
   if (!f) return;
   char header[200];
   int n = snprintf(header, sizeof(header),
-                   "# v6 size=%010ld count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d layout=%08lX\n",
+                   "# v7 size=%010ld count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d layout=%08lX source=%08lX\\n",
                    (long)asyncScanFileSize, (long)asyncScanChapterCount,
                    (long)asyncScanFilePos, (long)asyncScanLogicLine,
                    (long)asyncScanScreenLines, (long)asyncScanIntroLine,
                    asyncScanFoundIntro ? 1 : 0, complete ? 0 : 1,
-                   (unsigned long)readerLayoutSignature());
+                   (unsigned long)readerLayoutSignature(),
+                   (unsigned long)asyncScanFileSignature);
   if (n > 0) {
     f.seek(0);
     f.write((const uint8_t *)header, n);
@@ -1266,15 +1267,20 @@ bool loadChapterCache(const String &filePath) {
   String header = f.readStringUntil('\n');
   long cachedSize = 0, cachedCount = 0, savedPos = 0, savedLogic = 0, savedLines = 0, savedIntro = -1;
   int found = 0, state = 1;
-  unsigned long savedLayout = 0;
-  bool valid = header.startsWith("# v6 ") &&
-    sscanf(header.c_str(), "# v6 size=%ld count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d layout=%lx",
+  unsigned long savedLayout = 0, savedSource = 0;
+  bool valid = header.startsWith("# v7 ") &&
+    sscanf(header.c_str(), "# v7 size=%ld count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d layout=%lx source=%lx",
            &cachedSize, &cachedCount, &savedPos, &savedLogic, &savedLines,
-           &savedIntro, &found, &state, &savedLayout) == 9 &&
-    savedLayout == (unsigned long)readerLayoutSignature();
+           &savedIntro, &found, &state, &savedLayout, &savedSource) == 10 &&
+    savedLayout == (unsigned long)readerLayoutSignature() &&
+    (state == 0 || state == 1) && (found == 0 || found == 1) &&
+    savedLogic >= 0 && savedLines >= 0;
   File src = SD.open(filePath, FILE_READ);
   long actualSize = src ? src.size() : -1;
+  uint32_t actualSource = 0;
+  const bool sourceReadable = src && calculateChapterSourceSignature(src, actualSource);
   if (src) src.close();
+  valid = valid && sourceReadable && savedSource == (unsigned long)actualSource;
   long headerLen = f.position();
   long required = headerLen + cachedCount * 16;
   if (!valid || cachedSize != actualSize || cachedCount < 0 || cachedCount > 131072 || savedPos < 0 || savedPos > actualSize || headerLen <= 0 || f.size() < required) {
@@ -1285,6 +1291,7 @@ bool loadChapterCache(const String &filePath) {
 
   g_cacheHeaderLen = headerLen;
   asyncScanFileSize = actualSize;
+  asyncScanFileSignature = actualSource;
   asyncScanChapterCount = cachedCount;
   asyncScanFilePos = savedPos;
   asyncScanLogicLine = savedLogic;
@@ -1315,6 +1322,11 @@ void startAsyncScan() {
     File src0 = SD.open(currentFileName, FILE_READ);
     if (!src0) return;
     asyncScanFileSize = src0.size();
+    if (!calculateChapterSourceSignature(src0, asyncScanFileSignature)) {
+      src0.close();
+      Serial.printf("[SCAN] source fingerprint failed: %s\\n", currentFileName.c_str());
+      return;
+    }
     src0.close();
     asyncScanChapterCount = 0;
     asyncScanFilePos = 0;
