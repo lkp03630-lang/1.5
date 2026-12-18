@@ -2071,9 +2071,13 @@ void displayKeyTest() {
     drawMainText(title, (w - measureMainText(title)) / 2, 18);
     display.drawFastHLine(4, 25, w - 8, GxEPD_BLACK);
     const char* names[3] = {"M", "UP", "DOWN"};
+    uint32_t rawEdgeSnapshot[3];
+    portENTER_CRITICAL(&keyEventMux);
+    for (uint8_t i = 0; i < 3; ++i) rawEdgeSnapshot[i] = keyEdgeCountByKey[i];
+    portEXIT_CRITICAL(&keyEventMux);
     for (uint8_t i = 0; i < 3; ++i) {
       const int y = 45 + i * 20;
-      String line = String(names[i]) + " 原始:" + String(keyEdgeCountByKey[i]) +
+      String line = String(names[i]) + " 原始:" + String(rawEdgeSnapshot[i]) +
                     " 稳定:" + String(keyStableDownCount[i]) + "/" + String(keyStableUpCount[i]) +
                     " 抖动:" + String(keyBounceCount[i]);
       drawMainText(line.c_str(), 8, y);
