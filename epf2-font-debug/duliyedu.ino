@@ -3167,9 +3167,32 @@ void updateDisplay() {
   }
 }
 
+// Show the firmware build on the e-paper immediately after panel initialization.
+// The normal bookshelf screen is drawn later, after SD/font initialization and file scan.
+static void displayBootVersionSplash() {
+  const char* versionText = "duliyedu Build206";
+  rgbLedWrite(8, 20, 0, 0);
+  beginDisplayRefresh(true);
+  display.firstPage();
+  do {
+    display.fillScreen(GxEPD_WHITE);
+    u8g2Fonts.begin(display);
+    u8g2Fonts.setFont(FONT_MAIN);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    const int textWidth = measureMainText(versionText);
+    const int16_t x = (int16_t)max(0, (display.width() - textWidth) / 2);
+    const int16_t y = (int16_t)(display.height() / 2 + 6);
+    drawMainText(versionText, x, y);
+  } while (display.nextPage());
+  endDisplayRefresh();
+  rgbLedWrite(8, 0, 0, 0);
+  delay(1200);
+}
+
 void setup() {
   Serial.begin(115200);
-  Serial.println("[FIRMWARE] duliyedu Build204");
+  Serial.println("[FIRMWARE] duliyedu Build206");
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
@@ -3253,6 +3276,7 @@ void setup() {
   usbDiagSetupStage = 3;
   display.init(115200, true, 10, false);
   display.setRotation(1);
+  displayBootVersionSplash();
   usbDiagSetupStage = 4;
 
   // GxEPD2 may reconfigure the shared SPI bus during init. Re-mount SD afterward
