@@ -1857,6 +1857,7 @@ void saveDisplaySettingsAndPrepareReplacement() {
 }
 void displayReaderContent() {
   if (!txtFile || !sdCardAvailable) return;
+  const uint32_t pageRenderStartedAt = millis();
 
   int w = display.width();
   int h = display.height();
@@ -1897,6 +1898,9 @@ void displayReaderContent() {
 
   int skipScreenLines = 0;
   int drawnLines = 0;
+  int renderedTextLines = 0;
+  uint32_t pageReadBytes = 0;
+  uint32_t pageReadLines = 0;
   int jumpPos = -1;
   bool isBodyFromJump = false;
   bool isBodyFromChapterIndex = false;
@@ -1954,6 +1958,9 @@ void displayReaderContent() {
     int y = topMargin;
     int globalScreenLine = 0;
     drawnLines = 0;
+    renderedTextLines = 0;
+    pageReadBytes = 0;
+    pageReadLines = 0;
     if (jumpPos >= 0) txtFile.seek(jumpPos);
     else skipBOM(txtFile);
 
@@ -1969,6 +1976,8 @@ void displayReaderContent() {
       }
 
       String rawLine = txtFile.readStringUntil('\n');
+      pageReadLines++;
+      pageReadBytes += rawLine.length();
       rawLine.replace("\r", "");
       if (isBodyFromJump || isBodyFromChapterIndex) isBodyMode = true;
       else if (g_hasIntro && logicLineNum >= g_introEndLine) isBodyMode = true;
@@ -1996,6 +2005,7 @@ void displayReaderContent() {
           globalScreenLine++;
           if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
             drawMainText(sub.c_str(), leftMargin, y + 16);
+            renderedTextLines++;
             y += lineHeight;
             drawnLines++;
           }
@@ -2012,6 +2022,7 @@ void displayReaderContent() {
         globalScreenLine++;
         if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
           drawMainText(sub.c_str(), leftMargin, y + 16);
+          renderedTextLines++;
           y += lineHeight;
           drawnLines++;
         }
@@ -2037,6 +2048,12 @@ void displayReaderContent() {
   } while (display.nextPage());
 
   endDisplayRefresh();
+  readerContentEmpty = (renderedTextLines == 0);
+  Serial.printf("[READER READ] page=%d size=%lu lines=%lu bytes=%lu drawn=%d text=%d empty=%d elapsed=%lu ms\n",
+                currentPage + 1, (unsigned long)txtFile.size(),
+                (unsigned long)pageReadLines, (unsigned long)pageReadBytes,
+                drawnLines, renderedTextLines, readerContentEmpty ? 1 : 0,
+                (unsigned long)(millis() - pageRenderStartedAt));
   txtFile.seek(0);
   waitRefresh();
 }
@@ -2466,10 +2483,15 @@ void openSelectedFile() {
   if (currentPath == "@systemfolders" && !SD.exists(fullPath)) {
     if (!SD.mkdir(fullPath)) return;
   }
+  Serial.printf("[BOOK SELECT] name=%s path=%s\n", displayName.c_str(), fullPath.c_str());
   File file = SD.open(fullPath);
   if (!file) {
+    Serial.printf("[BOOK OPEN FAIL] path=%s\n", fullPath.c_str());
     return;
   }
+  Serial.printf("[BOOK OPEN] path=%s directory=%d size=%lu\n",
+                fullPath.c_str(), file.isDirectory() ? 1 : 0,
+                (unsigned long)file.size());
   if (file.isDirectory()) {
     file.close();
     currentPath = fullPath;
@@ -2524,9 +2546,13 @@ void openSelectedFile() {
   }
 
   currentMode = READER;
+  readerContentEmpty = false;
   setCpuFrequencyMhz(80);
-  txtFile.seek(0);
-  loadChapterCache(currentFileName);
+  const bool initialSeekOk = txtFile.seek(0);
+  const bool chapterCacheLoaded = loadChapterCache(currentFileName);
+  Serial.printf("[BOOK READY] path=%s size=%lu seek=%d cache=%d\n",
+                currentFileName.c_str(), (unsigned long)txtFile.size(),
+                initialSeekOk ? 1 : 0, chapterCacheLoaded ? 1 : 0);
   if (!asyncScanComplete) startAsyncScan();
 
   if (!askContinueReading) REQUEST_FULL_REFRESH();
@@ -3154,7 +3180,7 @@ void updateDisplay() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("[FIRMWARE] duliyedu Build202");
+  Serial.println("[FIRMWARE] duliyedu Build203");
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
