@@ -46,9 +46,19 @@ int32_t WqyEpf2Font::decodeUtf8(const uint8_t *s, uint8_t &bytes) {
 }
 
 bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
+  const bool samePath = path && _path[0] && strcmp(_path, path) == 0;
   _ready = false; _sparseCount = 0; _cachedBlock = 0xFFFF;
-  _bitmapCacheClock = 0; _fileBaseOffset = 0; _selectedSize = requestedSize;
-  for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) _bitmapCache[i].valid = false;
+  _fileBaseOffset = 0; _selectedSize = requestedSize;
+  if (!samePath) {
+    _bitmapCacheClock = 0;
+    for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) _bitmapCache[i].valid = false;
+  }
+  if (!path || strlen(path) >= sizeof(_path)) {
+    Serial.println("[WQY EPF2] invalid font path");
+    return false;
+  }
+  strncpy(_path, path, sizeof(_path) - 1);
+  _path[sizeof(_path) - 1] = 0;
   if (_file) _file.close();
   _file = SD.open(path, FILE_READ);
   if (!_file) { Serial.printf("[WQY EPF2] missing: %s\\n", path); return false; }
@@ -157,6 +167,12 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
                 (unsigned)GLYPH_COUNT, (unsigned)_sparseCount,
                 (unsigned)_fontWidth, (unsigned)_fontHeight, (unsigned)BITMAP_CACHE_SIZE);
   return true;
+}
+
+bool WqyEpf2Font::setSize(uint8_t requestedSize) {
+  if (requestedSize == _selectedSize && _ready) return true;
+  if (!_path[0]) return false;
+  return begin(_path, requestedSize);
 }
 
 bool WqyEpf2Font::loadBlock(uint16_t block) {
