@@ -1576,13 +1576,15 @@ void displayFileList() {
         drawReaderIcon36(icon, x + 1, y + (portrait ? 2 : 0));
         const int textX = x + (portrait ? 42 : 50);
         const int maxW = cellW - (portrait ? 46 : 54);
+        // 书名统一按12px字库测量和绘制，避免外部EPF2与U8g2宽度不一致。
+        u8g2Fonts.setFont(FONT_TINY);
         String lines[2] = { "", "" };
         int lineCount = 0, lineWidth = 0, offset = 0;
         while (offset < (int)displayStr.length() && lineCount < 2) {
           const unsigned char ch0 = (unsigned char)displayStr[offset];
           const int bytes = (ch0 < 0x80) ? 1 : ((ch0 & 0xE0) == 0xC0 ? 2 : ((ch0 & 0xF0) == 0xE0 ? 3 : 4));
           String ch = displayStr.substring(offset, min((int)displayStr.length(), offset + bytes));
-          const int cw = u8g2Fonts.getUTF8Width(ch.c_str());
+          const int cw = measureMainText(ch.c_str(), 12);
           if (lineWidth + cw > maxW) {
             if (lineCount == 1) lines[1] += "…";
             else { ++lineCount; lineWidth = 0; continue; }
@@ -1593,16 +1595,13 @@ void displayFileList() {
           offset += bytes;
         }
 
-        u8g2Fonts.setFont(FONT_TINY);
         // 名称在图标右侧的文字区域垂直居中；单行与双行分别计算起始基线。
         const int firstBaseline = portrait
           ? ((lineCount == 0) ? (y + 24) : (y + 15))
           : ((lineCount == 0) ? (y + 23) : (y + 16));
         for (int k = 0; k <= lineCount; ++k) {
-          if (lines[k].length()) {
-            u8g2Fonts.setCursor(textX, firstBaseline + k * 12);
-            u8g2Fonts.print(lines[k]);
-          }
+          if (lines[k].length())
+            drawMainText(lines[k].c_str(), textX, firstBaseline + k * 12, 12);
         }
         // 书架项目之间不绘制底部分隔线，保持两列图标区域干净。
       }
