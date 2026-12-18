@@ -645,7 +645,26 @@ bool popKeyEvent(KeyEvent &event) {
 File asyncScanFile;
 File asyncScanCacheFile;
 String asyncScanLineBuffer;
+static constexpr size_t MAX_BOOK_LINE_BYTES = 1024;
+bool asyncScanLineTruncated = false;
 int32_t asyncScanLineStartPos = 0;
+
+// Bounded line reader: consume the complete physical line but retain at most 1 KiB.
+static bool readBoundedBookLine(File& file, String& line) {
+  line = "";
+  bool any = false;
+  bool truncated = false;
+  while (file.available()) {
+    const int value = file.read();
+    if (value < 0) break;
+    any = true;
+    if (value == '\n') break;
+    if (line.length() < MAX_BOOK_LINE_BYTES) line += (char)value;
+    else truncated = true;
+  }
+  if (truncated) line += "…";
+  return any;
+}
 uint8_t asyncScanCheckpointBatches = 0;
 
 // ==================== 前置声明 ====================
@@ -1380,6 +1399,7 @@ void startAsyncScan() {
   else asyncScanFile.seek(asyncScanFilePos);
   asyncScanLineBuffer = "";
   asyncScanLineBuffer.reserve(256);
+  asyncScanLineTruncated = false;
   asyncScanCheckpointBatches = 0;
 
   asyncScanLineStartPos = asyncScanFile.position();
@@ -1438,19 +1458,25 @@ void scanBookBatch() {
   for (int i = 0; i < got; i++) {
     uint8_t c = scanBuffer[i];
     if (c == '\n') {
+      if (asyncScanLineTruncated) asyncScanLineBuffer += "…";
       processScannedLine(asyncScanLineBuffer, asyncScanLineStartPos);
       asyncScanLineBuffer = "";
+      asyncScanLineTruncated = false;
       asyncScanLineStartPos = batchStartPos + i + 1;
       asyncScanFilePos = asyncScanLineStartPos;
-    } else {
+    } else if (asyncScanLineBuffer.length() < MAX_BOOK_LINE_BYTES) {
       asyncScanLineBuffer += (char)c;
+    } else {
+      asyncScanLineTruncated = true;
     }
   }
 
   bool scanFinished = (!asyncScanFile.available());
-  if (scanFinished && asyncScanLineBuffer.length() > 0) {
+  if (scanFinished && (asyncScanLineBuffer.length() > 0 || asyncScanLineTruncated)) {
+    if (asyncScanLineTruncated) asyncScanLineBuffer += "…";
     processScannedLine(asyncScanLineBuffer, asyncScanLineStartPos);
     asyncScanLineBuffer = "";
+    asyncScanLineTruncated = false;
     asyncScanFilePos = asyncScanFile.size();
   }
   if (scanFinished) asyncScanFilePos = asyncScanFile.size();
