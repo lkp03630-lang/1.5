@@ -15,6 +15,15 @@
 #include <freertos/task.h>
 #include <stdlib.h>
 
+// CI supplies BuildInfo.h with the exact GitHub Actions run number.
+// Local Arduino IDE builds remain clearly identifiable as "local".
+#if __has_include("BuildInfo.h")
+#include "BuildInfo.h"
+#endif
+#ifndef FIRMWARE_BUILD
+#define FIRMWARE_BUILD "local"
+#endif
+
 // ==================== 硬件引脚 ====================
 #define EPD_SCK 4
 #define EPD_MISO 13
@@ -3473,7 +3482,7 @@ void updateDisplay() {
 // Show the firmware build on the e-paper immediately after panel initialization.
 // The normal bookshelf screen is drawn later, after SD/font initialization and file scan.
 static void displayBootVersionSplash() {
-  const char* versionText = "duliyedu Build217";
+  const String versionText = String("duliyedu Build") + FIRMWARE_BUILD;
   rgbLedWrite(8, 20, 0, 0);
   beginDisplayRefresh(true);
   display.firstPage();
@@ -3483,10 +3492,10 @@ static void displayBootVersionSplash() {
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    const int textWidth = measureMainText(versionText);
+    const int textWidth = measureMainText(versionText.c_str());
     const int16_t x = (int16_t)max(0, (display.width() - textWidth) / 2);
     const int16_t y = (int16_t)(display.height() / 2 + 6);
-    drawMainText(versionText, x, y);
+    drawMainText(versionText.c_str(), x, y);
   } while (display.nextPage());
   endDisplayRefresh();
   rgbLedWrite(8, 0, 0, 0);
@@ -3495,7 +3504,8 @@ static void displayBootVersionSplash() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("[FIRMWARE] duliyedu Build217");
+  const String firmwareVersion = String("duliyedu Build") + FIRMWARE_BUILD;
+  Serial.printf("[FIRMWARE] %s\\n", firmwareVersion.c_str());
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
