@@ -30,7 +30,7 @@
 #define KEY_DOWN 0
 
 // 三键统一消抖；短按不额外等待，长按与方向键连发由统一状态机判定。
-#define KEY_DEBOUNCE_MS 20
+#define KEY_DEBOUNCE_MS 35
 #define KEY_LONG_PRESS_MS 550
 // 方向键先保留清晰的单击窗口；持续按住较久才进入低速连发。
 #define KEY_REPEAT_START_MS 700
