@@ -24,6 +24,13 @@ jobs:
         run: |
           python epf2-font-debug/tools/inspect_wqy_archive.py
           test -s wqy_archive_inventory.json
+      - name: Publish WQY source inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: WQY-native-font-source-inventory
+          path: wqy_archive_inventory.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Download verified WQY glyph reference
         env:
           GH_TOKEN: ${{ github.token }}
