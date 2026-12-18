@@ -6,7 +6,7 @@
 
 class WqyEpf2Font {
 public:
-  bool begin(const char *path = "/fonts/U8G2_WQY_GB2312_16px.epf");
+  bool begin(const char *path = "/fonts/WQY_GB2312_MultiSize.epf", uint8_t requestedSize = 16);
   bool ready() const { return _ready; }
   int drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallback,
                const char *text, int16_t x, int16_t baseline);
@@ -34,12 +34,12 @@ private:
     uint8_t fontWidth, fontHeight;
     uint8_t length;
     bool valid;
-    uint8_t bits[32];
+    uint8_t bits[72];
   };
 
   File _file;
   bool _ready = false;
-  uint32_t _indexOffset = 0, _dataOffset = 0;
+  uint32_t _indexOffset = 0, _dataOffset = 0, _fileBaseOffset = 0, _sectionEnd = 0;
   SparseEntry _sparse[MAX_BLOCKS];
   uint16_t _sparseCount = 0;
   GlyphEntry _block[BLOCK_SIZE];
@@ -47,7 +47,7 @@ private:
   uint8_t _cachedCount = 0;
   BitmapCacheEntry _bitmapCache[BITMAP_CACHE_SIZE] = {};
   uint32_t _bitmapCacheClock = 0;
-  uint16_t _fontWidth = 16, _fontHeight = 16;
+  uint16_t _fontWidth = 16, _fontHeight = 16;\n  uint8_t _selectedSize = 16;
 
   bool loadBlock(uint16_t block);
   bool findGlyph(uint32_t codepoint, GlyphEntry &glyph);
