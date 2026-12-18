@@ -196,14 +196,15 @@ static bool pendingDisplaySupportsPartial() {
   const EpaperPanelDriverRelation* relation = pendingDisplayRelation();
   return relation && resolveEpaperRelationRefresh(*relation) != EpaperResolvedRefresh::FullOnly;
 }
-static int measureMainText(const char* text) {
+static int measureMainText(const char* text, uint8_t fontSize = 16) {
   if (!text) return 0;
-  return wqyEpf2.ready() ? wqyEpf2.measureUtf8(u8g2Fonts, text)
-                         : u8g2Fonts.getUTF8Width(text);
+  if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
+    return wqyEpf2.measureUtf8(u8g2Fonts, text);
+  return u8g2Fonts.getUTF8Width(text);
 }
-static int drawMainText(const char* text, int16_t x, int16_t baseline) {
+static int drawMainText(const char* text, int16_t x, int16_t baseline, uint8_t fontSize = 16) {
   if (!text) return x;
-  if (wqyEpf2.ready())
+  if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.drawUtf8(display, u8g2Fonts, text, x, baseline);
   u8g2Fonts.setCursor(x, baseline);
   u8g2Fonts.print(text);
@@ -1708,50 +1709,50 @@ static void displayDisplaySettingsPortrait() {
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    drawMainText("屏幕设置", (w - measureMainText("屏幕设置")) / 2, 17);
+    drawMainText("屏幕设置", (w - measureMainText("屏幕设置", 14)) / 2, 17, 14);
     display.drawFastHLine(0, 25, w, GxEPD_BLACK);
     // 竖屏分类采用单列纵向导航，避免16px中文字在双列中被裁切。
     const int tabY[5] = {43, 61, 79, 97, 115};
     for (uint8_t i = 0; i < 5; ++i) {
       if (i == displaySettingsCategory) display.fillRect(4, tabY[i] - 13, 3, 16, GxEPD_BLACK);
-      drawMainText(categories[i], 11, tabY[i]);
+      drawMainText(categories[i], 11, tabY[i], 14);
     }
     display.drawFastHLine(0, 126, w, GxEPD_BLACK);
     const int x = 7, maxW = w - 14;
     u8g2Fonts.setFont(FONT_SMALL);
     if (displaySettingsCategory == 0) {
-      drawMainText("屏幕型号", x, 146);
+      drawMainText("屏幕型号", x, 146, 14);
       String panel = relation ? String(relation->panelDisplayName) : String("未识别");
       panel.replace("英寸", " 英寸");
-      drawMainText(fitUiText(panel, maxW).c_str(), x, 169);
-      drawMainText("驱动", x, 193);
+      drawMainText(fitUiText(panel, maxW).c_str(), x, 169, 14);
+      drawMainText("驱动", x, 193, 14);
       String driver = relation ? String(relation->driverDisplayName) : String("未知");
-      drawMainText(fitUiText(driver, maxW).c_str(), x, 216);
+      drawMainText(fitUiText(driver, maxW).c_str(), x, 216, 14);
       u8g2Fonts.setFont(FONT_TINY);
       u8g2Fonts.setCursor(x, 241); u8g2Fonts.print("MODE：更改型号与驱动");
     } else if (displaySettingsCategory == 1) {
-      drawMainText("当前刷新策略", x, 146);
-      drawMainText(fitUiText(String(displayRefreshLabel(pendingDisplayRefresh, partialAllowed)), maxW).c_str(), x, 172);
+      drawMainText("当前刷新策略", x, 146, 14);
+      drawMainText(fitUiText(String(displayRefreshLabel(pendingDisplayRefresh, partialAllowed)), maxW).c_str(), x, 172, 14);
       u8g2Fonts.setFont(FONT_TINY);
       u8g2Fonts.setCursor(x, 200); u8g2Fonts.print(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新");
       u8g2Fonts.setCursor(x, 225); u8g2Fonts.print("MODE：选择刷新策略");
     } else if (displaySettingsCategory == 2) {
-      drawMainText("当前配置", x, 146);
+      drawMainText("当前配置", x, 146, 14);
       String panel = relation ? String(relation->panelDisplayName) : String("未知屏幕");
       panel.replace("英寸", " 英寸");
-      drawMainText(fitUiText(panel, maxW).c_str(), x, 171);
+      drawMainText(fitUiText(panel, maxW).c_str(), x, 171, 14);
       u8g2Fonts.setFont(FONT_TINY);
       String driver = relation ? String("驱动：") + relation->driverDisplayName : String("驱动：未知");
       u8g2Fonts.setCursor(x, 196); u8g2Fonts.print(fitUiText(driver, maxW));
       u8g2Fonts.setCursor(x, 219); u8g2Fonts.print(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷");
     } else if (displaySettingsCategory == 3) {
-      drawMainText("更换电子纸", x, 146);
-      drawMainText("保存后关闭电源", x, 172);
+      drawMainText("更换电子纸", x, 146, 14);
+      drawMainText("保存后关闭电源", x, 172, 14);
       u8g2Fonts.setFont(FONT_TINY);
       u8g2Fonts.setCursor(x, 198); u8g2Fonts.print("断开 USB 和外部供电");
       u8g2Fonts.setCursor(x, 223); u8g2Fonts.print("MODE：确认更换流程");
     } else {
-      drawMainText("返回文件列表", x, 146);
+      drawMainText("返回文件列表", x, 146, 14);
       u8g2Fonts.setFont(FONT_TINY);
       u8g2Fonts.setCursor(x, 172); u8g2Fonts.print("短按 M 返回上一级");
       u8g2Fonts.setCursor(x, 196); u8g2Fonts.print("不保存当前临时选择");
