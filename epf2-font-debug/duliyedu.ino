@@ -3304,7 +3304,7 @@ void updateDisplay() {
 // Show the firmware build on the e-paper immediately after panel initialization.
 // The normal bookshelf screen is drawn later, after SD/font initialization and file scan.
 static void displayBootVersionSplash() {
-  const char* versionText = "duliyedu Build207";
+  const char* versionText = "duliyedu Build208";
   rgbLedWrite(8, 20, 0, 0);
   beginDisplayRefresh(true);
   display.firstPage();
@@ -3326,7 +3326,7 @@ static void displayBootVersionSplash() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("[FIRMWARE] duliyedu Build207");
+  Serial.println("[FIRMWARE] duliyedu Build208");
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
