@@ -61,11 +61,6 @@ jobs:
           EXPECTED=$(jq -r '.sha256' /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json)
           ACTUAL=$(sha256sum /tmp/wqy-font/WQY_GB2312_MultiSize.epf | cut -d ' ' -f 1)
           test "$EXPECTED" = "$ACTUAL"
-          mkdir -p /tmp/wqy-sd/fonts
-          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf /tmp/wqy-sd/fonts/
-          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json /tmp/wqy-sd/fonts/
-          cd /tmp/wqy-sd
-          zip -r /tmp/ESP32C3-Reader-SD-Fonts-Build-${GITHUB_RUN_NUMBER}.zip fonts
 
       - name: Prepare Arduino sketch directory
         run: |
