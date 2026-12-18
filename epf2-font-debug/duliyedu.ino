@@ -468,7 +468,7 @@ void reportKeyMonitor() {
   downCount = keyEdgeCountByKey[2];
   portEXIT_CRITICAL(&keyEventMux);
 
-  Serial.printf("[KEY MONITOR] GPIO M=%d UP=%d DOWN=%d | RAW M=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu) | STABLE M=%lu/%lu UP=%lu/%lu DOWN=%lu/%lu | BOUNCE M=%lu UP=%lu DOWN=%lu\\n",
+  Serial.printf("[KEY MONITOR] GPIO M=%d UP=%d DOWN=%d | RAW M=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu) | STABLE M=%lu/%lu UP=%lu/%lu DOWN=%lu/%lu | BOUNCE M=%lu UP=%lu DOWN=%lu\n",
     digitalRead(KEY_MODE), digitalRead(KEY_UP), digitalRead(KEY_DOWN),
     (unsigned long)modeCount, (unsigned long)(modeCount-lastModeCount),
     (unsigned long)upCount, (unsigned long)(upCount-lastUpCount),
