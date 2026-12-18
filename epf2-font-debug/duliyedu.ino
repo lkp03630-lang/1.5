@@ -62,6 +62,21 @@ static void pulseWorkLed() {
   if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
 }
 
+// USB CDC diagnostic heartbeat: runs independently of setup()/loop() progress.
+static volatile uint8_t usbDiagSetupStage = 0;
+static void usbDiagHeartbeatTask(void *parameter) {
+  (void)parameter;
+  uint32_t beat = 0;
+  for (;;) {
+    ++beat;
+    Serial.printf("[USB-ALIVE] beat=%lu stage=%u millis=%lu\\n",
+                  (unsigned long)beat,
+                  (unsigned int)usbDiagSetupStage,
+                  (unsigned long)millis());
+    vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+}
+
 // ==================== 模式与字体 ====================
 enum Mode { FILE_LIST,
             READER };
@@ -3075,6 +3090,9 @@ void setup() {
   Serial.println("[BOOT] ESP32-C3 key diagnostic firmware");
   Serial.println("[BOOT] Serial=115200; key pins MODE=1 UP=12 DOWN=0; INPUT_PULLUP");
   Serial.println("[POWER] diagnostic bypass enabled; 40MHz downclock and deep sleep disabled");
+  const BaseType_t usbDiagTaskCreated = xTaskCreate(
+      usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, nullptr);
+  Serial.printf("[USB-DIAG] heartbeat task %s\\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
 
   // Clear any retained WS2812 color and start the non-blocking activity pulse task.
   rgbLedWrite(8, 0, 0, 0);
@@ -3092,11 +3110,13 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(KEY_MODE), onModeKeyChange, CHANGE);
   attachInterrupt(digitalPinToInterrupt(KEY_UP), onUpKeyChange, CHANGE);
   attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
+  usbDiagSetupStage = 1;
 
   // SD compatibility records are read before resolving a persisted external panel ID.
   // Do not open the long-lived EPF2 font handle until after the display driver initializes SPI.
   SPI.begin(EPD_SCK, EPD_MISO, EPD_MOSI, EPD_CS);
   mountSDCardForRegistry();
+  usbDiagSetupStage = 2;
 
   uint8_t displayModel = DISPLAY_DEFAULT_MODEL;
   uint8_t displayRefresh = DISPLAY_DEFAULT_REFRESH;
@@ -3143,14 +3163,17 @@ void setup() {
   Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\\n",
                 displayPanelId, displayDriverId, displayModel,
                 display.profileName(), display.refreshMode());
+  usbDiagSetupStage = 3;
   display.init(115200, true, 10, false);
   display.setRotation(1);
+  usbDiagSetupStage = 4;
 
   // GxEPD2 may reconfigure the shared SPI bus during init. Re-mount SD afterward
   // so book files, chapter indexes, and the persistent EPF2 file handle use the final bus setup.
   SD.end();
   sdCardAvailable = false;
   initSDCard();
+  usbDiagSetupStage = 5;
 
   prefs.begin("reading", false);
   int nvsVer = prefs.getInt("nvs_ver", 0);
@@ -3164,6 +3187,7 @@ void setup() {
   clearOldReadingDataOnce();
 
   scanFilesInDirectory(currentPath);
+  usbDiagSetupStage = 6;
   REQUEST_FULL_REFRESH();
   lastActivityTime = millis();
 }
