@@ -49,8 +49,8 @@ bool WqyEpf2Font::begin(const char *path) {
   _ready = false;
   _sparseCount = 0;
   _cachedBlock = 0xFFFF;
-  _bitmapCacheNext = 0;
-  for (uint8_t i = 0; i < 32; ++i) _bitmapCache[i].valid = false;
+  _bitmapCacheClock = 0;
+  for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) _bitmapCache[i].valid = false;
   if (_file) _file.close();
   _file = SD.open(path, FILE_READ);
   if (!_file) {
@@ -68,9 +68,13 @@ bool WqyEpf2Font::begin(const char *path) {
   _indexOffset = le32(h + 16);
   _dataOffset = le32(h + 20);
   const uint16_t entrySize = le16(h + 24);
+  _fontWidth = le16(h + 26);
+  _fontHeight = le16(h + 28);
   if (memcmp(h, "EPF2", 4) != 0 || le16(h + 4) != 1 ||
       le16(h + 6) != HEADER_SIZE || count != GLYPH_COUNT ||
-      entrySize != ENTRY_SIZE || _indexOffset != HEADER_SIZE ||
+      entrySize != ENTRY_SIZE || _fontWidth == 0 || _fontHeight == 0 ||
+      _fontWidth > 32 || _fontHeight > 32 ||
+      _indexOffset != HEADER_SIZE ||
       _dataOffset != HEADER_SIZE + GLYPH_COUNT * ENTRY_SIZE ||
       _file.size() < _dataOffset) {
     Serial.println("[WQY EPF2] unsupported/corrupt header");
@@ -101,9 +105,11 @@ bool WqyEpf2Font::begin(const char *path) {
     parsed += batchCount;
   }
   _ready = true;
-  Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, RAM index=%u bytes\n",
+  Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, font=%ux%u, bitmap cache=%u slots (%u bytes)\n",
                 (unsigned)GLYPH_COUNT, (unsigned)_sparseCount,
-                (unsigned)(_sparseCount * sizeof(SparseEntry) + sizeof(_block)));
+                (unsigned)_fontWidth, (unsigned)_fontHeight,
+                (unsigned)BITMAP_CACHE_SIZE,
+                (unsigned)(sizeof(_bitmapCache) + sizeof(_bitmapCacheClock)));
   return true;
 }
 
@@ -161,20 +167,43 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
   if (g.length > 32) return false;
   const uint8_t *bits = nullptr;
   uint8_t localBits[32];
-  for (uint8_t i = 0; i < 32; ++i) {
-    if (_bitmapCache[i].valid && _bitmapCache[i].codepoint == g.codepoint) {
-      bits = _bitmapCache[i].bits;
+  BitmapCacheEntry *cacheSlot = nullptr;
+  BitmapCacheEntry *oldestSlot = &_bitmapCache[0];
+  for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) {
+    BitmapCacheEntry &entry = _bitmapCache[i];
+    if (entry.valid && entry.codepoint == g.codepoint &&
+        entry.fontWidth == _fontWidth && entry.fontHeight == _fontHeight) {
+      bits = entry.bits;
+      cacheSlot = &entry;
       break;
     }
+    if (!entry.valid) {
+      if (!cacheSlot) cacheSlot = &entry;
+    } else if (entry.lastUse < oldestSlot->lastUse) {
+      oldestSlot = &entry;
+    }
   }
-  if (!bits) {
+
+  // Wrap safely after billions of cache accesses; validity and bitmap data remain intact.
+  if (++_bitmapCacheClock == 0) {
+    _bitmapCacheClock = 1;
+    for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i)
+      if (_bitmapCache[i].valid) _bitmapCache[i].lastUse = 0;
+  }
+
+  if (bits) {
+    cacheSlot->lastUse = _bitmapCacheClock;
+  } else {
     if (!_file.seek(g.offset) || _file.read(localBits, g.length) != g.length) return false;
-    BitmapCacheEntry &slot = _bitmapCache[_bitmapCacheNext++ & 31];
-    slot.codepoint = g.codepoint;
-    slot.length = (uint8_t)g.length;
-    memcpy(slot.bits, localBits, g.length);
-    slot.valid = true;
-    bits = slot.bits;
+    if (!cacheSlot) cacheSlot = oldestSlot;
+    cacheSlot->codepoint = g.codepoint;
+    cacheSlot->fontWidth = _fontWidth;
+    cacheSlot->fontHeight = _fontHeight;
+    cacheSlot->length = (uint8_t)g.length;
+    cacheSlot->lastUse = _bitmapCacheClock;
+    memcpy(cacheSlot->bits, localBits, g.length);
+    cacheSlot->valid = true;
+    bits = cacheSlot->bits;
   }
   const uint8_t stride = (g.width + 7) / 8;
   const int16_t left = cursorX + g.bx;
