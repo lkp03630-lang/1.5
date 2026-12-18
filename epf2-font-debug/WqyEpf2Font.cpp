@@ -234,7 +234,8 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
   for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) {
     BitmapCacheEntry &entry = _bitmapCache[i];
     if (entry.valid && entry.codepoint == g.codepoint &&
-        entry.fontWidth == _fontWidth && entry.fontHeight == _fontHeight) {
+        entry.fontWidth == _fontWidth && entry.fontHeight == _fontHeight &&
+        entry.fontSize == _selectedSize) {
       bits = entry.bits;
       cacheSlot = &entry;
       break;
@@ -261,6 +262,7 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
     cacheSlot->codepoint = g.codepoint;
     cacheSlot->fontWidth = _fontWidth;
     cacheSlot->fontHeight = _fontHeight;
+    cacheSlot->fontSize = _selectedSize;
     cacheSlot->length = (uint8_t)g.length;
     cacheSlot->lastUse = _bitmapCacheClock;
     memcpy(cacheSlot->bits, localBits, g.length);
