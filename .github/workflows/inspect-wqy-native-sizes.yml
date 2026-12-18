@@ -20,6 +20,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: WQY-Native-Font-Inventory
-          path: wqy-native-font-inventory.json
+          path: wqy_archive_inventory.json
           if-no-files-found: error
           retention-days: 30
