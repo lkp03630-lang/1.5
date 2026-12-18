@@ -81,14 +81,14 @@ jobs:
           cp /tmp/arduino-output/*.bin /tmp/firmware-package/
           cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf /tmp/firmware-package/fonts/
           cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json /tmp/firmware-package/fonts/
-          printf '%s\\n' \\
-            'ESP32-C3 电子纸阅读器完整固件包' \\
-            '' \\
-            '本包同时包含可刷写的固件 BIN 和 WQY 多字号 EPF2 字体。' \\
-            '刷写 BIN 后，将 fonts 文件夹整体复制到 SD 卡根目录。' \\
-            'SD 卡目录：/fonts/WQY_GB2312_MultiSize.epf' \\
-            '字体 SHA256 校验信息见 fonts/WQY_GB2312_MultiSize.epf.json。' \\
-            > /tmp/firmware-package/使用说明.txt
+          cat > /tmp/firmware-package/使用说明.txt <<'PACKAGE_README'
+          ESP32-C3 电子纸阅读器完整固件包
+
+          本包同时包含可刷写的固件 BIN 和 WQY 多字号 EPF2 字体。
+          刷写 BIN 后，将 fonts 文件夹整体复制到 SD 卡根目录。
+          SD 卡目录：/fonts/WQY_GB2312_MultiSize.epf
+          字体 SHA256 校验信息见 fonts/WQY_GB2312_MultiSize.epf.json。
+          PACKAGE_README
           cd /tmp
           zip -r /tmp/ESP32-C3-Reader-Full-Package-Build-${GITHUB_RUN_NUMBER}.zip firmware-package
 
