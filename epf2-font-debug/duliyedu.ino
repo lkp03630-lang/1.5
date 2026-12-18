@@ -1780,7 +1780,8 @@ static void displayDisplaySettingsPortrait() {
           String driver = String("驱动：") + items[idx]->driverDisplayName;
           u8g2Fonts.setCursor(boxX + 8, y + 17); u8g2Fonts.print(fitUiText(driver, boxW - 16));
         }
-        u8g2Fonts.setCursor(boxX + 7, h - 12); u8g2Fonts.print("UP/DOWN滚动  MODE确认");
+        u8g2Fonts.setFont(FONT_TINY);
+        drawMainText("UP/DOWN滚动  MODE确认", boxX + 7, h - 12, 12);
       } else {
         const char* labels[3] = {"自动（按屏幕能力）", "优先局刷", "强制全刷"};
         const uint8_t count = partialAllowed ? 3 : 2;
@@ -1790,7 +1791,8 @@ static void displayDisplaySettingsPortrait() {
           if (row == displayPopupSelected) display.drawRect(boxX + 4, y - 17, boxW - 8, 25, GxEPD_BLACK);
           u8g2Fonts.setCursor(boxX + 9, y); u8g2Fonts.print(fitUiText(labels[mode], boxW - 18));
         }
-        u8g2Fonts.setCursor(boxX + 7, h - 12); u8g2Fonts.print(partialAllowed ? "UP/DOWN选择  MODE确认" : "此屏幕组合不支持局刷");
+        u8g2Fonts.setFont(FONT_TINY);
+        drawMainText(partialAllowed ? "UP/DOWN选择  MODE确认" : "此屏幕组合不支持局刷", boxX + 7, h - 12, 12);
       }
     }
 
@@ -1806,10 +1808,10 @@ static void displayDisplaySettingsPortrait() {
       u8g2Fonts.setFont(FONT_TINY);
       const char* cancelText = displaySavePromptChoice == 0 ? "> 取消" : "  取消";
       const char* saveText = displaySavePromptChoice == 1 ? "> 保存并校验" : "  保存并校验";
-      u8g2Fonts.setCursor(22, dialogY + 62); u8g2Fonts.print(cancelText);
-      u8g2Fonts.setCursor(22, dialogY + 87); u8g2Fonts.print(saveText);
-      u8g2Fonts.setCursor(10, dialogY + 119); u8g2Fonts.print("UP/DOWN选择");
-      u8g2Fonts.setCursor(10, dialogY + 136); u8g2Fonts.print("短按M确认");
+      drawMainText(cancelText, 22, dialogY + 62, 12);
+      drawMainText(saveText, 22, dialogY + 87, 12);
+      drawMainText("UP/DOWN选择", 10, dialogY + 119, 12);
+      drawMainText("短按M确认", 10, dialogY + 136, 12);
     }
   } while (display.nextPage());
   endDisplayRefresh();
@@ -1962,8 +1964,7 @@ void displayDisplaySettings() {
           u8g2Fonts.print(driver);
         }
         u8g2Fonts.setFont(FONT_TINY);
-        u8g2Fonts.setCursor(boxX + 10, h - 12);
-        u8g2Fonts.print("UP/DOWN滚动  MODE确认");
+        drawMainText("UP/DOWN滚动  MODE确认", boxX + 10, h - 12, 12);
       } else {
         const char* refreshLabels[3] = {"自动（按屏幕能力）", "优先局刷", "强制全刷"};
         const uint8_t count = partialAllowed ? 3 : 2;
@@ -1995,14 +1996,14 @@ void displayDisplaySettings() {
       u8g2Fonts.print(promptTitle);
       u8g2Fonts.setFont(FONT_TINY);
       const char* cancelText = displaySavePromptChoice == 0 ? "> 取消" : "  取消";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(cancelText) / 2, dialogY + 51);
-      u8g2Fonts.print(cancelText);
+      const int cancelWidth = measureMainText(cancelText, 12);
+      drawMainText(cancelText, centerX - cancelWidth / 2, dialogY + 51, 12);
       const char* saveText = displaySavePromptChoice == 1 ? "> 保存并校验" : "  保存并校验";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(saveText) / 2, dialogY + 72);
-      u8g2Fonts.print(saveText);
+      const int saveWidth = measureMainText(saveText, 12);
+      drawMainText(saveText, centerX - saveWidth / 2, dialogY + 72, 12);
       const char* hintLine = "UP/DOWN选择  短按M确认";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(hintLine) / 2, dialogY + 91);
-      u8g2Fonts.print(hintLine);
+      const int hintWidth = measureMainText(hintLine, 12);
+      drawMainText(hintLine, centerX - hintWidth / 2, dialogY + 91, 12);
     }
   } while (display.nextPage());
   endDisplayRefresh();
@@ -2380,14 +2381,11 @@ void displayReaderMenu() {
     }
     u8g2Fonts.setFont(FONT_TINY);
     if (readingMenuMessage.length()) {
-      u8g2Fonts.setCursor(8, h - 18);
-      u8g2Fonts.print(readingMenuMessage);
+      drawMainText(readingMenuMessage.c_str(), 8, h - 18, 12);
     }
     if (isPortraitLayout()) {
-      u8g2Fonts.setCursor(8, h - 17);
-      u8g2Fonts.print("UP/DOWN选择 M短按确认");
-      u8g2Fonts.setCursor(8, h - 3);
-      u8g2Fonts.print("M长按返回");
+      drawMainText("UP/DOWN选择 M短按确认", 8, h - 17, 12);
+      drawMainText("M长按返回", 8, h - 3, 12);
     } else {
       u8g2Fonts.setCursor(8, h - 3);
       u8g2Fonts.print("UP/DOWN选择 M短按确认 M长按返回");
