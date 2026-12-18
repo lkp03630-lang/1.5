@@ -52,6 +52,10 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   if (!samePath) {
     _bitmapCacheClock = 0;
     for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) _bitmapCache[i].valid = false;
+    for (uint8_t i = 0; i < SIZE_CACHE_COUNT; ++i) {
+      _sparseValidBySize[i] = false;
+      _sparseCountBySize[i] = 0;
+    }
   }
   if (!path || strlen(path) >= sizeof(_path)) {
     Serial.println("[WQY EPF2] invalid font path");
@@ -141,26 +145,43 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     Serial.println("[WQY EPF2] unsupported/corrupt header"); _file.close(); return false;
   }
 
-  // Sparse index: one checkpoint for every 32 glyphs; no full index in RAM.
-  if (!_file.seek(_indexOffset)) { _file.close(); return false; }
-  constexpr uint16_t ENTRIES_PER_READ = 16;
-  uint8_t raw[ENTRY_SIZE * ENTRIES_PER_READ];
-  uint16_t parsed = 0;
-  while (parsed < GLYPH_COUNT) {
-    const uint16_t batchCount = min((uint16_t)ENTRIES_PER_READ,
-                                    (uint16_t)(GLYPH_COUNT - parsed));
-    const size_t batchBytes = (size_t)batchCount * ENTRY_SIZE;
-    if (_file.read(raw, batchBytes) != batchBytes) {
-      Serial.println("[WQY EPF2] truncated index"); _file.close(); return false;
-    }
-    for (uint16_t j = 0; j < batchCount; ++j) {
-      const uint16_t i = parsed + j;
-      if ((i % BLOCK_SIZE) == 0) {
-        if (_sparseCount >= MAX_BLOCKS) { _file.close(); return false; }
-        _sparse[_sparseCount++] = { le32(raw + (size_t)j * ENTRY_SIZE), i };
+  // Cache sparse index checkpoints independently for each font size.
+  // A size switch still validates and selects its own EPF2M section, but avoids
+  // rereading all 6,763 index entries when that size was already initialized.
+  const int8_t sizeSlot = (requestedSize >= 12 && requestedSize <= 16)
+                            ? (int8_t)(requestedSize - 12) : -1;
+  if (samePath && sizeSlot >= 0 && _sparseValidBySize[(uint8_t)sizeSlot]) {
+    _sparseCount = _sparseCountBySize[(uint8_t)sizeSlot];
+    memcpy(_sparse, _sparseBySize[(uint8_t)sizeSlot],
+           (size_t)_sparseCount * sizeof(SparseEntry));
+  } else {
+    // Sparse index: one checkpoint for every 32 glyphs; no full index in RAM.
+    if (!_file.seek(_indexOffset)) { _file.close(); return false; }
+    constexpr uint16_t ENTRIES_PER_READ = 16;
+    uint8_t raw[ENTRY_SIZE * ENTRIES_PER_READ];
+    uint16_t parsed = 0;
+    while (parsed < GLYPH_COUNT) {
+      const uint16_t batchCount = min((uint16_t)ENTRIES_PER_READ,
+                                      (uint16_t)(GLYPH_COUNT - parsed));
+      const size_t batchBytes = (size_t)batchCount * ENTRY_SIZE;
+      if (_file.read(raw, batchBytes) != batchBytes) {
+        Serial.println("[WQY EPF2] truncated index"); _file.close(); return false;
       }
+      for (uint16_t k = 0; k < batchCount; ++k) {
+        const uint16_t entryIndex = parsed + k;
+        if ((entryIndex % BLOCK_SIZE) == 0) {
+          if (_sparseCount >= MAX_BLOCKS) { _file.close(); return false; }
+          _sparse[_sparseCount++] = { le32(raw + (size_t)k * ENTRY_SIZE), entryIndex };
+        }
+      }
+      parsed += batchCount;
     }
-    parsed += batchCount;
+    if (sizeSlot >= 0) {
+      const uint8_t slot = (uint8_t)sizeSlot;
+      memcpy(_sparseBySize[slot], _sparse, (size_t)_sparseCount * sizeof(SparseEntry));
+      _sparseCountBySize[slot] = _sparseCount;
+      _sparseValidBySize[slot] = true;
+    }
   }
   _ready = true;
   Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, font=%ux%u, cache=%u slots\\n",
