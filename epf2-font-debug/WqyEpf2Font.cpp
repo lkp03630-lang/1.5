@@ -73,49 +73,56 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   }
   uint32_t count = BASE_GLYPH_COUNT;
   uint16_t entrySize = ENTRY_SIZE;
-  if (memcmp(magic, "EPF2M", 5) == 0) {
-    uint8_t mh[32];
-    if (!_file.seek(0) || _file.read(mh, 32) != 32 || mh[5] != 1 ||
-        le16(mh + 6) != 32 || le32(mh + 18) != _file.size() || le32(mh + 22) != 0) {
+  if (memcmp(magic, "E2MF", 4) == 0) {
+    // EPF2M v1 container header: 16-byte E2MF header + 16-byte size entries.
+    uint8_t mh[16];
+    if (!_file.seek(0) || _file.read(mh, sizeof(mh)) != sizeof(mh) ||
+        le16(mh + 4) != 1 || le16(mh + 6) != 16) {
       Serial.println("[WQY EPF2M] invalid container header"); _file.close(); return false;
     }
     const uint16_t sizeCount = le16(mh + 8);
-    const uint32_t dirOffset = le32(mh + 10);
-    const uint32_t dirEntrySize = le32(mh + 14);
-    if (!sizeCount || dirOffset != 32 || dirEntrySize != 16 ||
-        dirOffset + (uint32_t)sizeCount * 16 > _file.size()) {
+    const uint16_t dirEntrySize = le16(mh + 10);
+    const uint32_t dirOffset = le32(mh + 12);
+    if (!sizeCount || dirEntrySize != 16 || dirOffset != 16 ||
+        dirOffset + (uint32_t)sizeCount * dirEntrySize > _file.size()) {
       Serial.println("[WQY EPF2M] invalid directory"); _file.close(); return false;
     }
     bool found = false;
     for (uint16_t i = 0; i < sizeCount; ++i) {
       uint8_t d[16], eh[32];
-      if (!_file.seek(dirOffset + (uint32_t)i * 16) || _file.read(d, 16) != 16) {
+      if (!_file.seek(dirOffset + (uint32_t)i * dirEntrySize) ||
+          _file.read(d, sizeof(d)) != sizeof(d)) {
         _file.close(); return false;
       }
       const uint16_t fw = le16(d), fh = le16(d + 2);
       const uint32_t off = le32(d + 4), len = le32(d + 8);
       const uint32_t glyphCount = le32(d + 12);
       if (fw != requestedSize || fh != requestedSize) continue;
-      if (glyphCount < BASE_GLYPH_COUNT || glyphCount > MAX_GLYPH_COUNT || off < dirOffset + (uint32_t)sizeCount * 16 ||
-          len < 32 || off > _file.size() || len > _file.size() - off ||
-          !_file.seek(off) || _file.read(eh, 32) != 32 ||
+      if (glyphCount < BASE_GLYPH_COUNT || glyphCount > MAX_GLYPH_COUNT ||
+          off < dirOffset + (uint32_t)sizeCount * dirEntrySize ||
+          len < HEADER_SIZE + glyphCount * ENTRY_SIZE ||
+          off > _file.size() || len > _file.size() - off ||
+          !_file.seek(off) || _file.read(eh, sizeof(eh)) != sizeof(eh) ||
           memcmp(eh, "EPF2", 4) != 0 || le16(eh + 4) != 1 ||
-          le16(eh + 6) != 32 || le32(eh + 12) != glyphCount ||
+          le16(eh + 6) != HEADER_SIZE || le32(eh + 8) != 0 ||
+          le32(eh + 12) != glyphCount || le32(eh + 16) != HEADER_SIZE ||
           le16(eh + 24) != ENTRY_SIZE || le16(eh + 26) != fw ||
-          le16(eh + 28) != fh) {
+          le16(eh + 28) != fh || le16(eh + 30) != 0) {
         Serial.println("[WQY EPF2M] selected section invalid"); _file.close(); return false;
       }
-      _fileBaseOffset = off; _sectionEnd = off + len;
+      _fileBaseOffset = off;
+      _sectionEnd = off + len;
       _indexOffset = off + le32(eh + 16);
       _dataOffset = off + le32(eh + 20);
-      _fontWidth = fw; _fontHeight = fh; count = le32(eh + 12);
+      _fontWidth = fw; _fontHeight = fh; count = glyphCount;
       entrySize = le16(eh + 24);
-      if (_indexOffset != off + 32 ||
+      if (_indexOffset != off + HEADER_SIZE ||
           _dataOffset != _indexOffset + glyphCount * ENTRY_SIZE ||
           _dataOffset > _sectionEnd) {
         Serial.println("[WQY EPF2M] embedded offsets invalid"); _file.close(); return false;
       }
-      found = true; break;
+      found = true;
+      break;
     }
     if (!found) {
       Serial.printf("[WQY EPF2M] size %u not found\\n", requestedSize);

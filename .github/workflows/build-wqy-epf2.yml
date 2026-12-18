@@ -1,4 +1,4 @@
-name: Build WQY native EPF2
+name: Build WQY native EPF2 with ASCII
 
 on:
   push:
