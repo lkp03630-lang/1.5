@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "epf2-font-debug/tools/build_wqy_epf2.py"
+      - "epf2-font-debug/tools/build_wqy_multi_epf2.py"
       - "epf2-font-debug/tools/inspect_wqy_archive.py"
       - ".github/workflows/build-wqy-epf2.yml"
   workflow_dispatch:
@@ -41,6 +42,20 @@ jobs:
           mkdir -p /tmp/wqy-reference
           python -m zipfile -e /tmp/wqy-reference.zip /tmp/wqy-reference
           test -s /tmp/wqy-reference/u8g2_wqy_gb2312_16px_verified.json
+      - name: Build and validate multi-size WQY EPF2 container
+        run: |
+          python epf2-font-debug/tools/build_wqy_multi_epf2.py --bdf-dir wqy_bdf_sources --json16 /tmp/wqy-reference/u8g2_wqy_gb2312_16px_verified.json --output WQY_GB2312_MultiSize.epf
+          test -s WQY_GB2312_MultiSize.epf
+          cat WQY_GB2312_MultiSize.epf.json
+      - name: Upload multi-size WQY EPF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: WQY-GB2312-MultiSize-EPF2
+          path: |
+            WQY_GB2312_MultiSize.epf
+            WQY_GB2312_MultiSize.epf.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Build and validate EPF2
         run: |
           python epf2-font-debug/tools/build_wqy_epf2.py /tmp/wqy-reference/u8g2_wqy_gb2312_16px_verified.json U8G2_WQY_GB2312_16px.epf
