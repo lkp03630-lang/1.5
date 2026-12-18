@@ -1702,15 +1702,15 @@ static void displayDisplaySettingsPortrait() {
       drawMainText("屏幕型号", x, 146);
       String panel = relation ? String(relation->panelDisplayName) : String("未识别");
       panel.replace("英寸", " 英寸");
-      drawMainText(fitUiText(panel, maxW), x, 169);
+      drawMainText(fitUiText(panel, maxW).c_str(), x, 169);
       drawMainText("驱动", x, 193);
       String driver = relation ? String(relation->driverDisplayName) : String("未知");
-      drawMainText(fitUiText(driver, maxW), x, 216);
+      drawMainText(fitUiText(driver, maxW).c_str(), x, 216);
       u8g2Fonts.setFont(FONT_TINY);
       u8g2Fonts.setCursor(x, 241); u8g2Fonts.print("MODE：更改型号与驱动");
     } else if (displaySettingsCategory == 1) {
       drawMainText("当前刷新策略", x, 146);
-      drawMainText(fitUiText(String(displayRefreshLabel(pendingDisplayRefresh, partialAllowed)), maxW), x, 172);
+      drawMainText(fitUiText(String(displayRefreshLabel(pendingDisplayRefresh, partialAllowed)), maxW).c_str(), x, 172);
       u8g2Fonts.setFont(FONT_TINY);
       u8g2Fonts.setCursor(x, 200); u8g2Fonts.print(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新");
       u8g2Fonts.setCursor(x, 225); u8g2Fonts.print("MODE：选择刷新策略");
@@ -1718,7 +1718,7 @@ static void displayDisplaySettingsPortrait() {
       drawMainText("当前配置", x, 146);
       String panel = relation ? String(relation->panelDisplayName) : String("未知屏幕");
       panel.replace("英寸", " 英寸");
-      drawMainText(fitUiText(panel, maxW), x, 171);
+      drawMainText(fitUiText(panel, maxW).c_str(), x, 171);
       u8g2Fonts.setFont(FONT_TINY);
       String driver = relation ? String("驱动：") + relation->driverDisplayName : String("驱动：未知");
       u8g2Fonts.setCursor(x, 196); u8g2Fonts.print(fitUiText(driver, maxW));
@@ -3460,7 +3460,7 @@ void updateDisplay() {
 // Show the firmware build on the e-paper immediately after panel initialization.
 // The normal bookshelf screen is drawn later, after SD/font initialization and file scan.
 static void displayBootVersionSplash() {
-  const char* versionText = "duliyedu Build208";
+  const char* versionText = "duliyedu Build217";
   rgbLedWrite(8, 20, 0, 0);
   beginDisplayRefresh(true);
   display.firstPage();
@@ -3482,7 +3482,7 @@ static void displayBootVersionSplash() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("[FIRMWARE] duliyedu Build208");
+  Serial.println("[FIRMWARE] duliyedu Build217");
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
