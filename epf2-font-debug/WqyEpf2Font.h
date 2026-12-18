@@ -47,7 +47,8 @@ private:
   uint8_t _cachedCount = 0;
   BitmapCacheEntry _bitmapCache[BITMAP_CACHE_SIZE] = {};
   uint32_t _bitmapCacheClock = 0;
-  uint16_t _fontWidth = 16, _fontHeight = 16;\n  uint8_t _selectedSize = 16;
+  uint16_t _fontWidth = 16, _fontHeight = 16;
+  uint8_t _selectedSize = 16;
 
   bool loadBlock(uint16_t block);
   bool findGlyph(uint32_t codepoint, GlyphEntry &glyph);
