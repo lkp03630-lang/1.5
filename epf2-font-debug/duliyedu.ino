@@ -408,8 +408,8 @@ volatile bool keyEventOverflow = false;
 portMUX_TYPE keyEventMux = portMUX_INITIALIZER_UNLOCKED;
 volatile uint32_t keyEdgeCount = 0; // 成功入队的中断采样数
 volatile uint32_t keyEdgeCountByKey[3] = { 0, 0, 0 };
-volatile uint32_t keyIrqCountByKey[3] = { 0, 0, 0 }; // MODE/DOWN ISR实际进入次数；UP改用独立轮询任务
-volatile uint32_t keyUpPollTransitionCount = 0; // GPIO12轮询检测到的真实电平变化次数
+volatile uint32_t keyIrqCountByKey[3] = { 0, 0, 0 }; // 仅DOWN保留CHANGE ISR
+volatile uint32_t keyPollTransitionCountByKey[3] = { 0, 0, 0 }; // MODE/UP独立轮询检测到的电平变化
 volatile uint32_t keySameLevelSampleCount[3] = { 0, 0, 0 }; // 连续两次ISR采样电平相同
 volatile uint32_t keyQueueOverflowCount = 0;
 volatile uint8_t keyLastIsrLevel[3] = { HIGH, HIGH, HIGH };
@@ -521,10 +521,11 @@ void reportKeyMonitor() {
     (unsigned long)keyStableDownCount[2], (unsigned long)keyStableUpCount[2],
     (unsigned long)keyBounceCount[0], (unsigned long)keyBounceCount[1],
     (unsigned long)keyBounceCount[2]);
-  Serial.printf("[KEY SOURCE] ISR M=%lu DOWN=%lu | UP_POLL_TRANSITIONS=%lu | SAME_SAMPLE M=%lu DOWN=%lu | QUEUE_OVERFLOW=%lu\\n",
-    (unsigned long)irq[0], (unsigned long)irq[2],
-    (unsigned long)keyUpPollTransitionCount,
-    (unsigned long)same[0], (unsigned long)same[2],
+  Serial.printf("[KEY SOURCE] ISR DOWN=%lu | M_POLL_TRANSITIONS=%lu UP_POLL_TRANSITIONS=%lu | SAME_SAMPLE DOWN=%lu | QUEUE_OVERFLOW=%lu\\n",
+    (unsigned long)irq[2],
+    (unsigned long)keyPollTransitionCountByKey[0],
+    (unsigned long)keyPollTransitionCountByKey[1],
+    (unsigned long)same[2],
     (unsigned long)overflowCount);
 
   lastModeCount = modeCount;
@@ -539,27 +540,27 @@ void IRAM_ATTR onUpKeyChange() {
   recordKeyEdge(1, KEY_UP);
 }
 
-// GPIO12不再使用CHANGE中断：独立任务每2ms采样一次。
+// GPIO1(MODE)与GPIO12(UP)均不再使用CHANGE中断：各自独立任务每2ms采样一次。
 // 任务不依赖loop()，电子纸同步刷新阻塞主循环时仍可记录按下/释放边沿。
+static TaskHandle_t modeKeyPollTaskHandle = nullptr;
 static TaskHandle_t upKeyPollTaskHandle = nullptr;
-static void upKeyPollTask(void *parameter) {
-  (void)parameter;
-  uint8_t lastLevel = (uint8_t)gpio_get_level((gpio_num_t)KEY_UP);
+static void keyPollTask(uint8_t key, uint8_t pin) {
+  uint8_t lastLevel = (uint8_t)gpio_get_level((gpio_num_t)pin);
   for (;;) {
-    const uint8_t level = (uint8_t)gpio_get_level((gpio_num_t)KEY_UP);
+    const uint8_t level = (uint8_t)gpio_get_level((gpio_num_t)pin);
     if (level != lastLevel) {
       const uint32_t eventTime = (uint32_t)(esp_timer_get_time() / 1000ULL);
       portENTER_CRITICAL(&keyEventMux);
       uint8_t next = (uint8_t)((keyEventHead + 1) % KEY_EVENT_QUEUE_SIZE);
       if (next != keyEventTail) {
-        keyEventQueue[keyEventHead].key = 1;
+        keyEventQueue[keyEventHead].key = key;
         keyEventQueue[keyEventHead].level = level;
         keyEventQueue[keyEventHead].timeMs = eventTime;
         keyEventQueue[keyEventHead].duringRefresh = displayRefreshInProgress ? 1 : 0;
         keyEventHead = next;
         keyEdgeCount++;
-        keyEdgeCountByKey[1]++;
-        keyUpPollTransitionCount++;
+        keyEdgeCountByKey[key]++;
+        keyPollTransitionCountByKey[key]++;
       } else {
         keyEventOverflow = true;
         keyQueueOverflowCount++;
@@ -569,6 +570,14 @@ static void upKeyPollTask(void *parameter) {
     }
     vTaskDelay(pdMS_TO_TICKS(2));
   }
+}
+static void modeKeyPollTaskEntry(void *parameter) {
+  (void)parameter;
+  keyPollTask(0, KEY_MODE);
+}
+static void upKeyPollTaskEntry(void *parameter) {
+  (void)parameter;
+  keyPollTask(1, KEY_UP);
 }
 void IRAM_ATTR onDownKeyChange() {
   recordKeyEdge(2, KEY_DOWN);
@@ -3170,13 +3179,13 @@ void setup() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
   pinMode(KEY_DOWN, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(KEY_MODE), onModeKeyChange, CHANGE);
-  // GPIO12由独立FreeRTOS任务轮询，避免UP键CHANGE中断的异常高频边沿。
-  // 先读取空闲电平作为基线，启动任务时不合成一次虚假按键事件。
-  keyLastIsrLevel[1] = (uint8_t)digitalRead(KEY_UP);
-  keyHasIsrSample[1] = true;
+  // GPIO1/12均由独立FreeRTOS任务轮询，避免机械抖动触发CHANGE中断风暴。
+  // 任务启动时以当前电平建立基线，不合成虚假按键事件。
+  const BaseType_t modePollTaskCreated = xTaskCreate(
+      modeKeyPollTaskEntry, "modeKeyPoll", 2048, nullptr, 2, &modeKeyPollTaskHandle);
+  Serial.printf("[KEY-MODE] polling task %s\\n", modePollTaskCreated == pdPASS ? "started" : "FAILED");
   const BaseType_t upPollTaskCreated = xTaskCreate(
-      upKeyPollTask, "upKeyPoll", 2048, nullptr, 2, &upKeyPollTaskHandle);
+      upKeyPollTaskEntry, "upKeyPoll", 2048, nullptr, 2, &upKeyPollTaskHandle);
   Serial.printf("[KEY-UP] polling task %s\\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
   attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
   usbDiagSetupStage = 1;
