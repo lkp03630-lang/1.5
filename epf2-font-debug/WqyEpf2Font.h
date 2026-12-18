@@ -33,7 +33,7 @@ private:
   struct BitmapCacheEntry {
     uint32_t codepoint;
     uint32_t lastUse;
-    uint8_t fontWidth, fontHeight;
+    uint8_t fontWidth, fontHeight, fontSize;
     uint8_t length;
     bool valid;
     uint8_t bits[72];
