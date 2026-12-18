@@ -3154,6 +3154,7 @@ void updateDisplay() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.println("[FIRMWARE] duliyedu Build202");
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
