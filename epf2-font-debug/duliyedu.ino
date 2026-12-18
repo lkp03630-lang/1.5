@@ -707,6 +707,7 @@ static bool nextWrappedRange(const String &line, int start, int maxWidth,
   if (start >= len) { end = next = len; return false; }
   int offset = start, count = 0, width = 0;
   int lastSpaceStart = -1, lastSpaceEnd = -1;
+  bool previousWasSpace = false;
   while (offset < len) {
     const uint8_t c = (uint8_t)line[offset];
     const int bytes = utf8BytesAt(line, offset);
@@ -721,7 +722,12 @@ static bool nextWrappedRange(const String &line, int start, int maxWidth,
     }
     width += pieceWidth;
     ++count;
-    if (bytes == 1 && (c == ' ' || c == '\t')) { lastSpaceStart = offset; lastSpaceEnd = offset + bytes; }
+    const bool isSpace = (bytes == 1 && (c == ' ' || c == '\t'));
+    if (isSpace) {
+      if (!previousWasSpace) lastSpaceStart = offset;
+      lastSpaceEnd = offset + bytes;
+    }
+    previousWasSpace = isSpace;
     offset += bytes;
   }
   end = next = offset;
