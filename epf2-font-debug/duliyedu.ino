@@ -203,13 +203,14 @@ static void setFallbackUiFont(uint8_t fontSize) {
 }
 static int measureMainText(const char* text, uint8_t fontSize = 16) {
   if (!text) return 0;
+  setFallbackUiFont(fontSize);
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.measureUtf8(u8g2Fonts, text);
-  setFallbackUiFont(fontSize);
   return u8g2Fonts.getUTF8Width(text);
 }
 static int drawMainText(const char* text, int16_t x, int16_t baseline, uint8_t fontSize = 16) {
   if (!text) return x;
+  setFallbackUiFont(fontSize);
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.drawUtf8(display, u8g2Fonts, text, x, baseline);
   setFallbackUiFont(fontSize);
@@ -975,7 +976,8 @@ void enterSleep() {
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
-  esp_deep_sleep_enable_gpio_wakeup((1ULL << KEY_DOWN) | (1ULL << KEY_MODE), ESP_GPIO_WAKEUP_GPIO_LOW);
+  // 三个按键均可从深度睡眠唤醒。
+  esp_deep_sleep_enable_gpio_wakeup((1ULL << KEY_DOWN) | (1ULL << KEY_MODE) | (1ULL << KEY_UP), ESP_GPIO_WAKEUP_GPIO_LOW);
   esp_deep_sleep_start();
 
   while (1) { delay(1000); }
@@ -1241,8 +1243,9 @@ void loadSparseIndex() {
   f.close();
 }
 
-// Fingerprint three bounded regions of the source TXT. This detects same-size
-// replacements/edits without reading the whole book during the open operation.
+// Fingerprint three bounded regions of the source TXT. This is a lightweight
+// cache-staleness heuristic, not a complete content hash: edits outside sampled
+// regions may not be detected.
 static bool calculateChapterSourceSignature(File &src, uint32_t &signature) {
   if (!src) return false;
   const uint32_t fileSize = (uint32_t)src.size();
@@ -1487,6 +1490,10 @@ void scanBookBatch() {
     g_cachePartial = false;
     chapterTotal = chapterCount = asyncScanChapterCount;
     totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
+    if (currentPage >= totalPages) {
+      currentPage = max(0, totalPages - 1);
+      needRefresh = true;
+    }
     winCount = 0;
     winStart = 0;
     loadSparseIndex();
@@ -2133,24 +2140,26 @@ void displayReaderContent() {
     jumpPos = -1;
     skipScreenLines = currentPage * linesPerPage;
     if (chapterTotal > 0 && currentPage > 10) {
-      int lo = 0;
-      int hi = chapterTotal - 1;
-      int bestIdx = 0;
+      const int targetScreenLine = currentPage * linesPerPage;
+      int lo = 0, hi = chapterTotal - 1, bestIdx = -1;
       while (lo <= hi) {
         int mid = (lo + hi) / 2;
-        if (getChapterScreenLine(mid) <= currentPage * linesPerPage && getChapterPos(mid) > 0) {
+        const int chapterLine = getChapterScreenLine(mid);
+        const int chapterPos = getChapterPos(mid);
+        if (chapterLine <= targetScreenLine && chapterPos > 0) {
           bestIdx = mid;
           lo = mid + 1;
-        } else {
-          hi = mid - 1;
-        }
+        } else hi = mid - 1;
       }
-      int cpos = getChapterPos(bestIdx);
-      int cScreenLine = getChapterScreenLine(bestIdx);
-      if (cpos > 0) {
-        jumpPos = cpos;
-        skipScreenLines = max(0, currentPage * linesPerPage - cScreenLine);
-        isBodyFromChapterIndex = true;
+      // 目标页仍在第一章之前的序言区时，从文件头读取，不跳过序言。
+      if (bestIdx >= 0) {
+        const int cpos = getChapterPos(bestIdx);
+        const int cScreenLine = getChapterScreenLine(bestIdx);
+        if (cpos > 0) {
+          jumpPos = cpos;
+          skipScreenLines = max(0, targetScreenLine - cScreenLine);
+          isBodyFromChapterIndex = true;
+        }
       }
     }
   }
@@ -2195,7 +2204,8 @@ void displayReaderContent() {
         delay(1);
       }
 
-      String rawLine = txtFile.readStringUntil('\n');
+      String rawLine;
+      readBoundedBookLine(txtFile, rawLine);
       pageReadLines++;
       pageReadBytes += rawLine.length();
       rawLine.replace("\r", "");
@@ -2578,6 +2588,14 @@ static bool isInternalRootDirectory(const String &name) {
          normalized == "system" || normalized == "epaper";
 }
 
+static bool isSupportedBookTextFile(const String& name) {
+  const int dot = name.lastIndexOf('.');
+  if (dot < 0) return true;
+  String ext = name.substring(dot);
+  ext.toLowerCase();
+  return ext == ".txt";
+}
+
 void scanFilesInDirectory(String path) {
   fileCount = 0;
 
@@ -2618,7 +2636,8 @@ void scanFilesInDirectory(String path) {
           (name.equalsIgnoreCase("System Volume Information") ||
            name.equalsIgnoreCase("$RECYCLE.BIN"));
       if (isOsMetadataDir || name.startsWith(".") ||
-          (path == "/" && entry.isDirectory() && isInternalRootDirectory(name))) {
+          (path == "/" && entry.isDirectory() && isInternalRootDirectory(name)) ||
+          (!entry.isDirectory() && !isSupportedBookTextFile(name))) {
         entry.close();
         continue;
       }
@@ -2726,6 +2745,11 @@ void openSelectedFile() {
     return;
   }
 
+  if (!isSupportedBookTextFile(displayName)) {
+    file.close();
+    Serial.printf("[BOOK OPEN REJECT] unsupported format: %s\n", displayName.c_str());
+    return;
+  }
   if (txtFile) txtFile.close();
   txtFile = file;
   currentFileName = fullPath;
