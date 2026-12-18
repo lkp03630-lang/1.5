@@ -3421,7 +3421,10 @@ void updateDisplay() {
         break;
     }
     rgbLedWrite(8, 0, 0, 0);
+    // Both refresh requests are consumed by the completed synchronous draw.
+    // Leaving needFullRefresh set permanently blocks the background chapter scanner.
     needRefresh = false;
+    needFullRefresh = false;
   }
 }
 
