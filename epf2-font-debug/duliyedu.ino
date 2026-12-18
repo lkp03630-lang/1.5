@@ -196,23 +196,30 @@ static bool pendingDisplaySupportsPartial() {
   const EpaperPanelDriverRelation* relation = pendingDisplayRelation();
   return relation && resolveEpaperRelationRefresh(*relation) != EpaperResolvedRefresh::FullOnly;
 }
+static void setFallbackUiFont(uint8_t fontSize) {
+  if (fontSize <= 12) u8g2Fonts.setFont(FONT_TINY);
+  else if (fontSize <= 14) u8g2Fonts.setFont(FONT_SMALL);
+  else u8g2Fonts.setFont(FONT_MAIN);
+}
 static int measureMainText(const char* text, uint8_t fontSize = 16) {
   if (!text) return 0;
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.measureUtf8(u8g2Fonts, text);
+  setFallbackUiFont(fontSize);
   return u8g2Fonts.getUTF8Width(text);
 }
 static int drawMainText(const char* text, int16_t x, int16_t baseline, uint8_t fontSize = 16) {
   if (!text) return x;
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.drawUtf8(display, u8g2Fonts, text, x, baseline);
+  setFallbackUiFont(fontSize);
   u8g2Fonts.setCursor(x, baseline);
   u8g2Fonts.print(text);
   return x + u8g2Fonts.getUTF8Width(text);
 }
 
-// Fit labels to the active U8g2 font width; never truncate by byte count.
-static String fitUiText(const String& source, int maxWidth) {
+// Fit labels against the same EPF2/U8g2 font used for drawing.
+static String fitUiText(const String& source, int maxWidth, uint8_t fontSize = 16) {
   String out;
   int offset = 0;
   while (offset < (int)source.length()) {
@@ -220,8 +227,8 @@ static String fitUiText(const String& source, int maxWidth) {
     const int bytes = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
     if (offset + bytes > (int)source.length()) break;
     String next = out + source.substring(offset, offset + bytes);
-    if (u8g2Fonts.getUTF8Width(next.c_str()) > maxWidth) {
-      if (u8g2Fonts.getUTF8Width((out + "…").c_str()) <= maxWidth) out += "…";
+    if (measureMainText(next.c_str(), fontSize) > maxWidth) {
+      if (measureMainText((out + "…").c_str(), fontSize) <= maxWidth) out += "…";
       return out;
     }
     out = next;
@@ -1529,14 +1536,11 @@ void displayFileList() {
     titleStr = safeTruncate(titleStr, portrait ? (w - 12) : 150);
     drawMainText(titleStr.c_str(), 6, 15);
 
-    u8g2Fonts.setFont(FONT_TINY);
     const String tip = (currentPath == "/") ? "M短按打开 长按功能" : "M短按打开/上级 长按返回";
-    if (!portrait) {
-      u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(tip.c_str()) - 6, 18);
-      u8g2Fonts.print(tip);
-    }
+    const int tipWidth = measureMainText(tip.c_str(), 12);
+    if (!portrait) drawMainText(tip.c_str(), w - tipWidth - 6, 18, 12);
     display.drawFastHLine(0, 22, w, GxEPD_BLACK);
-    if (portrait) { u8g2Fonts.setCursor(4, h - 3); u8g2Fonts.print(tip); }
+    if (portrait) drawMainText(tip.c_str(), 4, h - 3, 12);
 
     if (fileCount == 0) {
       u8g2Fonts.setFont(FONT_MAIN);
@@ -1718,20 +1722,19 @@ static void displayDisplaySettingsPortrait() {
     }
     display.drawFastHLine(0, 126, w, GxEPD_BLACK);
     const int x = 7, maxW = w - 14;
-    u8g2Fonts.setFont(FONT_SMALL);
     if (displaySettingsCategory == 0) {
       drawMainText("屏幕型号", x, 146, 14);
       String panel = relation ? String(relation->panelDisplayName) : String("未识别");
       panel.replace("英寸", " 英寸");
-      drawMainText(fitUiText(panel, maxW).c_str(), x, 169, 14);
+      drawMainText(fitUiText(panel, maxW, 14).c_str(), x, 169, 14);
       drawMainText("驱动", x, 193, 14);
       String driver = relation ? String(relation->driverDisplayName) : String("未知");
-      drawMainText(fitUiText(driver, maxW).c_str(), x, 216, 14);
+      drawMainText(fitUiText(driver, maxW, 14).c_str(), x, 216, 14);
       u8g2Fonts.setFont(FONT_TINY);
       drawMainText("MODE：更改型号与驱动", x, 241, 12);
     } else if (displaySettingsCategory == 1) {
       drawMainText("当前刷新策略", x, 146, 14);
-      drawMainText(fitUiText(String(displayRefreshLabel(pendingDisplayRefresh, partialAllowed)), maxW).c_str(), x, 172, 14);
+      drawMainText(fitUiText(String(displayRefreshLabel(pendingDisplayRefresh, partialAllowed)), maxW, 14).c_str(), x, 172, 14);
       u8g2Fonts.setFont(FONT_TINY);
       drawMainText(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新", x, 200, 12);
       drawMainText("MODE：选择刷新策略", x, 225, 12);
@@ -1739,10 +1742,10 @@ static void displayDisplaySettingsPortrait() {
       drawMainText("当前配置", x, 146, 14);
       String panel = relation ? String(relation->panelDisplayName) : String("未知屏幕");
       panel.replace("英寸", " 英寸");
-      drawMainText(fitUiText(panel, maxW).c_str(), x, 171, 14);
+      drawMainText(fitUiText(panel, maxW, 14).c_str(), x, 171, 14);
       u8g2Fonts.setFont(FONT_TINY);
       String driver = relation ? String("驱动：") + relation->driverDisplayName : String("驱动：未知");
-      drawMainText(fitUiText(driver, maxW).c_str(), x, 196, 12);
+      drawMainText(fitUiText(driver, maxW, 12).c_str(), x, 196, 12);
       drawMainText(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷", x, 219, 12);
     } else if (displaySettingsCategory == 3) {
       drawMainText("更换电子纸", x, 146, 14);
@@ -1761,11 +1764,9 @@ static void displayDisplaySettingsPortrait() {
       const int boxX = 4, boxY = 4, boxW = w - 8, boxH = h - 8;
       display.fillRect(boxX, boxY, boxW, boxH, GxEPD_WHITE);
       display.drawRect(boxX, boxY, boxW, boxH, GxEPD_BLACK);
-      u8g2Fonts.setFont(FONT_SMALL);
       const char* popupTitle = displaySettingsPopup == 1 ? "选择屏幕型号与驱动" : "选择刷新方式";
-      String titleFit = fitUiText(popupTitle, boxW - 12);
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(titleFit.c_str())) / 2, 20);
-      u8g2Fonts.print(titleFit);
+      String titleFit = fitUiText(popupTitle, boxW - 12, 14);
+      drawMainText(titleFit.c_str(), (w - measureMainText(titleFit.c_str(), 14)) / 2, 20, 14);
       display.drawFastHLine(boxX + 4, 27, boxW - 8, GxEPD_BLACK);
       if (displaySettingsPopup == 1) {
         uint8_t count = 0;
@@ -1776,9 +1777,9 @@ static void displayDisplaySettingsPortrait() {
           const int y = 55 + row * 48;
           if (idx == displayPopupSelected) display.drawRect(boxX + 3, y - 17, boxW - 6, 43, GxEPD_BLACK);
           String panel = items[idx]->panelDisplayName; panel.replace("英寸", " 英寸");
-          u8g2Fonts.setCursor(boxX + 8, y); u8g2Fonts.print(fitUiText(panel, boxW - 16));
+          drawMainText(fitUiText(panel, boxW - 16, 12).c_str(), boxX + 8, y, 12);
           String driver = String("驱动：") + items[idx]->driverDisplayName;
-          u8g2Fonts.setCursor(boxX + 8, y + 17); u8g2Fonts.print(fitUiText(driver, boxW - 16));
+          drawMainText(fitUiText(driver, boxW - 16, 12).c_str(), boxX + 8, y + 17, 12);
         }
         u8g2Fonts.setFont(FONT_TINY);
         drawMainText("UP/DOWN滚动  MODE确认", boxX + 7, h - 12, 12);
@@ -1789,7 +1790,7 @@ static void displayDisplaySettingsPortrait() {
           const uint8_t mode = partialAllowed ? row : (row == 0 ? 0 : 2);
           const int y = 65 + row * 42;
           if (row == displayPopupSelected) display.drawRect(boxX + 4, y - 17, boxW - 8, 25, GxEPD_BLACK);
-          u8g2Fonts.setCursor(boxX + 9, y); u8g2Fonts.print(fitUiText(labels[mode], boxW - 18));
+          drawMainText(fitUiText(labels[mode], boxW - 18, 14).c_str(), boxX + 9, y, 14);
         }
         u8g2Fonts.setFont(FONT_TINY);
         drawMainText(partialAllowed ? "UP/DOWN选择  MODE确认" : "此屏幕组合不支持局刷", boxX + 7, h - 12, 12);
@@ -1801,11 +1802,8 @@ static void displayDisplaySettingsPortrait() {
       const int dialogX = 6, dialogY = (h - dialogH) / 2;
       display.fillRect(dialogX, dialogY, dialogW, dialogH, GxEPD_WHITE);
       display.drawRect(dialogX, dialogY, dialogW, dialogH, GxEPD_BLACK);
-      u8g2Fonts.setFont(FONT_SMALL);
-      String title = fitUiText("确认保存并更换屏幕？", dialogW - 12);
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(title.c_str())) / 2, dialogY + 27);
-      u8g2Fonts.print(title);
-      u8g2Fonts.setFont(FONT_TINY);
+      String title = fitUiText("确认保存并更换屏幕？", dialogW - 12, 14);
+      drawMainText(title.c_str(), (w - measureMainText(title.c_str(), 14)) / 2, dialogY + 27, 14);
       const char* cancelText = displaySavePromptChoice == 0 ? "> 取消" : "  取消";
       const char* saveText = displaySavePromptChoice == 1 ? "> 保存并校验" : "  保存并校验";
       drawMainText(cancelText, 22, dialogY + 62, 12);
@@ -1865,60 +1863,45 @@ void displayDisplaySettings() {
       const int colGap = 8;
       const int colW = (w - rightX - 5 - colGap) / 2;
       const int driverX = rightX + colW + colGap;
-      u8g2Fonts.setCursor(rightX, 42);
-      u8g2Fonts.print("屏幕型号");
-      u8g2Fonts.setCursor(driverX, 42);
-      u8g2Fonts.print("驱动");
+      drawMainText("屏幕型号", rightX, 42, 14);
+      drawMainText("驱动", driverX, 42, 14);
       String panel = relation ? String(relation->panelDisplayName) : String("未识别");
       panel.replace("英寸", " 英寸");
-      panel = fitUiText(panel, colW);
+      panel = fitUiText(panel, colW, 12);
       String driver = relation ? String(relation->driverDisplayName) : String("未知");
-      driver = fitUiText(driver, w - driverX - 5);
-      u8g2Fonts.setFont(FONT_SMALL);
-      u8g2Fonts.setCursor(rightX, 66);
-      u8g2Fonts.print(panel);
-      u8g2Fonts.setCursor(driverX, 66);
-      u8g2Fonts.print(driver);
+      driver = fitUiText(driver, w - driverX - 5, 12);
+      drawMainText(panel.c_str(), rightX, 66, 12);
+      drawMainText(driver.c_str(), driverX, 66, 12);
       u8g2Fonts.setFont(FONT_TINY);
       drawMainText("MODE：更改型号与驱动", rightX, 105, 12);
     } else if (displaySettingsCategory == 1) {
-      u8g2Fonts.setCursor(rightX, 42);
-      u8g2Fonts.print("当前刷新策略");
+      drawMainText("当前刷新策略", rightX, 42, 14);
       String refresh = displayRefreshLabel(pendingDisplayRefresh, partialAllowed);
-      refresh = fitUiText(refresh, w - rightX - 5);
-      u8g2Fonts.setFont(FONT_SMALL);
-      u8g2Fonts.setCursor(rightX, 64);
-      u8g2Fonts.print(refresh);
+      refresh = fitUiText(refresh, w - rightX - 5, 14);
+      drawMainText(refresh.c_str(), rightX, 64, 14);
       u8g2Fonts.setFont(FONT_TINY);
       drawMainText(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新", rightX, 88, 12);
       drawMainText("MODE：选择刷新策略", rightX, 107, 12);
     } else if (displaySettingsCategory == 2) {
-      u8g2Fonts.setCursor(rightX, 42);
-      u8g2Fonts.print("当前配置");
+      drawMainText("当前配置", rightX, 42, 14);
       String panel = relation ? String(relation->panelDisplayName) : String("未知屏幕");
       panel.replace("英寸", " 英寸");
-      panel = fitUiText(panel, w - rightX - 5);
-      u8g2Fonts.setFont(FONT_SMALL);
-      u8g2Fonts.setCursor(rightX, 61);
-      u8g2Fonts.print(panel);
+      panel = fitUiText(panel, w - rightX - 5, 14);
+      drawMainText(panel.c_str(), rightX, 61, 14);
       u8g2Fonts.setFont(FONT_TINY);
       String driver = relation ? String("驱动：") + relation->driverDisplayName : String("驱动：未知");
-      driver = fitUiText(driver, w - rightX - 5);
+      driver = fitUiText(driver, w - rightX - 5, 12);
       u8g2Fonts.setCursor(rightX, 81);
       u8g2Fonts.print(driver);
       drawMainText(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷", rightX, 99, 12);
     } else if (displaySettingsCategory == 3) {
-      u8g2Fonts.setCursor(rightX, 42);
-      u8g2Fonts.print("更换电子纸");
-      u8g2Fonts.setFont(FONT_SMALL);
-      u8g2Fonts.setCursor(rightX, 64);
-      u8g2Fonts.print("保存后关闭电源");
+      drawMainText("更换电子纸", rightX, 42, 14);
+      drawMainText("保存后关闭电源", rightX, 64, 14);
       u8g2Fonts.setFont(FONT_TINY);
       drawMainText("断开 USB 和外部供电", rightX, 84, 12);
       drawMainText("MODE：确认更换流程", rightX, 103, 12);
     } else {
-      u8g2Fonts.setCursor(rightX, 42);
-      u8g2Fonts.print("返回文件列表");
+      drawMainText("返回文件列表", rightX, 42, 14);
       u8g2Fonts.setFont(FONT_TINY);
       drawMainText("短按 M 返回上一级", rightX, 65, 12);
       drawMainText("不保存当前临时选择", rightX, 86, 12);
@@ -1942,12 +1925,8 @@ void displayDisplaySettings() {
         const int gap = 8;
         const int panelW = (innerW - gap) * 5 / 8;
         const int driverX = innerX + panelW + gap;
-        u8g2Fonts.setFont(FONT_TINY);
-        u8g2Fonts.setCursor(innerX, 36);
-        u8g2Fonts.print("屏幕型号");
-        u8g2Fonts.setCursor(driverX, 36);
-        u8g2Fonts.print("驱动");
-        u8g2Fonts.setFont(FONT_SMALL);
+        drawMainText("屏幕型号", innerX, 36, 12);
+        drawMainText("驱动", driverX, 36, 12);
         for (uint8_t row = 0; row < 3 && displayPopupScroll + row < count; ++row) {
           const uint8_t idx = displayPopupScroll + row;
           const int y = 56 + row * 21;
@@ -1955,13 +1934,11 @@ void displayDisplaySettings() {
             display.drawRect(boxX + 4, y - 14, boxW - 8, 19, GxEPD_BLACK);
           String panel = items[idx]->panelDisplayName;
           panel.replace("英寸", " 英寸");
-          panel = fitUiText(panel, panelW);
+          panel = fitUiText(panel, panelW, 12);
           String driver = String(items[idx]->driverDisplayName);
-          driver = fitUiText(driver, innerW - panelW - gap);
-          u8g2Fonts.setCursor(innerX, y);
-          u8g2Fonts.print(panel);
-          u8g2Fonts.setCursor(driverX, y);
-          u8g2Fonts.print(driver);
+          driver = fitUiText(driver, innerW - panelW - gap, 12);
+          drawMainText(panel.c_str(), innerX, y, 12);
+          drawMainText(driver.c_str(), driverX, y, 12);
         }
         u8g2Fonts.setFont(FONT_TINY);
         drawMainText("UP/DOWN滚动  MODE确认", boxX + 10, h - 12, 12);
@@ -1973,9 +1950,8 @@ void displayDisplaySettings() {
           const int y = 48 + row * 24;
           if (row == displayPopupSelected) display.drawRect(boxX + 4, y - 14, boxW - 8, 21, GxEPD_BLACK);
           String label = refreshLabels[mode];
-          label = fitUiText(label, w - 28);
-          u8g2Fonts.setCursor(boxX + 12, y);
-          u8g2Fonts.print(label);
+          label = fitUiText(label, w - 28, 14);
+          drawMainText(label.c_str(), boxX + 12, y, 14);
         }
         u8g2Fonts.setCursor(boxX + 10, h - 12);
         u8g2Fonts.print(partialAllowed ? "UP/DOWN选择  MODE确认" : "此屏幕组合不支持局刷");
@@ -1990,11 +1966,8 @@ void displayDisplaySettings() {
       const int centerX = w / 2;
       display.fillRect(dialogX, dialogY, dialogW, dialogH, GxEPD_WHITE);
       display.drawRect(dialogX, dialogY, dialogW, dialogH, GxEPD_BLACK);
-      u8g2Fonts.setFont(FONT_SMALL);
       const char* promptTitle = "确认保存并更换屏幕？";
-      u8g2Fonts.setCursor(centerX - (int)u8g2Fonts.getUTF8Width(promptTitle) / 2, dialogY + 25);
-      u8g2Fonts.print(promptTitle);
-      u8g2Fonts.setFont(FONT_TINY);
+      drawMainText(promptTitle, centerX - measureMainText(promptTitle, 14) / 2, dialogY + 25, 14);
       const char* cancelText = displaySavePromptChoice == 0 ? "> 取消" : "  取消";
       const int cancelWidth = measureMainText(cancelText, 12);
       drawMainText(cancelText, centerX - cancelWidth / 2, dialogY + 51, 12);
@@ -2026,8 +1999,6 @@ void showDisplayChangeNotice() {
     u8g2Fonts.begin(display);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    u8g2Fonts.setFont(FONT_TINY);
-
     // 断电更换提示：分行居中，明确禁止带电插拔。
     const char *noticeLines[] = {
       "设置保存成功",
@@ -2039,11 +2010,10 @@ void showDisplayChangeNotice() {
     const int lineSpacing = 18;
     const int firstBaseline = h / 2 - 2 * lineSpacing;
     for (uint8_t i = 0; i < 5; ++i) {
-      const int textWidth = (int)u8g2Fonts.getUTF8Width(noticeLines[i]);
+      const int textWidth = measureMainText(noticeLines[i], 14);
       const int x = (w - textWidth) / 2;
       const int y = firstBaseline + (int)i * lineSpacing;
-      u8g2Fonts.setCursor(x, y);
-      u8g2Fonts.print(noticeLines[i]);
+      drawMainText(noticeLines[i], x, y, 14);
     }
   } while (display.nextPage());
   endDisplayRefresh();
@@ -2137,15 +2107,10 @@ void displayReaderContent() {
       u8g2Fonts.setFont(FONT_MAIN);
       u8g2Fonts.setForegroundColor(GxEPD_BLACK);
       drawMainText("正在扫描目标页...", 18, 45);
-      u8g2Fonts.setFont(FONT_SMALL);
-      u8g2Fonts.setCursor(18, 75);
-      u8g2Fonts.print("目标：第 ");
-      u8g2Fonts.print(currentPage + 1);
-      u8g2Fonts.print(" 页");
-      u8g2Fonts.setCursor(18, 98);
-      u8g2Fonts.print("已扫描：第 ");
-      u8g2Fonts.print(asyncScanScreenLines / linesPerPage + 1);
-      u8g2Fonts.print(" 页");
+      const String targetStatus = "目标：第 " + String(currentPage + 1) + " 页";
+      const String scannedStatus = "已扫描：第 " + String(asyncScanScreenLines / linesPerPage + 1) + " 页";
+      drawMainText(targetStatus.c_str(), 18, 75, 14);
+      drawMainText(scannedStatus.c_str(), 18, 98, 14);
     } while (display.nextPage());
     endDisplayRefresh();
     txtFile.seek(0);
@@ -2283,10 +2248,8 @@ void displayReaderContent() {
     if (percent < 0) percent = 0;
 
     String percentStr = asyncScanRunning ? "~" + String(percent) + "%" : String(percent) + "%";
-    u8g2Fonts.setFont(FONT_TINY);
-    int pw = u8g2Fonts.getUTF8Width(percentStr.c_str());
-    u8g2Fonts.setCursor(w - pw - 1, h - 3);
-    u8g2Fonts.print(percentStr);
+    const int pw = measureMainText(percentStr.c_str(), 12);
+    drawMainText(percentStr.c_str(), w - pw - 1, h - 3, 12);
   } while (display.nextPage());
 
   endDisplayRefresh();
@@ -2349,11 +2312,9 @@ void displayChapterList() {
         drawMainText(chapterLabel.c_str(), 10, y);
       }
     }
-    u8g2Fonts.setFont(FONT_TINY);
     const char* chapterBackHint = "短按M选章节 长按M返回";
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(chapterBackHint) - 6,
-                        display.height() - 3);
-    u8g2Fonts.print(chapterBackHint);
+    const int hintWidth = measureMainText(chapterBackHint, 12);
+    drawMainText(chapterBackHint, w - hintWidth - 6, display.height() - 3, 12);
   } while (display.nextPage());
   endDisplayRefresh();
   waitRefresh();
@@ -2387,8 +2348,7 @@ void displayReaderMenu() {
       drawMainText("UP/DOWN选择 M短按确认", 8, h - 17, 12);
       drawMainText("M长按返回", 8, h - 3, 12);
     } else {
-      u8g2Fonts.setCursor(8, h - 3);
-      u8g2Fonts.print("UP/DOWN选择 M短按确认 M长按返回");
+      drawMainText("UP/DOWN选择 M短按确认 M长按返回", 8, h - 3, 12);
     }
   } while (display.nextPage());
   endDisplayRefresh();
@@ -2506,10 +2466,9 @@ void displayAskContinue() {
       drawMainText(homeLabel, w / 2 + 55 - measureMainText(homeLabel) / 2, optY);
     }
     const char* tipStr = "UP/DOWN选择 短按M确认";
-    String tipFit = fitUiText(tipStr, cardW - 12);
-    int tipW = u8g2Fonts.getUTF8Width(tipFit.c_str());
-    u8g2Fonts.setCursor((w - tipW) / 2, cardY + cardH - 8);
-    u8g2Fonts.print(tipFit);
+    String tipFit = fitUiText(tipStr, cardW - 12, 12);
+    const int tipW = measureMainText(tipFit.c_str(), 12);
+    drawMainText(tipFit.c_str(), (w - tipW) / 2, cardY + cardH - 8, 12);
   } while (display.nextPage());
 
   endDisplayRefresh();
