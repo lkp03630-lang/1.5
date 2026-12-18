@@ -15,6 +15,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   compile:
@@ -39,6 +40,33 @@ jobs:
           arduino-cli lib install "U8g2"
           arduino-cli lib install "U8g2_for_Adafruit_GFX"
 
+      - name: Download verified WQY multi-size EPF2 font
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARTIFACT_ID=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+            | jq -r '[.artifacts[] | select(.name == "WQY-GB2312-MultiSize-EPF2" and .expired == false)] | sort_by(.created_at) | last | .id')
+          test -n "$ARTIFACT_ID" && test "$ARTIFACT_ID" != "null"
+          curl --fail --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$ARTIFACT_ID/zip" \
+            --output /tmp/wqy-font.zip
+          mkdir -p /tmp/wqy-font
+          unzip -o /tmp/wqy-font.zip -d /tmp/wqy-font
+          test -s /tmp/wqy-font/WQY_GB2312_MultiSize.epf
+          EXPECTED=$(jq -r '.sha256' /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json)
+          ACTUAL=$(sha256sum /tmp/wqy-font/WQY_GB2312_MultiSize.epf | cut -d ' ' -f 1)
+          test "$EXPECTED" = "$ACTUAL"
+          mkdir -p /tmp/wqy-sd/fonts
+          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf /tmp/wqy-sd/fonts/
+          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json /tmp/wqy-sd/fonts/
+          cd /tmp/wqy-sd
+          zip -r /tmp/ESP32C3-Reader-SD-Fonts-Build-${GITHUB_RUN_NUMBER}.zip fonts
+
       - name: Prepare Arduino sketch directory
         run: |
           mkdir -p /tmp/arduino-build/duliyedu
@@ -58,6 +86,9 @@ jobs:
           cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.h /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-source/duliyedu/
+          mkdir -p /tmp/arduino-source/duliyedu/fonts
+          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf /tmp/arduino-source/duliyedu/fonts/
+          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json /tmp/arduino-source/duliyedu/fonts/
           printf '#define FIRMWARE_BUILD "%s"\n' "$GITHUB_RUN_NUMBER" > /tmp/arduino-source/duliyedu/BuildInfo.h
           printf '%s\n' \
             'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
@@ -78,7 +109,9 @@ jobs:
             'U8g2' \
             'U8g2_for_Adafruit_GFX' \
             '' \
-            '本包只含编译所需主程序、本地头文件和源文件；不含测试文本、字体源 ZIP、历史 BIN 和构建缓存。' \
+            '本包包含编译所需主程序、头文件、源文件及 SD 卡 WQY 多字号 EPF2 字体。' \
+            '将 fonts 文件夹复制到 SD 卡根目录即可使用。' \
+            '不含字体源 ZIP、历史 BIN 和构建缓存。' \\
             'EPF2 字体不是编译依赖；运行时按项目说明放入 SD 卡 /fonts/ 目录。' \
             > /tmp/arduino-source/duliyedu/编译说明.txt
           cd /tmp/arduino-source
@@ -91,6 +124,14 @@ jobs:
           path: /tmp/ESP32C3-Reader-ArduinoIDE-Source-Build-${{ github.run_number }}.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload SD card WQY font package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ESP32C3-Reader-SD-Fonts-Build-${{ github.run_number }}
+          path: /tmp/ESP32C3-Reader-SD-Fonts-Build-${{ github.run_number }}.zip
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Upload ESP32-C3 firmware
         uses: actions/upload-artifact@v4
