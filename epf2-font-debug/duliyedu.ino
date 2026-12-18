@@ -104,6 +104,10 @@ bool displaySettingsMode = false;
 bool keyTestMode = false;
 uint32_t keyTestPressCount[3] = {0, 0, 0};
 uint32_t keyTestRepeatCount[3] = {0, 0, 0};
+// Hardware diagnostics: raw GPIO transitions (ISR), accepted stable edges, and filtered bounce edges.
+uint32_t keyStableDownCount[3] = {0, 0, 0};
+uint32_t keyStableUpCount[3] = {0, 0, 0};
+uint32_t keyBounceCount[3] = {0, 0, 0};
 uint8_t keyTestLastKey = 0xFF;
 uint32_t keyTestLastHeldMs = 0;
 bool keyTestLastLong = false;
@@ -2069,10 +2073,14 @@ void displayKeyTest() {
     const char* names[3] = {"M", "UP", "DOWN"};
     for (uint8_t i = 0; i < 3; ++i) {
       const int y = 45 + i * 20;
-      String line = String(names[i]) + " 触发:" + String(keyTestPressCount[i]) +
-                    " 连发:" + String(keyTestRepeatCount[i]) +
-                    " GPIO:" + String(digitalRead(i == 0 ? KEY_MODE : (i == 1 ? KEY_UP : KEY_DOWN)));
+      String line = String(names[i]) + " 原始:" + String(keyEdgeCountByKey[i]) +
+                    " 稳定:" + String(keyStableDownCount[i]) + "/" + String(keyStableUpCount[i]) +
+                    " 抖动:" + String(keyBounceCount[i]);
       drawMainText(line.c_str(), 8, y);
+      String state = String("按键:") + String(keyTestPressCount[i]) +
+                     " 连发:" + String(keyTestRepeatCount[i]) +
+                     " 电平:" + String(digitalRead(i == 0 ? KEY_MODE : (i == 1 ? KEY_UP : KEY_DOWN)));
+      drawMainText(state.c_str(), 8, y + 11);
     }
     u8g2Fonts.setFont(FONT_TINY);
     String last = keyTestLastKey <= 2
@@ -2082,7 +2090,7 @@ void displayKeyTest() {
     u8g2Fonts.setCursor(8, h - 23);
     u8g2Fonts.print(last);
     u8g2Fonts.setCursor(8, h - 7);
-    u8g2Fonts.print("M短按记录  M长按退出");
+    u8g2Fonts.print("原始边沿/稳定按下释放/抖动；M长按退出");
   } while (display.nextPage());
   endDisplayRefresh();
 }
@@ -2322,6 +2330,9 @@ void openSelectedFile() {
     keyTestMode = true;
     keyTestPressCount[0] = keyTestPressCount[1] = keyTestPressCount[2] = 0;
     keyTestRepeatCount[0] = keyTestRepeatCount[1] = keyTestRepeatCount[2] = 0;
+    for (uint8_t i = 0; i < 3; ++i) {
+      keyStableDownCount[i] = keyStableUpCount[i] = keyBounceCount[i] = 0;
+    }
     keyTestLastKey = 0xFF;
     keyTestLastHeldMs = 0;
     keyTestLastLong = false;
@@ -2571,6 +2582,7 @@ void processKeyEvent(const KeyEvent &event) {
     event.duringRefresh);
 
   if (event.level == LOW) {
+    keyStableDownCount[event.key]++;
     track->down = true;
     track->longTriggered = false;
     track->downAt = event.timeMs;
@@ -2591,6 +2603,7 @@ void processKeyEvent(const KeyEvent &event) {
   }
 
   if (!track->down) return;
+  keyStableUpCount[event.key]++;
 
   const bool longAlreadyTriggered = track->longTriggered;
   track->down = false;
@@ -2705,8 +2718,11 @@ void stageKeyEvent(const KeyEvent &event) {
     return;
   }
 
-  // 相同电平不是新的状态变化，忽略重复记录。
-  if (pending.event.level == event.level) return;
+  // 相同电平不是新的状态变化，视为一次抖动/重复边沿。
+  if (pending.event.level == event.level) {
+    keyBounceCount[event.key]++;
+    return;
+  }
 
   const uint32_t gap = (uint32_t)(event.timeMs - pending.event.timeMs);
 
@@ -2714,6 +2730,8 @@ void stageKeyEvent(const KeyEvent &event) {
   // 时间不足则将其视为机械触点抖动，不提交前一个边沿。
   if (gap >= debounceMs) {
     processKeyEvent(pending.event);
+  } else {
+    keyBounceCount[event.key]++;
   }
 
   // 当前边沿成为新的候选边沿，重新开始稳定计时。
