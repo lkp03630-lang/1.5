@@ -79,6 +79,8 @@ unsigned long lastKeyTime = 0;
 // 节能阶梯配置
 #define TIMEOUT_RETURN_MENU 300000
 #define TIMEOUT_DEEP_SLEEP 600000
+// 按键诊断实验分支：暂时旁路降频和深度睡眠，用于确认节能逻辑是否影响 USB CDC。
+#define KEY_DIAG_BYPASS_POWER_SAVE 1
 unsigned long lastActivityTime = 0;
 bool isSleeping = false;
 bool isLowPower = false;
@@ -3072,6 +3074,7 @@ void setup() {
   Serial.println();
   Serial.println("[BOOT] ESP32-C3 key diagnostic firmware");
   Serial.println("[BOOT] Serial=115200; key pins MODE=1 UP=12 DOWN=0; INPUT_PULLUP");
+  Serial.println("[POWER] diagnostic bypass enabled; 40MHz downclock and deep sleep disabled");
 
   // Clear any retained WS2812 color and start the non-blocking activity pulse task.
   rgbLedWrite(8, 0, 0, 0);
@@ -3176,6 +3179,7 @@ void loop() {
   if (isSleeping) return;
 
   const uint32_t idleMs = (uint32_t)(millis() - lastActivityTime);
+#if !KEY_DIAG_BYPASS_POWER_SAVE
   if (!isLowPower && idleMs >= TIMEOUT_RETURN_MENU) {
     if (currentMode == READER || askContinueReading || showingChapters) {
       if (currentMode == READER) {
@@ -3208,6 +3212,7 @@ void loop() {
     enterSleep();
     return;
   }
+#endif
 
   handleKeys();
   updateDisplay();
