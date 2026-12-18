@@ -80,6 +80,23 @@ jobs:
           mkdir -p /tmp/arduino-output
           arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=default,FlashMode=dio,PartitionScheme=huge_app --warnings all --output-dir /tmp/arduino-output /tmp/arduino-build/duliyedu
 
+      - name: Prepare combined firmware and font package
+        run: |
+          mkdir -p /tmp/firmware-package/fonts
+          cp /tmp/arduino-output/*.bin /tmp/firmware-package/
+          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf /tmp/firmware-package/fonts/
+          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json /tmp/firmware-package/fonts/
+          printf '%s\\n' \\
+            'ESP32-C3 电子纸阅读器完整固件包' \\
+            '' \\
+            '本包同时包含可刷写的固件 BIN 和 WQY 多字号 EPF2 字体。' \\
+            '刷写 BIN 后，将 fonts 文件夹整体复制到 SD 卡根目录。' \\
+            'SD 卡目录：/fonts/WQY_GB2312_MultiSize.epf' \\
+            '字体 SHA256 校验信息见 fonts/WQY_GB2312_MultiSize.epf.json。' \\
+            > /tmp/firmware-package/使用说明.txt
+          cd /tmp
+          zip -r /tmp/ESP32-C3-Reader-Full-Package-Build-${GITHUB_RUN_NUMBER}.zip firmware-package
+
       - name: Prepare Arduino IDE source package
         run: |
           mkdir -p /tmp/arduino-source/duliyedu
@@ -124,18 +141,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload SD card WQY font package
+      - name: Upload combined firmware and font package
         uses: actions/upload-artifact@v4
         with:
-          name: ESP32C3-Reader-SD-Fonts-Build-${{ github.run_number }}
-          path: /tmp/ESP32C3-Reader-SD-Fonts-Build-${{ github.run_number }}.zip
+          name: ESP32-C3-Reader-Full-Package-Build-${{ github.run_number }}
+          path: /tmp/ESP32-C3-Reader-Full-Package-Build-${{ github.run_number }}.zip
           if-no-files-found: error
           retention-days: 90
-
-      - name: Upload ESP32-C3 firmware
-        uses: actions/upload-artifact@v4
-        with:
-          name: ESP32-C3-Reader-Huge-APP-Build-${{ github.run_number }}
-          path: /tmp/arduino-output/*.bin
-          if-no-files-found: error
-          retention-days: 30
