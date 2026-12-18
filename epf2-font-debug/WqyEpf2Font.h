@@ -25,8 +25,13 @@ private:
     uint16_t width, height;
     int16_t advance, bx, by;
   };
+  // 512-entry glyph bitmap cache. The size fields are part of the key so
+  // a future multi-size EPF2 container cannot mix bitmaps from different sizes.
+  static constexpr uint16_t BITMAP_CACHE_SIZE = 512;
   struct BitmapCacheEntry {
     uint32_t codepoint;
+    uint32_t lastUse;
+    uint8_t fontWidth, fontHeight;
     uint8_t length;
     bool valid;
     uint8_t bits[32];
@@ -40,8 +45,9 @@ private:
   GlyphEntry _block[BLOCK_SIZE];
   uint16_t _cachedBlock = 0xFFFF;
   uint8_t _cachedCount = 0;
-  BitmapCacheEntry _bitmapCache[32] = {};
-  uint8_t _bitmapCacheNext = 0;
+  BitmapCacheEntry _bitmapCache[BITMAP_CACHE_SIZE] = {};
+  uint32_t _bitmapCacheClock = 0;
+  uint16_t _fontWidth = 16, _fontHeight = 16;
 
   bool loadBlock(uint16_t block);
   bool findGlyph(uint32_t codepoint, GlyphEntry &glyph);
