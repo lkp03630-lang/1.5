@@ -2607,8 +2607,9 @@ void initSDCard() {
   delay(50);
   if (SD.begin(SD_CS)) {
     sdCardAvailable = true;
-    wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf");
-    if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf");
+    wqyEpf2.begin("/fonts/WQY_GB2312_MultiSize.epf", 16);
+    if (!wqyEpf2.ready()) wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf", 16);
+    if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf", 16);
   } else {
     sdCardAvailable = false;
   }
