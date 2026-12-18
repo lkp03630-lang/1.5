@@ -43,6 +43,12 @@ private:
   bool _ready = false;
   uint32_t _indexOffset = 0, _dataOffset = 0, _fileBaseOffset = 0, _sectionEnd = 0;
   SparseEntry _sparse[MAX_BLOCKS];
+  // Keep the sparse checkpoints for each supported size (12–16px).
+  // Switching UI sizes then avoids rescanning the 6,763-entry SD index.
+  static constexpr uint8_t SIZE_CACHE_COUNT = 5;
+  SparseEntry _sparseBySize[SIZE_CACHE_COUNT][MAX_BLOCKS];
+  uint16_t _sparseCountBySize[SIZE_CACHE_COUNT] = {};
+  bool _sparseValidBySize[SIZE_CACHE_COUNT] = {};
   uint16_t _sparseCount = 0;
   GlyphEntry _block[BLOCK_SIZE];
   uint16_t _cachedBlock = 0xFFFF;
