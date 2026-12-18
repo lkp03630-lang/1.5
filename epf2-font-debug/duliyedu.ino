@@ -3277,6 +3277,11 @@ void setup() {
   usbDiagSetupStage = 6;
   REQUEST_FULL_REFRESH();
   lastActivityTime = millis();
+
+  // Complete the first full-screen draw before entering loop().
+  // This prevents the home screen from waiting for the first key event
+  // to trigger the initial e-paper refresh.
+  updateDisplay();
 }
 
 void loop() {
