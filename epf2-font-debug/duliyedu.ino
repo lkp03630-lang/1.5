@@ -448,9 +448,15 @@ void IRAM_ATTR recordKeyEdge(uint8_t key, uint8_t pin) {
   portENTER_CRITICAL_ISR(&keyEventMux);
   if (key < 3) {
     keyIrqCountByKey[key] = keyIrqCountByKey[key] + 1;
+
+    // CHANGE ISR may be re-entered without a real GPIO level transition.
+    // Count these samples for diagnosis, but never let them consume queue slots.
     if (keyHasIsrSample[key] && keyLastIsrLevel[key] == level) {
       keySameLevelSampleCount[key] = keySameLevelSampleCount[key] + 1;
+      portEXIT_CRITICAL_ISR(&keyEventMux);
+      return;
     }
+
     keyLastIsrLevel[key] = level;
     keyHasIsrSample[key] = true;
   }
