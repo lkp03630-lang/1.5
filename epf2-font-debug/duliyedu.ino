@@ -123,6 +123,7 @@ bool displayChangeNotice = false; // 保存成功后保持提示，等待更换�
 uint16_t pendingDisplayPanelId = (uint16_t)EpaperPanelId::Weifeng290BlackWhite;
 uint16_t pendingDisplayDriverId = (uint16_t)EpaperDriverId::GxEPD2_290_T5D;
 uint8_t pendingDisplayRefresh = DISPLAY_DEFAULT_REFRESH;
+uint8_t displayRotation = 1; // 1=横屏（默认），0=竖屏
 bool sdCardAvailable = false;
 
 String currentPath = "/";
@@ -425,6 +426,23 @@ struct PendingKeyEdge {
 
 PendingKeyEdge pendingKeyEdges[3] = {};
 static const uint32_t DISPLAY_MODE_LONG_PRESS_MS = KEY_LONG_PRESS_MS;
+static bool orientationComboLatched = false;
+static const uint32_t ORIENTATION_COMBO_WINDOW_MS = 350;
+
+static void toggleDisplayOrientation() {
+  displayRotation = (displayRotation == 1) ? 0 : 1;
+  Preferences orientationPrefs;
+  orientationPrefs.begin(DISPLAY_CONFIG_NAMESPACE, false);
+  orientationPrefs.putUChar("rotation", displayRotation);
+  orientationPrefs.end();
+  display.setRotation(displayRotation);
+  lastActivityTime = millis();
+  needFullRefresh = true;
+  needRefresh = true;
+  Serial.printf("[DISPLAY] orientation=%s rotation=%u\\n",
+                displayRotation == 1 ? "landscape" : "portrait",
+                displayRotation);
+}
 
 static unsigned long lastPopupKeyTime = 0;
 // 继续阅读弹窗确认后，屏蔽刷新期间残留的 MODE 操作
@@ -2692,6 +2710,18 @@ void processKeyEvent(const KeyEvent &event) {
 
     if (askContinueReading) popupStartTime = event.timeMs;
 
+    // M+U 在 350ms 窗口内同时按下时切换方向；组合动作只触发一次。
+    if (!keyTestMode && !askContinueReading && !displaySettingsMode &&
+        !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
+      const uint32_t delta = (uint32_t)abs((int32_t)(modeKeyTrack.downAt - upKeyTrack.downAt));
+      if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
+        orientationComboLatched = true;
+        modeKeyTrack.longTriggered = true;
+        upKeyTrack.longTriggered = true;
+        toggleDisplayOrientation();
+      }
+    }
+
     // 方向键按下时只记录状态，不立即执行导航动作。
     // 单击统一在稳定释放后执行一次；长按只由 handleKeys() 连发，
     // 避免“按下单击 + 长按首个节拍”叠加成两次翻页。
@@ -2706,6 +2736,12 @@ void processKeyEvent(const KeyEvent &event) {
   track->longTriggered = false;
   uint32_t heldMs = (uint32_t)(event.timeMs - track->downAt);
   if (heldMs < KEY_DEBOUNCE_MS) return;
+
+  // 组合键的两个释放边沿均被消费，不再触发 M 短按或 U 翻页。
+  if (orientationComboLatched && (event.key == 0 || event.key == 1)) {
+    if (!modeKeyTrack.down && !upKeyTrack.down) orientationComboLatched = false;
+    return;
+  }
 
   if (keyTestMode) {
     keyTestLastKey = event.key;
@@ -2792,7 +2828,7 @@ void processKeyEvent(const KeyEvent &event) {
   }
 
   // 短按只在稳定释放后执行一次；达到长按连发阈值后不再补发短按。
-  if (heldMs < KEY_REPEAT_START_MS) {
+  if (heldMs < KEY_REPEAT_START_MS && !longAlreadyTriggered) {
     if (event.key == 1) handleKey('U');
     else if (event.key == 2) handleKey('D');
   }
@@ -3170,7 +3206,7 @@ void updateDisplay() {
 // Show the firmware build on the e-paper immediately after panel initialization.
 // The normal bookshelf screen is drawn later, after SD/font initialization and file scan.
 static void displayBootVersionSplash() {
-  const char* versionText = "duliyedu Build206";
+  const char* versionText = "duliyedu Build207";
   rgbLedWrite(8, 20, 0, 0);
   beginDisplayRefresh(true);
   display.firstPage();
@@ -3192,7 +3228,7 @@ static void displayBootVersionSplash() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("[FIRMWARE] duliyedu Build206");
+  Serial.println("[FIRMWARE] duliyedu Build207");
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
@@ -3234,6 +3270,8 @@ void setup() {
   Preferences displayPrefs;
   displayPrefs.begin(DISPLAY_CONFIG_NAMESPACE, false);
   displayRefresh = displayPrefs.getUChar("refresh", DISPLAY_DEFAULT_REFRESH);
+  displayRotation = displayPrefs.getUChar("rotation", 1);
+  if (displayRotation != 0 && displayRotation != 1) displayRotation = 1;
   displayPanelId = displayPrefs.getUShort("panel", 0xFFFF);
   displayDriverId = displayPrefs.getUShort("driver", 0xFFFF);
   if (displayRefresh > DISPLAY_REFRESH_FORCE_FULL)
@@ -3275,7 +3313,7 @@ void setup() {
                 display.profileName(), display.refreshMode());
   usbDiagSetupStage = 3;
   display.init(115200, true, 10, false);
-  display.setRotation(1);
+  display.setRotation(displayRotation);
   displayBootVersionSplash();
   usbDiagSetupStage = 4;
 
