@@ -428,6 +428,8 @@ PendingKeyEdge pendingKeyEdges[3] = {};
 static const uint32_t DISPLAY_MODE_LONG_PRESS_MS = KEY_LONG_PRESS_MS;
 static bool orientationComboLatched = false;
 static const uint32_t ORIENTATION_COMBO_WINDOW_MS = 350;
+void stopAsyncScan();
+void startAsyncScan();
 
 static void toggleDisplayOrientation() {
   displayRotation = (displayRotation == 1) ? 0 : 1;
@@ -436,6 +438,25 @@ static void toggleDisplayOrientation() {
   orientationPrefs.putUChar("rotation", displayRotation);
   orientationPrefs.end();
   display.setRotation(displayRotation);
+  if (currentMode == READER && currentFileName.length() > 0 && sdCardAvailable) {
+    stopAsyncScan();
+    asyncScanFileSize = 0;
+    asyncScanFilePos = asyncScanLogicLine = 0;
+    asyncScanScreenLines = asyncScanTotalLines = 0;
+    asyncScanIntroLine = -1;
+    asyncScanChapterCount = 0;
+    asyncScanFoundIntro = false;
+    asyncScanComplete = false;
+    readerWaitingForScan = false;
+    chapterTotal = chapterCount = 0;
+    winCount = winStart = sparseCount = 0;
+    g_introEndLine = -1;
+    g_hasIntro = false;
+    totalPages = 1;
+    currentPage = 0;
+    readerJumpOffset = -1;
+    startAsyncScan();
+  }
   lastActivityTime = millis();
   needFullRefresh = true;
   needRefresh = true;
@@ -634,7 +655,10 @@ static bool readerUsesLegacyCharWrap() {
   return !wqyEpf2.ready() && displayRotation == 1;
 }
 int readerCharsPerLine() { return readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0; }
-int readerLinesPerPage() { return max(1, (display.height() - 2) / READER_LINE_HEIGHT); }
+int readerLinesPerPage() {
+  if (displayRotation == 1) return READER_LINES_PER_PAGE;
+  return max(1, (display.height() - 12) / READER_LINE_HEIGHT);
+}
 int readerIntroCharsPerLine() { return readerUsesLegacyCharWrap() ? READER_INTRO_CHARS : 0; }
 static int readerTextWidth(int leftMargin) {
   return max(1, display.width() - leftMargin - READER_RIGHT_MARGIN);
@@ -654,16 +678,38 @@ static uint32_t readerLayoutSignature() {
   }
   return sig;
 }
+static int utf8BytesAt(const String &line, int offset) {
+  const int len = line.length();
+  const uint8_t a = (uint8_t)line[offset];
+  if (a < 0x80) return 1;
+  if (a >= 0xC2 && a <= 0xDF && offset + 1 < len) {
+    const uint8_t b = (uint8_t)line[offset + 1];
+    return (b >= 0x80 && b <= 0xBF) ? 2 : 1;
+  }
+  if (a >= 0xE0 && a <= 0xEF && offset + 2 < len) {
+    const uint8_t b = (uint8_t)line[offset + 1], c = (uint8_t)line[offset + 2];
+    if (b < 0x80 || b > 0xBF || c < 0x80 || c > 0xBF) return 1;
+    if ((a == 0xE0 && b < 0xA0) || (a == 0xED && b >= 0xA0)) return 1;
+    return 3;
+  }
+  if (a >= 0xF0 && a <= 0xF4 && offset + 3 < len) {
+    const uint8_t b = (uint8_t)line[offset + 1], c = (uint8_t)line[offset + 2], d = (uint8_t)line[offset + 3];
+    if (b < 0x80 || b > 0xBF || c < 0x80 || c > 0xBF || d < 0x80 || d > 0xBF) return 1;
+    if ((a == 0xF0 && b < 0x90) || (a == 0xF4 && b > 0x8F)) return 1;
+    return 4;
+  }
+  return 1;
+}
 static bool nextWrappedRange(const String &line, int start, int maxWidth,
                              bool legacyCharMode, int maxChars, int &end, int &next) {
+  u8g2Fonts.setFont(FONT_READER);
   const int len = line.length();
   if (start >= len) { end = next = len; return false; }
   int offset = start, count = 0, width = 0;
   int lastSpaceStart = -1, lastSpaceEnd = -1;
   while (offset < len) {
     const uint8_t c = (uint8_t)line[offset];
-    int bytes = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
-    if (offset + bytes > len) bytes = 1;
+    const int bytes = utf8BytesAt(line, offset);
     if (legacyCharMode && count >= maxChars) break;
     String piece = line.substring(offset, offset + bytes);
     const int pieceWidth = measureMainText(piece.c_str());
@@ -1317,7 +1363,7 @@ void processScannedLine(String line, int32_t lineStartPos) {
 
   if (isChapterTitleLine(trimmed) && asyncScanChapterCount < 131072) {
     int32_t rec[4];
-    rec[0] = asyncScanScreenLines / READER_LINES_PER_PAGE;
+    rec[0] = asyncScanScreenLines / readerLinesPerPage();
     rec[1] = lineStartPos;
     rec[2] = asyncScanScreenLines;
     rec[3] = asyncScanLogicLine;
@@ -1374,7 +1420,7 @@ void scanBookBatch() {
   asyncScanTotalLines = asyncScanScreenLines;
   totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
 
-  if (readerWaitingForScan && currentMode == READER && !showingChapters && (long)(currentPage + 1) * READER_LINES_PER_PAGE <= asyncScanScreenLines) {
+  if (readerWaitingForScan && currentMode == READER && !showingChapters && (long)(currentPage + 1) * readerLinesPerPage() <= asyncScanScreenLines) {
     readerWaitingForScan = false;
     needRefresh = true;
   }
