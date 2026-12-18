@@ -406,8 +406,13 @@ volatile uint8_t keyEventHead = 0;
 volatile uint8_t keyEventTail = 0;
 volatile bool keyEventOverflow = false;
 portMUX_TYPE keyEventMux = portMUX_INITIALIZER_UNLOCKED;
-volatile uint32_t keyEdgeCount = 0;
+volatile uint32_t keyEdgeCount = 0; // 成功入队的中断采样数
 volatile uint32_t keyEdgeCountByKey[3] = { 0, 0, 0 };
+volatile uint32_t keyIrqCountByKey[3] = { 0, 0, 0 }; // ISR实际进入次数
+volatile uint32_t keySameLevelSampleCount[3] = { 0, 0, 0 }; // 连续两次ISR采样电平相同
+volatile uint32_t keyQueueOverflowCount = 0;
+volatile uint8_t keyLastIsrLevel[3] = { HIGH, HIGH, HIGH };
+volatile bool keyHasIsrSample[3] = { false, false, false };
 uint32_t lastPrintedKeyEdgeCount = 0;
 // 由显示函数在同步刷新开始/结束时维护。
 volatile bool displayRefreshInProgress = false;
@@ -441,6 +446,15 @@ void IRAM_ATTR recordKeyEdge(uint8_t key, uint8_t pin) {
   uint32_t eventTime = (uint32_t)(esp_timer_get_time() / 1000ULL);
 
   portENTER_CRITICAL_ISR(&keyEventMux);
+  if (key < 3) {
+    keyIrqCountByKey[key] = keyIrqCountByKey[key] + 1;
+    if (keyHasIsrSample[key] && keyLastIsrLevel[key] == level) {
+      keySameLevelSampleCount[key] = keySameLevelSampleCount[key] + 1;
+    }
+    keyLastIsrLevel[key] = level;
+    keyHasIsrSample[key] = true;
+  }
+
   uint8_t next = (uint8_t)((keyEventHead + 1) % KEY_EVENT_QUEUE_SIZE);
   if (next != keyEventTail) {
     keyEventQueue[keyEventHead].key = key;
@@ -452,6 +466,7 @@ void IRAM_ATTR recordKeyEdge(uint8_t key, uint8_t pin) {
     if (key < 3) keyEdgeCountByKey[key] = keyEdgeCountByKey[key] + 1;
   } else {
     keyEventOverflow = true;
+    keyQueueOverflowCount = keyQueueOverflowCount + 1;
   }
   portEXIT_CRITICAL_ISR(&keyEventMux);
 }
@@ -477,13 +492,19 @@ void reportKeyMonitor() {
   lastReportTime = now;
 
   uint32_t modeCount, upCount, downCount;
+  uint32_t irq[3], same[3], overflowCount;
   portENTER_CRITICAL(&keyEventMux);
   modeCount = keyEdgeCountByKey[0];
   upCount = keyEdgeCountByKey[1];
   downCount = keyEdgeCountByKey[2];
+  for (uint8_t i = 0; i < 3; ++i) {
+    irq[i] = keyIrqCountByKey[i];
+    same[i] = keySameLevelSampleCount[i];
+  }
+  overflowCount = keyQueueOverflowCount;
   portEXIT_CRITICAL(&keyEventMux);
 
-  Serial.printf("[KEY MONITOR] GPIO M=%d UP=%d DOWN=%d | RAW M=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu) | STABLE M=%lu/%lu UP=%lu/%lu DOWN=%lu/%lu | BOUNCE M=%lu UP=%lu DOWN=%lu\n",
+  Serial.printf("[KEY MONITOR] GPIO M=%d UP=%d DOWN=%d | RAW M=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu) | STABLE M=%lu/%lu UP=%lu/%lu DOWN=%lu/%lu | BOUNCE M=%lu UP=%lu DOWN=%lu\\n",
     digitalRead(KEY_MODE), digitalRead(KEY_UP), digitalRead(KEY_DOWN),
     (unsigned long)modeCount, (unsigned long)(modeCount-lastModeCount),
     (unsigned long)upCount, (unsigned long)(upCount-lastUpCount),
@@ -493,6 +514,10 @@ void reportKeyMonitor() {
     (unsigned long)keyStableDownCount[2], (unsigned long)keyStableUpCount[2],
     (unsigned long)keyBounceCount[0], (unsigned long)keyBounceCount[1],
     (unsigned long)keyBounceCount[2]);
+  Serial.printf("[KEY IRQ] ISR M=%lu UP=%lu DOWN=%lu | SAME_SAMPLE M=%lu UP=%lu DOWN=%lu | QUEUE_OVERFLOW=%lu\\n",
+    (unsigned long)irq[0], (unsigned long)irq[1], (unsigned long)irq[2],
+    (unsigned long)same[0], (unsigned long)same[1], (unsigned long)same[2],
+    (unsigned long)overflowCount);
 
   lastModeCount = modeCount;
   lastUpCount = upCount;
