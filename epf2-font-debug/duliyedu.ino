@@ -1840,8 +1840,8 @@ void displayDisplaySettings() {
     drawMainText(title, (w - titleWidth) / 2, 17);
     u8g2Fonts.setFont(FONT_TINY);
     const char* hintTop = "MODE进入/确认";
-    u8g2Fonts.setCursor(w - u8g2Fonts.getUTF8Width(hintTop) - 5, 17);
-    u8g2Fonts.print(hintTop);
+    const int hintTopWidth = measureMainText(hintTop, 12);
+    drawMainText(hintTop, w - hintTopWidth - 5, 17, 12);
     display.drawFastHLine(0, 25, w, GxEPD_BLACK);
     display.drawFastVLine(dividerX, 29, h - 31, GxEPD_BLACK);
 
@@ -1878,8 +1878,7 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor(driverX, 66);
       u8g2Fonts.print(driver);
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(rightX, 105);
-      u8g2Fonts.print("MODE：更改型号与驱动");
+      drawMainText("MODE：更改型号与驱动", rightX, 105, 12);
     } else if (displaySettingsCategory == 1) {
       u8g2Fonts.setCursor(rightX, 42);
       u8g2Fonts.print("当前刷新策略");
@@ -1889,10 +1888,8 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor(rightX, 64);
       u8g2Fonts.print(refresh);
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(rightX, 88);
-      u8g2Fonts.print(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新");
-      u8g2Fonts.setCursor(rightX, 107);
-      u8g2Fonts.print("MODE：选择刷新策略");
+      drawMainText(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新", rightX, 88, 12);
+      drawMainText("MODE：选择刷新策略", rightX, 107, 12);
     } else if (displaySettingsCategory == 2) {
       u8g2Fonts.setCursor(rightX, 42);
       u8g2Fonts.print("当前配置");
@@ -1907,8 +1904,7 @@ void displayDisplaySettings() {
       driver = fitUiText(driver, w - rightX - 5);
       u8g2Fonts.setCursor(rightX, 81);
       u8g2Fonts.print(driver);
-      u8g2Fonts.setCursor(rightX, 99);
-      u8g2Fonts.print(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷");
+      drawMainText(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷", rightX, 99, 12);
     } else if (displaySettingsCategory == 3) {
       u8g2Fonts.setCursor(rightX, 42);
       u8g2Fonts.print("更换电子纸");
@@ -1916,18 +1912,14 @@ void displayDisplaySettings() {
       u8g2Fonts.setCursor(rightX, 64);
       u8g2Fonts.print("保存后关闭电源");
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(rightX, 84);
-      u8g2Fonts.print("断开 USB 和外部供电");
-      u8g2Fonts.setCursor(rightX, 103);
-      u8g2Fonts.print("MODE：确认更换流程");
+      drawMainText("断开 USB 和外部供电", rightX, 84, 12);
+      drawMainText("MODE：确认更换流程", rightX, 103, 12);
     } else {
       u8g2Fonts.setCursor(rightX, 42);
       u8g2Fonts.print("返回文件列表");
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(rightX, 65);
-      u8g2Fonts.print("短按 M 返回上一级");
-      u8g2Fonts.setCursor(rightX, 86);
-      u8g2Fonts.print("不保存当前临时选择");
+      drawMainText("短按 M 返回上一级", rightX, 65, 12);
+      drawMainText("不保存当前临时选择", rightX, 86, 12);
     }
 
     if (displaySettingsPopup == 1 || displaySettingsPopup == 2) {
