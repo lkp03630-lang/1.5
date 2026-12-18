@@ -2937,7 +2937,7 @@ void handleKeys() {
     KeyTrack* repeatTracks[2] = { &upKeyTrack, &downKeyTrack };
     for (uint8_t key = 1; key <= 2; ++key) {
       KeyTrack* track = repeatTracks[key - 1];
-      if (!track->down) continue;
+      if (!track->down || track->longTriggered) continue;
       const uint32_t heldMs = (uint32_t)(now - track->downAt);
       if (heldMs < KEY_REPEAT_START_MS) continue;
 
