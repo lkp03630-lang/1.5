@@ -46,10 +46,10 @@ jobs:
           cp epf2-font-debug/*.h /tmp/arduino-build/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-build/duliyedu/
 
-      - name: Compile for ESP32-C3 Dev Module
+      - name: Compile for ESP32-C3 Dev Module (UART0 / CH340)
         run: |
           mkdir -p /tmp/arduino-output
-          arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=huge_app --warnings all --output-dir /tmp/arduino-output /tmp/arduino-build/duliyedu
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=default,FlashMode=dio,PartitionScheme=huge_app --warnings all --output-dir /tmp/arduino-output /tmp/arduino-build/duliyedu
 
       - name: Prepare Arduino IDE source package
         run: |
@@ -67,6 +67,7 @@ jobs:
             '开发板：ESP32C3 Dev Module' \
             'Arduino ESP32 Core：3.3.12' \
             'Partition Scheme：Huge APP' \
+            'USB CDC On Boot：Disabled（Serial 输出走 UART0，经板载 CH340/CP2102）' \
             '' \
             '所需库（与 CI 编译环境一致）：' \
             'GxEPD2 1.6.9' \
