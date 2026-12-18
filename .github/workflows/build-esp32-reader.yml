@@ -79,20 +79,20 @@ jobs:
             'EPF2 字体不是编译依赖；运行时按项目说明放入 SD 卡 /fonts/ 目录。' \
             > /tmp/arduino-source/duliyedu/编译说明.txt
           cd /tmp/arduino-source
-          zip -r /tmp/ESP32C3-Reader-ArduinoIDE-Source.zip duliyedu
+          zip -r /tmp/ESP32C3-Reader-ArduinoIDE-Source-Build-${GITHUB_RUN_NUMBER}.zip duliyedu
 
       - name: Upload Arduino IDE source package
         uses: actions/upload-artifact@v4
         with:
-          name: ESP32C3-Reader-ArduinoIDE-Source
-          path: /tmp/ESP32C3-Reader-ArduinoIDE-Source.zip
+          name: ESP32C3-Reader-ArduinoIDE-Source-Build-${{ github.run_number }}
+          path: /tmp/ESP32C3-Reader-ArduinoIDE-Source-Build-${{ github.run_number }}.zip
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload ESP32-C3 firmware
         uses: actions/upload-artifact@v4
         with:
-          name: ESP32-C3-Reader-Huge-APP
+          name: ESP32-C3-Reader-Huge-APP-Build-${{ github.run_number }}
           path: /tmp/arduino-output/*.bin
           if-no-files-found: error
           retention-days: 30
