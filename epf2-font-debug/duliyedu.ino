@@ -1728,13 +1728,13 @@ static void displayDisplaySettingsPortrait() {
       String driver = relation ? String(relation->driverDisplayName) : String("未知");
       drawMainText(fitUiText(driver, maxW).c_str(), x, 216, 14);
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(x, 241); u8g2Fonts.print("MODE：更改型号与驱动");
+      drawMainText("MODE：更改型号与驱动", x, 241, 12);
     } else if (displaySettingsCategory == 1) {
       drawMainText("当前刷新策略", x, 146, 14);
       drawMainText(fitUiText(String(displayRefreshLabel(pendingDisplayRefresh, partialAllowed)), maxW).c_str(), x, 172, 14);
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(x, 200); u8g2Fonts.print(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新");
-      u8g2Fonts.setCursor(x, 225); u8g2Fonts.print("MODE：选择刷新策略");
+      drawMainText(partialAllowed ? "该组合允许局部刷新" : "该组合仅允许全屏刷新", x, 200, 12);
+      drawMainText("MODE：选择刷新策略", x, 225, 12);
     } else if (displaySettingsCategory == 2) {
       drawMainText("当前配置", x, 146, 14);
       String panel = relation ? String(relation->panelDisplayName) : String("未知屏幕");
@@ -1742,19 +1742,19 @@ static void displayDisplaySettingsPortrait() {
       drawMainText(fitUiText(panel, maxW).c_str(), x, 171, 14);
       u8g2Fonts.setFont(FONT_TINY);
       String driver = relation ? String("驱动：") + relation->driverDisplayName : String("驱动：未知");
-      u8g2Fonts.setCursor(x, 196); u8g2Fonts.print(fitUiText(driver, maxW));
-      u8g2Fonts.setCursor(x, 219); u8g2Fonts.print(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷");
+      drawMainText(fitUiText(driver, maxW).c_str(), x, 196, 12);
+      drawMainText(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷", x, 219, 12);
     } else if (displaySettingsCategory == 3) {
       drawMainText("更换电子纸", x, 146, 14);
       drawMainText("保存后关闭电源", x, 172, 14);
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(x, 198); u8g2Fonts.print("断开 USB 和外部供电");
-      u8g2Fonts.setCursor(x, 223); u8g2Fonts.print("MODE：确认更换流程");
+      drawMainText("断开 USB 和外部供电", x, 198, 12);
+      drawMainText("MODE：确认更换流程", x, 223, 12);
     } else {
       drawMainText("返回文件列表", x, 146, 14);
       u8g2Fonts.setFont(FONT_TINY);
-      u8g2Fonts.setCursor(x, 172); u8g2Fonts.print("短按 M 返回上一级");
-      u8g2Fonts.setCursor(x, 196); u8g2Fonts.print("不保存当前临时选择");
+      drawMainText("短按 M 返回上一级", x, 172, 12);
+      drawMainText("不保存当前临时选择", x, 196, 12);
     }
 
     if (displaySettingsPopup == 1 || displaySettingsPopup == 2) {
