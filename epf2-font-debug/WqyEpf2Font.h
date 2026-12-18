@@ -17,9 +17,10 @@ public:
 private:
   static constexpr uint32_t HEADER_SIZE = 32;
   static constexpr uint32_t ENTRY_SIZE = 24;
-  static constexpr uint32_t GLYPH_COUNT = 6763;
+  static constexpr uint32_t BASE_GLYPH_COUNT = 6763;
+  static constexpr uint32_t MAX_GLYPH_COUNT = 6858;
   static constexpr uint8_t BLOCK_SIZE = 32;
-  static constexpr uint16_t MAX_BLOCKS = (GLYPH_COUNT + BLOCK_SIZE - 1) / BLOCK_SIZE;
+  static constexpr uint16_t MAX_BLOCKS = (MAX_GLYPH_COUNT + BLOCK_SIZE - 1) / BLOCK_SIZE;
 
   struct SparseEntry { uint32_t codepoint; uint16_t firstIndex; };
   struct GlyphEntry {
@@ -50,6 +51,7 @@ private:
   uint16_t _sparseCountBySize[SIZE_CACHE_COUNT] = {};
   bool _sparseValidBySize[SIZE_CACHE_COUNT] = {};
   uint16_t _sparseCount = 0;
+  uint16_t _glyphCount = BASE_GLYPH_COUNT;
   GlyphEntry _block[BLOCK_SIZE];
   uint16_t _cachedBlock = 0xFFFF;
   uint8_t _cachedCount = 0;

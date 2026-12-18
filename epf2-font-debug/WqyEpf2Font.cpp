@@ -71,7 +71,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   if (_file.size() < HEADER_SIZE || !_file.seek(0) || _file.read(magic, 5) != 5) {
     Serial.println("[WQY EPF2] header read failed"); _file.close(); return false;
   }
-  uint32_t count = GLYPH_COUNT;
+  uint32_t count = BASE_GLYPH_COUNT;
   uint16_t entrySize = ENTRY_SIZE;
   if (memcmp(magic, "EPF2M", 5) == 0) {
     uint8_t mh[32];
@@ -96,11 +96,11 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
       const uint32_t off = le32(d + 4), len = le32(d + 8);
       const uint32_t glyphCount = le32(d + 12);
       if (fw != requestedSize || fh != requestedSize) continue;
-      if (glyphCount != GLYPH_COUNT || off < dirOffset + (uint32_t)sizeCount * 16 ||
+      if (glyphCount < BASE_GLYPH_COUNT || glyphCount > MAX_GLYPH_COUNT || off < dirOffset + (uint32_t)sizeCount * 16 ||
           len < 32 || off > _file.size() || len > _file.size() - off ||
           !_file.seek(off) || _file.read(eh, 32) != 32 ||
           memcmp(eh, "EPF2", 4) != 0 || le16(eh + 4) != 1 ||
-          le16(eh + 6) != 32 || le32(eh + 12) != GLYPH_COUNT ||
+          le16(eh + 6) != 32 || le32(eh + 12) != glyphCount ||
           le16(eh + 24) != ENTRY_SIZE || le16(eh + 26) != fw ||
           le16(eh + 28) != fh) {
         Serial.println("[WQY EPF2M] selected section invalid"); _file.close(); return false;
@@ -111,7 +111,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
       _fontWidth = fw; _fontHeight = fh; count = le32(eh + 12);
       entrySize = le16(eh + 24);
       if (_indexOffset != off + 32 ||
-          _dataOffset != _indexOffset + GLYPH_COUNT * ENTRY_SIZE ||
+          _dataOffset != _indexOffset + glyphCount * ENTRY_SIZE ||
           _dataOffset > _sectionEnd) {
         Serial.println("[WQY EPF2M] embedded offsets invalid"); _file.close(); return false;
       }
@@ -137,13 +137,15 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     Serial.println("[WQY EPF2] unknown magic"); _file.close(); return false;
   }
 
-  if (count != GLYPH_COUNT || entrySize != ENTRY_SIZE ||
+  if (count < BASE_GLYPH_COUNT || count > MAX_GLYPH_COUNT || entrySize != ENTRY_SIZE ||
       !_fontWidth || !_fontHeight || _fontWidth > 24 || _fontHeight > 24 ||
       _indexOffset < _fileBaseOffset ||
-      _dataOffset != _indexOffset + GLYPH_COUNT * ENTRY_SIZE ||
+      _dataOffset != _indexOffset + count * ENTRY_SIZE ||
       _dataOffset > _sectionEnd) {
     Serial.println("[WQY EPF2] unsupported/corrupt header"); _file.close(); return false;
   }
+
+  _glyphCount = (uint16_t)count;
 
   // Cache sparse index checkpoints independently for each font size.
   // A size switch still validates and selects its own EPF2M section, but avoids
@@ -160,9 +162,9 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     constexpr uint16_t ENTRIES_PER_READ = 16;
     uint8_t raw[ENTRY_SIZE * ENTRIES_PER_READ];
     uint16_t parsed = 0;
-    while (parsed < GLYPH_COUNT) {
+    while (parsed < _glyphCount) {
       const uint16_t batchCount = min((uint16_t)ENTRIES_PER_READ,
-                                      (uint16_t)(GLYPH_COUNT - parsed));
+                                      (uint16_t)(_glyphCount - parsed));
       const size_t batchBytes = (size_t)batchCount * ENTRY_SIZE;
       if (_file.read(raw, batchBytes) != batchBytes) {
         Serial.println("[WQY EPF2] truncated index"); _file.close(); return false;
@@ -185,7 +187,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   }
   _ready = true;
   Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, font=%ux%u, cache=%u slots\\n",
-                (unsigned)GLYPH_COUNT, (unsigned)_sparseCount,
+                (unsigned)_glyphCount, (unsigned)_sparseCount,
                 (unsigned)_fontWidth, (unsigned)_fontHeight, (unsigned)BITMAP_CACHE_SIZE);
   return true;
 }
@@ -200,7 +202,7 @@ bool WqyEpf2Font::loadBlock(uint16_t block) {
   if (block == _cachedBlock) return true;
   if (block >= _sparseCount) return false;
   const uint16_t first = _sparse[block].firstIndex;
-  const uint16_t count = min((uint16_t)BLOCK_SIZE, (uint16_t)(GLYPH_COUNT - first));
+  const uint16_t count = min((uint16_t)BLOCK_SIZE, (uint16_t)(_glyphCount - first));
   uint8_t raw[ENTRY_SIZE * BLOCK_SIZE];
   const size_t blockBytes = (size_t)count * ENTRY_SIZE;
   if (!_file.seek(_indexOffset + (uint32_t)first * ENTRY_SIZE) ||
@@ -209,7 +211,7 @@ bool WqyEpf2Font::loadBlock(uint16_t block) {
     const uint8_t *entry = raw + (size_t)i * ENTRY_SIZE;
     GlyphEntry &g = _block[i];
     g.codepoint = le32(entry);
-    g.offset = le32(entry + 4);
+    g.offset = _fileBaseOffset + le32(entry + 4);
     g.length = le32(entry + 8);
     g.width = le16(entry + 12);
     g.height = le16(entry + 14);
@@ -323,20 +325,14 @@ int WqyEpf2Font::measureUtf8(U8G2_FOR_ADAFRUIT_GFX &fallback, const char *text) 
   while (*p) {
     uint8_t bytes = 1;
     const int32_t cp = decodeUtf8(p, bytes);
-    if (cp >= 0 && cp < 0x80) {
-      char ascii[2] = { (char)*p, 0 };
-      const int glyphWidth = fallback.getUTF8Width(ascii);
-      width += glyphWidth > 0 ? glyphWidth : 8;
+    GlyphEntry glyph;
+    if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
+      width += glyph.advance;
     } else {
-      GlyphEntry glyph;
-      if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
-        width += glyph.advance;
-      } else {
-        char fallbackText[5] = { 0, 0, 0, 0, 0 };
-        for (uint8_t i = 0; i < bytes && i < 4; ++i) fallbackText[i] = (char)p[i];
-        const int fallbackWidth = fallback.getUTF8Width(fallbackText);
-        width += fallbackWidth > 0 ? fallbackWidth : 16;
-      }
+      char fallbackText[5] = { 0, 0, 0, 0, 0 };
+      for (uint8_t i = 0; i < bytes && i < 4; ++i) fallbackText[i] = (char)p[i];
+      const int fallbackWidth = fallback.getUTF8Width(fallbackText);
+      width += fallbackWidth > 0 ? fallbackWidth : ((cp >= 0 && cp < 0x80) ? 8 : 16);
     }
     p += bytes;
   }
@@ -351,28 +347,20 @@ int WqyEpf2Font::drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallba
   while (*p) {
     uint8_t bytes = 1;
     int32_t cp = decodeUtf8(p, bytes);
-    if (cp >= 0 && cp < 0x80) {
-      char ascii[2] = { (char)*p, 0 };
-      fallback.setCursor(cursor, baseline);
-      fallback.print(ascii);
-      const int16_t asciiWidth = fallback.getUTF8Width(ascii);
-      cursor += (asciiWidth > 0) ? asciiWidth : 8;
+    GlyphEntry glyph;
+    if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
+      if (!drawGlyph(display, glyph, cursor, baseline)) {
+        Serial.printf("[WQY EPF2] bitmap read failed U+%04lX\\n", (unsigned long)cp);
+        cursor += glyph.advance;
+      } else cursor += glyph.advance;
     } else {
-      GlyphEntry glyph;
-      if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
-        if (!drawGlyph(display, glyph, cursor, baseline)) {
-          Serial.printf("[WQY EPF2] bitmap read failed U+%04lX\n", (unsigned long)cp);
-          cursor += glyph.advance;
-        } else cursor += glyph.advance;
-      } else {
-        // WQY EPF2 字库只含6763个汉字；中文标点、拉丁扩展符号等交给原 U8g2 字体补齐。
-        char fallbackText[5] = { 0, 0, 0, 0, 0 };
-        for (uint8_t i = 0; i < bytes && i < 4; ++i) fallbackText[i] = (char)p[i];
-        fallback.setCursor(cursor, baseline);
-        fallback.print(fallbackText);
-        int16_t fallbackWidth = fallback.getUTF8Width(fallbackText);
-        cursor += (fallbackWidth > 0) ? fallbackWidth : 16;
-      }
+      // Printable ASCII and GB2312 Chinese use WQY EPF2; other Unicode falls back to U8g2.
+      char fallbackText[5] = { 0, 0, 0, 0, 0 };
+      for (uint8_t i = 0; i < bytes && i < 4; ++i) fallbackText[i] = (char)p[i];
+      fallback.setCursor(cursor, baseline);
+      fallback.print(fallbackText);
+      int16_t fallbackWidth = fallback.getUTF8Width(fallbackText);
+      cursor += (fallbackWidth > 0) ? fallbackWidth : ((cp >= 0 && cp < 0x80) ? 8 : 16);
     }
     p += bytes;
   }
