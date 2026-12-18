@@ -1891,8 +1891,7 @@ void displayDisplaySettings() {
       u8g2Fonts.setFont(FONT_TINY);
       String driver = relation ? String("驱动：") + relation->driverDisplayName : String("驱动：未知");
       driver = fitUiText(driver, w - rightX - 5, 12);
-      u8g2Fonts.setCursor(rightX, 81);
-      u8g2Fonts.print(driver);
+      drawMainText(driver.c_str(), rightX, 81, 12);
       drawMainText(partialAllowed ? "刷新能力：支持局刷" : "刷新能力：全刷", rightX, 99, 12);
     } else if (displaySettingsCategory == 3) {
       drawMainText("更换电子纸", rightX, 42, 14);
@@ -1911,10 +1910,8 @@ void displayDisplaySettings() {
       const int boxX = 6, boxY = 5, boxW = w - 12, boxH = h - 10;
       display.fillRect(boxX, boxY, boxW, boxH, GxEPD_WHITE);
       display.drawRect(boxX, boxY, boxW, boxH, GxEPD_BLACK);
-      u8g2Fonts.setFont(FONT_SMALL);
       const char* popupTitle = displaySettingsPopup == 1 ? "选择屏幕型号与驱动" : "选择刷新方式";
-      u8g2Fonts.setCursor((w - u8g2Fonts.getUTF8Width(popupTitle)) / 2, 20);
-      u8g2Fonts.print(popupTitle);
+      drawMainText(popupTitle, (w - measureMainText(popupTitle, 14)) / 2, 20, 14);
       display.drawFastHLine(boxX + 4, 25, boxW - 8, GxEPD_BLACK);
       u8g2Fonts.setFont(FONT_SMALL);
       if (displaySettingsPopup == 1) {
@@ -1953,8 +1950,8 @@ void displayDisplaySettings() {
           label = fitUiText(label, w - 28, 14);
           drawMainText(label.c_str(), boxX + 12, y, 14);
         }
-        u8g2Fonts.setCursor(boxX + 10, h - 12);
-        u8g2Fonts.print(partialAllowed ? "UP/DOWN选择  MODE确认" : "此屏幕组合不支持局刷");
+        const char* popupHint = partialAllowed ? "UP/DOWN选择  MODE确认" : "此屏幕组合不支持局刷";
+        drawMainText(popupHint, boxX + 10, h - 12, 12);
       }
     }
 
