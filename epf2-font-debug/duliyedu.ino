@@ -1504,7 +1504,7 @@ void displayFileList() {
         titleStr = currentPath.substring(lastSlash + 1);
       }
     }
-    titleStr = safeTruncate(titleStr, 150);
+    titleStr = safeTruncate(titleStr, portrait ? (w - 12) : 150);
     drawMainText(titleStr.c_str(), 6, 15);
 
     u8g2Fonts.setFont(FONT_TINY);
@@ -2322,6 +2322,7 @@ void displayChapterList() {
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     String chapterHeader = asyncScanRunning ? ("目录  扫描中 " + String(chapterTotal) + "章") : "目录";
+    chapterHeader = safeTruncate(chapterHeader, w - 20);
     drawMainText(chapterHeader.c_str(), 10, headerH);
 
     if (chapterTotal == 0) {
@@ -2405,30 +2406,45 @@ void displayKeyTest() {
     for (uint8_t i = 0; i < 3; ++i) raw[i] = keyEdgeCountByKey[i];
     portEXIT_CRITICAL(&keyEventMux);
 
-    // Each key uses two compact 12px rows with non-overlapping baselines.
-    for (uint8_t i = 0; i < 3; ++i) {
-      const int y = 33 + i * 23;
-      String first = String(names[i]) + " 原始:" + String(raw[i]) +
-        " 稳定:" + String(keyStableDownCount[i]) + "/" + String(keyStableUpCount[i]) +
-        " 抖动:" + String(keyBounceCount[i]);
-      String second = String("触发:") + String(keyTestPressCount[i]) +
-        " 连发:" + String(keyTestRepeatCount[i]) +
-        " GPIO:" + String(digitalRead(pins[i]));
-      u8g2Fonts.setCursor(6, y);
-      u8g2Fonts.print(first);
-      u8g2Fonts.setCursor(6, y + 11);
-      u8g2Fonts.print(second);
-      if (i < 2) display.drawFastHLine(6, y + 14, w - 12, GxEPD_BLACK);
+    if (isPortraitLayout()) {
+      // 竖屏诊断信息拆成三张纵向信息行，避免横向长串超出128px。
+      for (uint8_t i = 0; i < 3; ++i) {
+        const int y = 42 + i * 52;
+        u8g2Fonts.setCursor(6, y);
+        u8g2Fonts.print(String(names[i]) + " GPIO:" + String(digitalRead(pins[i])) +
+                        " 原始:" + String(raw[i]));
+        u8g2Fonts.setCursor(6, y + 14);
+        u8g2Fonts.print("稳定:" + String(keyStableDownCount[i]) + "/" +
+                        String(keyStableUpCount[i]) + " 抖动:" + String(keyBounceCount[i]));
+        u8g2Fonts.setCursor(6, y + 28);
+        u8g2Fonts.print("触发:" + String(keyTestPressCount[i]) +
+                        " 连发:" + String(keyTestRepeatCount[i]));
+        if (i < 2) display.drawFastHLine(6, y + 34, w - 12, GxEPD_BLACK);
+      }
+      String last = keyTestLastKey <= 2
+        ? String("最近:") + names[keyTestLastKey] + (keyTestLastLong ? " 长按 " : " 短按 ") +
+          String(keyTestLastHeldMs) + "ms" : String("最近:暂无");
+      u8g2Fonts.setCursor(6, h - 21); u8g2Fonts.print(fitUiText(last, w - 12));
+      u8g2Fonts.setCursor(6, h - 7); u8g2Fonts.print("串口115200；M长按退出");
+    } else {
+      // 横屏保留原来的紧凑诊断表格。
+      for (uint8_t i = 0; i < 3; ++i) {
+        const int y = 33 + i * 23;
+        String first = String(names[i]) + " 原始:" + String(raw[i]) +
+          " 稳定:" + String(keyStableDownCount[i]) + "/" + String(keyStableUpCount[i]) +
+          " 抖动:" + String(keyBounceCount[i]);
+        String second = String("触发:") + String(keyTestPressCount[i]) +
+          " 连发:" + String(keyTestRepeatCount[i]) + " GPIO:" + String(digitalRead(pins[i]));
+        u8g2Fonts.setCursor(6, y); u8g2Fonts.print(first);
+        u8g2Fonts.setCursor(6, y + 11); u8g2Fonts.print(second);
+        if (i < 2) display.drawFastHLine(6, y + 14, w - 12, GxEPD_BLACK);
+      }
+      String last = keyTestLastKey <= 2
+        ? String("最近:") + names[keyTestLastKey] + (keyTestLastLong ? " 长按 " : " 短按 ") +
+          String(keyTestLastHeldMs) + "ms" : String("最近:暂无");
+      u8g2Fonts.setCursor(6, h - 21); u8g2Fonts.print(last);
+      u8g2Fonts.setCursor(6, h - 7); u8g2Fonts.print("串口115200波特；M长按退出");
     }
-
-    String last = keyTestLastKey <= 2
-      ? String("最近:") + names[keyTestLastKey] + (keyTestLastLong ? " 长按 " : " 短按 ") +
-        String(keyTestLastHeldMs) + "ms"
-      : String("最近:暂无");
-    u8g2Fonts.setCursor(6, h - 21);
-    u8g2Fonts.print(last);
-    u8g2Fonts.setCursor(6, h - 7);
-    u8g2Fonts.print("串口115200波特；M长按退出");
   } while (display.nextPage());
   endDisplayRefresh();
 }
