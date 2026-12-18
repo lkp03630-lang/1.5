@@ -2369,8 +2369,15 @@ void displayReaderMenu() {
       u8g2Fonts.setCursor(8, h - 18);
       u8g2Fonts.print(readingMenuMessage);
     }
-    u8g2Fonts.setCursor(8, h - 3);
-    u8g2Fonts.print("UP/DOWN选择 M短按确认 M长按返回");
+    if (isPortraitLayout()) {
+      u8g2Fonts.setCursor(8, h - 17);
+      u8g2Fonts.print("UP/DOWN选择 M短按确认");
+      u8g2Fonts.setCursor(8, h - 3);
+      u8g2Fonts.print("M长按返回");
+    } else {
+      u8g2Fonts.setCursor(8, h - 3);
+      u8g2Fonts.print("UP/DOWN选择 M短按确认 M长按返回");
+    }
   } while (display.nextPage());
   endDisplayRefresh();
 }
