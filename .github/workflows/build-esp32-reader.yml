@@ -45,6 +45,7 @@ jobs:
           cp epf2-font-debug/duliyedu.ino /tmp/arduino-build/duliyedu/
           cp epf2-font-debug/*.h /tmp/arduino-build/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-build/duliyedu/
+          printf '#define FIRMWARE_BUILD "%s"\n' "$GITHUB_RUN_NUMBER" > /tmp/arduino-build/duliyedu/BuildInfo.h
 
       - name: Compile for ESP32-C3 Dev Module (UART0 / CH340)
         run: |
@@ -57,6 +58,7 @@ jobs:
           cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.h /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-source/duliyedu/
+          printf '#define FIRMWARE_BUILD "%s"\n' "$GITHUB_RUN_NUMBER" > /tmp/arduino-source/duliyedu/BuildInfo.h
           printf '%s\n' \
             'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
             '' \
