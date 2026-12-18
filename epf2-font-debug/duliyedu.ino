@@ -44,23 +44,10 @@ U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences prefs;
 int partialRefreshCount = 0;
 
-// GPIO8 is the DevKitM-1 addressable RGB LED. Keep the pulse on a
-// dedicated task so the main loop and key-event processing are never blocked.
-static TaskHandle_t workLedPulseTaskHandle = nullptr;
-static void workLedPulseTask(void *parameter) {
-  (void)parameter;
-  for (;;) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    rgbLedWrite(8, 18, 0, 0);
-    vTaskDelay(pdMS_TO_TICKS(55));
-    rgbLedWrite(8, 0, 0, 0);
-    // Coalesce refresh notifications received during this pulse.
-    (void)ulTaskNotifyTake(pdTRUE, 0);
-  }
-}
-static void pulseWorkLed() {
-  if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
-}
+// GPIO8 drives the DevKitM-1 addressable RGB work indicator.
+// Keep it lit for the complete display operation, then send an explicit OFF frame.
+// This matches the original busy-indicator behavior and avoids a background task
+// leaving a queued pulse active after the display has finished refreshing.
 
 // USB CDC diagnostic heartbeat: runs independently of setup()/loop() progress.
 static volatile uint8_t usbDiagSetupStage = 0;
@@ -839,8 +826,7 @@ void enterSleep() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
 
-  // Stop the pulse task before sending the final OFF frame for deep sleep.
-  if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
+  // Force the addressable work indicator OFF before deep sleep.
   rgbLedWrite(8, 0, 0, 0);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
@@ -3161,7 +3147,9 @@ void handleDownKey() {
 void updateDisplay() {
   if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
-    pulseWorkLed();
+    // The indicator stays on for the entire synchronous e-paper update,
+    // including the panel BUSY interval, and is switched off immediately after.
+    rgbLedWrite(8, 20, 0, 0);
     switch (currentMode) {
       case FILE_LIST:
         if (keyTestMode) displayKeyTest();
@@ -3174,13 +3162,14 @@ void updateDisplay() {
         else displayReaderContent();
         break;
     }
+    rgbLedWrite(8, 0, 0, 0);
     needRefresh = false;
   }
 }
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("[FIRMWARE] duliyedu Build203");
+  Serial.println("[FIRMWARE] duliyedu Build204");
   // UART0 (CDCOnBoot=Disabled): route diagnostics through the onboard CH340/CP2102 bridge.
   const uint32_t serialWaitStart = millis();
   while (!Serial && (uint32_t)(millis() - serialWaitStart) < 1800) delay(10);
@@ -3193,15 +3182,8 @@ void setup() {
       usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, nullptr);
   Serial.printf("[USB-DIAG] heartbeat task %s\\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
 
-  // Clear any retained WS2812 color and start the non-blocking activity pulse task.
+  // Clear any retained WS2812 color before normal operation.
   rgbLedWrite(8, 0, 0, 0);
-  const BaseType_t ledTaskCreated = xTaskCreate(
-      workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
-      &workLedPulseTaskHandle);
-  if (ledTaskCreated != pdPASS) {
-    workLedPulseTaskHandle = nullptr;
-    Serial.println("[LED] pulse task creation failed; indicator stays off");
-  }
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
