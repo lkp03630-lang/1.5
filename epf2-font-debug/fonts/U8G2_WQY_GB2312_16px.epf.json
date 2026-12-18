@@ -1,0 +1,12 @@
+{
+  "format": "EPF2 v1",
+  "glyphs": 6763,
+  "bytes": 375190,
+  "font_px": [
+    16,
+    16
+  ],
+  "first_codepoint": "U+4E00",
+  "last_codepoint": "U+9FA0",
+  "sha256": "4e544b59f03f41e91085869a08d7e53c0f8e8932fea9010e9b39ce44d558b409"
+}
