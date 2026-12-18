@@ -1,0 +1,25 @@
+name: Inspect WQY native font sizes
+on:
+  push:
+    paths:
+      - "epf2-font-debug/tools/inspect_wqy_archive.py"
+      - ".github/workflows/inspect-wqy-native-sizes.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inventory bundled WQY source archive
+        run: python epf2-font-debug/tools/inspect_wqy_archive.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WQY-Native-Font-Inventory
+          path: wqy-native-font-inventory.json
+          if-no-files-found: error
+          retention-days: 30
