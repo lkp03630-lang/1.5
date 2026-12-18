@@ -20,5 +20,12 @@ with zipfile.ZipFile(archive) as z:
                 info["size_markers"] = sizes[:30]
                 info["sha256"] = hashlib.sha256(data).hexdigest()
             items.append(info)
-out.write_text(json.dumps({"archive": str(archive), "files": len(items), "resources": items}, ensure_ascii=False, indent=2)+"\\n", encoding="utf-8")
+extract_dir = pathlib.Path("wqy_bdf_sources")
+extract_dir.mkdir(exist_ok=True)
+with zipfile.ZipFile(archive) as z:
+    for i in z.infolist():
+        if not i.is_dir() and i.filename.lower().endswith(".bdf"):
+            target = extract_dir / pathlib.PurePosixPath(i.filename).name
+            target.write_bytes(z.read(i))
+out.write_text(json.dumps({"archive": str(archive), "files": len(items), "resources": items, "extracted_bdf": sorted(p.name for p in extract_dir.glob("*.bdf"))}, ensure_ascii=False, indent=2)+"\\n", encoding="utf-8")
 print(json.dumps({"files": len(items), "candidates": items[:80]}, ensure_ascii=False))
