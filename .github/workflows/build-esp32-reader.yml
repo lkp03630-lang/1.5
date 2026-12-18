@@ -111,8 +111,7 @@ jobs:
             '' \
             '本包包含编译所需主程序、头文件、源文件及 SD 卡 WQY 多字号 EPF2 字体。' \
             '将 fonts 文件夹复制到 SD 卡根目录即可使用。' \
-            '不含字体源 ZIP、历史 BIN 和构建缓存。' \\
-            'EPF2 字体不是编译依赖；运行时按项目说明放入 SD 卡 /fonts/ 目录。' \
+            '不含字体源 ZIP、历史 BIN 和构建缓存。' \
             > /tmp/arduino-source/duliyedu/编译说明.txt
           cd /tmp/arduino-source
           zip -r /tmp/ESP32C3-Reader-ArduinoIDE-Source-Build-${GITHUB_RUN_NUMBER}.zip duliyedu
