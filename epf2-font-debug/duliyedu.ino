@@ -3,6 +3,8 @@
 #include <SD.h>
 #include <Preferences.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
 #include <GxEPD2_BW.h>
 #include "DisplayConfig.h"
 #include "DisplayAdapter.h"
@@ -377,6 +379,9 @@ static uint32_t wifiModeTapAt = 0;
 static const uint32_t WIFI_MODE_DOUBLE_TAP_MS = 800;
 static String wifiSsid, wifiPassword;
 static bool wifiNtpConfigured = false;
+static bool wifiTimezoneLookupAttempted = false;
+static String wifiIanaTimezone = "UTC";
+static String wifiPosixTimezone = "UTC0";
 static bool wifiTimeSyncReported = false;
 static uint32_t wifiLastTimeCheck = 0;
 static uint32_t wifiGotIpMillis = 0;
@@ -3942,6 +3947,7 @@ static void onReaderWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
                   WiFi.localIP().toString().c_str(),
                   WiFi.gatewayIP().toString().c_str(), WiFi.RSSI());
     wifiNtpConfigured = false;
+    wifiTimezoneLookupAttempted = false;
     wifiTimeSyncReported = false;
     wifiConnectionTimeReported = false;
     wifiLastTimeCheck = 0;
@@ -3960,17 +3966,71 @@ static void startWifiConnection() {
   }
   WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(false);
   WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
-  wifiLastAttempt = millis(); wifiNtpConfigured = false; wifiTimeSyncReported = false;
+  wifiLastAttempt = millis(); wifiNtpConfigured = false; wifiTimezoneLookupAttempted = false; wifiTimeSyncReported = false;
   wifiConnectionTimeReported = false; wifiGotIpMillis = 0;
   Serial.printf("[WIFI] connecting ssid=%s\\n", wifiSsid.c_str());
 }
+static String posixTimezoneForIana(const String &iana) {
+  if (iana == "Europe/Paris" || iana == "Europe/Berlin" || iana == "Europe/Rome" ||
+      iana == "Europe/Madrid" || iana == "Europe/Amsterdam" || iana == "Europe/Brussels")
+    return "CET-1CEST,M3.5.0,M10.5.0/3";
+  if (iana == "Europe/London") return "GMT0BST,M3.5.0/1,M10.5.0";
+  if (iana == "Asia/Shanghai" || iana == "Asia/Hong_Kong" || iana == "Asia/Singapore")
+    return "CST-8";
+  if (iana == "Asia/Tokyo" || iana == "Asia/Seoul") return "JST-9";
+  if (iana == "Asia/Kolkata") return "IST-5:30";
+  if (iana == "America/New_York") return "EST5EDT,M3.2.0,M11.1.0";
+  if (iana == "America/Chicago") return "CST6CDT,M3.2.0,M11.1.0";
+  if (iana == "America/Denver") return "MST7MDT,M3.2.0,M11.1.0";
+  if (iana == "America/Los_Angeles") return "PST8PDT,M3.2.0,M11.1.0";
+  if (iana == "Australia/Sydney") return "AEST-10AEDT,M10.1.0,M4.1.0/3";
+  if (iana == "Pacific/Auckland") return "NZST-12NZDT,M9.5.0,M4.1.0/3";
+  if (iana == "UTC" || iana == "Etc/UTC") return "UTC0";
+  return "";
+}
+
+static void detectNetworkTimezone() {
+  if (wifiTimezoneLookupAttempted || WiFi.status() != WL_CONNECTED) return;
+  wifiTimezoneLookupAttempted = true;
+  WiFiClientSecure client;
+  client.setInsecure(); // HTTPS endpoint; certificate validation is unavailable in this firmware.
+  HTTPClient http;
+  http.setConnectTimeout(3500);
+  http.setTimeout(3500);
+  if (!http.begin(client, "https://ipapi.co/timezone/")) {
+    Serial.println("[TZ] timezone lookup could not start; using saved timezone");
+    return;
+  }
+  const int code = http.GET();
+  if (code == HTTP_CODE_OK) {
+    String detected = http.getString();
+    detected.trim();
+    const String posix = posixTimezoneForIana(detected);
+    if (posix.length()) {
+      wifiIanaTimezone = detected;
+      wifiPosixTimezone = posix;
+      Preferences clockPrefs; clockPrefs.begin("readerclock", false);
+      clockPrefs.putString("iana", wifiIanaTimezone);
+      clockPrefs.putString("posix", wifiPosixTimezone);
+      clockPrefs.end();
+      Serial.printf("[TZ] detected region timezone=%s\\n", wifiIanaTimezone.c_str());
+    } else {
+      Serial.printf("[TZ] unsupported timezone=%s; retaining saved timezone\\n", detected.c_str());
+    }
+  } else {
+    Serial.printf("[TZ] lookup failed HTTP=%d; retaining saved timezone\\n", code);
+  }
+  http.end();
+}
+
 static void serviceWifiAndClock() {
   if (WiFi.status() == WL_CONNECTED) {
+    if (!wifiTimezoneLookupAttempted) detectNetworkTimezone();
     if (!wifiNtpConfigured) {
-      configTzTime("CST-8", "pool.ntp.org", "time.google.com"); // China Standard Time (UTC+8, no DST)
+      configTzTime(wifiPosixTimezone.c_str(), "pool.ntp.org", "time.google.com");
       wifiNtpConfigured = true;
-      Serial.printf("[WIFI] connected ip=%s; Paris timezone and NTP configured\\n",
-                    WiFi.localIP().toString().c_str());
+      Serial.printf("[WIFI] connected ip=%s; timezone=%s and NTP configured\\n",
+                    WiFi.localIP().toString().c_str(), wifiIanaTimezone.c_str());
       needRefresh = true;
     }
     if (!wifiTimeSyncReported &&
@@ -3982,7 +4042,7 @@ static void serviceWifiAndClock() {
         localtime_r(&now, &localInfo);
         char stamp[24];
         strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &localInfo);
-        Serial.printf("[NTP] current network time Asia/Shanghai: %s\\n", stamp);
+        Serial.printf("[NTP] current network time %s: %s\\n", wifiIanaTimezone.c_str(), stamp);
         wifiTimeSyncReported = true;
         if (!wifiConnectionTimeReported && wifiGotIpMillis != 0) {
           const time_t connectedAt = now - (time_t)((uint32_t)(millis() - wifiGotIpMillis) / 1000UL);
@@ -3990,7 +4050,7 @@ static void serviceWifiAndClock() {
           localtime_r(&connectedAt, &connectedInfo);
           char connectedStamp[24];
           strftime(connectedStamp, sizeof(connectedStamp), "%Y-%m-%d %H:%M:%S", &connectedInfo);
-          Serial.printf("[WIFI] actual IP connection time Asia/Shanghai: %s\\n", connectedStamp);
+          Serial.printf("[WIFI] actual IP connection time %s: %s\\n", wifiIanaTimezone.c_str(), connectedStamp);
           wifiConnectionTimeReported = true;
         }
         needRefresh = true;
@@ -4133,6 +4193,11 @@ void setup() {
     migrateWifi.putString("ssid", wifiSsid); migrateWifi.end();
     Serial.println("[WIFI CFG] migrated default SSID typo B->C; password retained");
   }
+  Preferences clockPrefs; clockPrefs.begin("readerclock", true);
+  wifiIanaTimezone = clockPrefs.getString("iana", "UTC");
+  wifiPosixTimezone = clockPrefs.getString("posix", "UTC0");
+  clockPrefs.end();
+  Serial.printf("[TZ] saved timezone fallback=%s\\n", wifiIanaTimezone.c_str());
   WiFi.onEvent(onReaderWiFiEvent);
   Serial.println("[WIFI] event diagnostics registered");
   startWifiConnection();
