@@ -1116,8 +1116,11 @@ void enterSleep() {
   wakeCfg |= gpio_wakeup_enable((gpio_num_t)KEY_DOWN, GPIO_INTR_LOW_LEVEL);
   if (wakeCfg == ESP_OK) wakeCfg = esp_sleep_enable_gpio_wakeup();
   if (wakeCfg != ESP_OK) {
-    Serial.printf("[SLEEP] GPIO wake configuration failed: %d; abort sleep\\n", (int)wakeCfg);
+    Serial.printf("[SLEEP] GPIO wake configuration failed: %d; abort light sleep\\n", (int)wakeCfg);
     isSleeping = false;
+    isLowPower = false;
+    setCpuFrequencyMhz(160);
+    lastActivityTime = millis();  // Start the home deep-sleep countdown only after this failed attempt.
     REQUEST_FULL_REFRESH();
     return;
   }
