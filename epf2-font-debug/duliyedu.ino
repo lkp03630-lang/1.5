@@ -1228,12 +1228,14 @@ void enterDeepSleep() {
   // Stop the pulse worker first so it cannot rewrite GPIO8 during shutdown.
   if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
   rgbLedWrite(8, 0, 0, 0);
+  // WS2812 data idles LOW after the all-black frame; do not hold its data
+  // line HIGH throughout deep sleep.
   pinMode(8, OUTPUT);
-  digitalWrite(8, HIGH);
+  digitalWrite(8, LOW);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
   delay(2);
-  Serial.println("[LED] deep-sleep shutdown: pulse task suspended; GPIO8=HIGH; GPIO9=HIGH");
+  Serial.println("[LED] deep-sleep shutdown: pulse task suspended; RGB black frame sent; GPIO8=LOW; GPIO9=HIGH");
 
   if (asyncScanRunning) stopAsyncScan();
   if (txtFile) txtFile.close();
