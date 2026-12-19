@@ -56,6 +56,8 @@ def check_sources(root):
     h=(root/"WqyEpf2Font.h").read_text(encoding="utf-8")
     c=(root/"WqyEpf2Font.cpp").read_text(encoding="utf-8")
     for t in ["MAX_GLYPH_COUNT = 6858","BITMAP_CACHE_SIZE = 512","fontSize"]:
+    for t in ["bool _legacyFixedSize = false;", "available=", "legacy %ux%u font retained", "_ready && _legacyFixedSize"]:
+        if t not in h + c: die(f"legacy EPF2 graceful fallback contract missing: {t}")
         if t not in h: die(f"header contract missing: {t}")
     for t in ['memcmp(magic, "E2MF", 4)',"le16(mh + 6) != 16",
               "_fileBaseOffset + le32(entry + 4)","entry.fontSize == _selectedSize"]:
