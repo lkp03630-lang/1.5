@@ -55,7 +55,9 @@ def check_sources(root):
             if t not in s: die(f"{fn}: required API/definition missing: {t}")
     h=(root/"WqyEpf2Font.h").read_text(encoding="utf-8")
     c=(root/"WqyEpf2Font.cpp").read_text(encoding="utf-8")
-    for t in ["MAX_GLYPH_COUNT = 6858","BITMAP_CACHE_SIZE = 512","fontSize", "bool _legacyFixedSize = false;"]:
+    for t in ["MAX_GLYPH_COUNT = 6858","BITMAP_CACHE_SIZE = 512","fontSize", "bool _legacyFixedSize = false;",
+              "_blockBySize[SIZE_CACHE_COUNT][BLOCK_SIZE]", "_cachedBlockBySize[SIZE_CACHE_COUNT]",
+              "_timingGlyphLookupUs", "TimingStats timingStats() const;"]:
         if t not in h: die(f"header/runtime contract missing: {t}")
     for t in ["available=", "legacy %ux%u font retained", "_ready && _legacyFixedSize"]:
         if t not in c: die(f"legacy EPF2 graceful fallback contract missing: {t}")
@@ -144,6 +146,9 @@ def check_reader_runtime_contracts(root):
         die("reader font size must invalidate chapter layout cache")
     if "pageNextPageElapsedMs" not in ino or "[READER TIMING]" not in ino:
         die("reader render/epaper refresh timing diagnostics missing")
+    for token in ["pageBookReadUs", "pageWrapUs", "pageTextDrawUs", "[READER DETAIL]",
+                  "fontTiming.glyphLookupUs", "fontTiming.pixelDrawUs", "wqyEpf2.resetTimingStats()"]:
+        if token not in ino: die(f"reader render segment timing missing: {token}")
     if "char piece[5] = {0, 0, 0, 0, 0};" not in ino:
         die("reader UTF-8 wrap path must avoid per-character String allocations")
     loop_start = ino.index("void loop() {")
