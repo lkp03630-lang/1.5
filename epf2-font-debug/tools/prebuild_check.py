@@ -214,6 +214,8 @@ def check_reader_runtime_contracts(root):
     ]
     if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
         die("deep sleep must stop the RGB pulse task and force both board LED control pins to OFF state")
+    if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
+        die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
     if "(1ULL << KEY_UP)" in deep_sleep_fn:
         die("GPIO12 UP must not be configured as an ESP32-C3 deep-sleep wake source")
     if "if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen())" not in ino or "if (isMainHomeScreen() && idleMs >= TIMEOUT_DEEP_SLEEP)" not in ino:
