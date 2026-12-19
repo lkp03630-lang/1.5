@@ -332,6 +332,19 @@ int WqyEpf2Font::measureUtf8(U8G2_FOR_ADAFRUIT_GFX &fallback, const char *text) 
   while (*p) {
     uint8_t bytes = 1;
     const int32_t cp = decodeUtf8(p, bytes);
+    // WQY GB2312 CJK glyphs and full-width punctuation use a fixed em advance.
+    // Avoid a random SD index-block lookup for every Chinese character while
+    // measuring wrapped lines during background book indexing.
+    const bool fullWidth =
+      (cp >= 0x3000 && cp <= 0x303F) ||
+      (cp >= 0x3400 && cp <= 0x9FFF) ||
+      (cp >= 0xF900 && cp <= 0xFAFF) ||
+      (cp >= 0xFF01 && cp <= 0xFF60);
+    if (cp >= 0 && fullWidth) {
+      width += _fontWidth;
+      p += bytes;
+      continue;
+    }
     GlyphEntry glyph;
     if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
       width += glyph.advance;
