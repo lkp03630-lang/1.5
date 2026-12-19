@@ -3962,9 +3962,15 @@ void loop() {
   }
 
   handleKeys();
+  serviceWifiAndClock();
   // Index a bounded chunk before a synchronous e-paper refresh. This keeps
   // chapter indexing progressing even when navigation repeatedly requests redraws.
   if (asyncScanRunning) scanBookBatch();
+  static uint32_t lastClockRefresh = 0;
+  if ((uint32_t)(millis() - lastClockRefresh) >= 60000) {
+    lastClockRefresh = millis();
+    if (currentMode == FILE_LIST && currentPath == "/") needRefresh = true;
+  }
   updateDisplay();
 
   if (asyncScanRunning) yield();
