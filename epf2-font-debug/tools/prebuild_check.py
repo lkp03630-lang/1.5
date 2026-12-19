@@ -93,6 +93,8 @@ def check_reader_runtime_contracts(root):
         die("chapter cache header must end with a real newline escape (cache v8)")
     if "readStringUntil('\\n')" not in ino:
         die("chapter cache reader newline delimiter missing")
+    if 'sscanf(header.c_str(), "# v8 ' not in ino:
+        die("chapter cache v8 writer/parser version mismatch")
     print("[PRECHECK] chapter cache v8 header/read delimiter contract passed")
     print("[PRECHECK] work-light pulse and book-open safety contracts passed")
 
