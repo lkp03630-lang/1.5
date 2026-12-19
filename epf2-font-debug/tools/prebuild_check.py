@@ -123,6 +123,14 @@ def check_reader_runtime_contracts(root):
         die("chapter scan batch budget was not increased")
     if "return READER_LINES_PER_PAGE;" not in ino or "READER_BODY_CHARS : 0UL, 4UL" not in ino:
         die("seven-row landscape layout/cache-signature contract missing")
+    if 'header == "EPAPER_COMPAT_V2"' not in ino or "pairCaps.blackWhiteDifferential" not in ino:
+        die("pair-specific color-panel monochrome partial-refresh schema missing")
+    if "EPAPER_COMPAT_V1" not in ino or "schemaV2 ? 10 : 5" not in ino:
+        die("legacy full-only compatibility schema migration missing")
+    if "const EpaperPairCapabilities& capabilities" not in (root/"DisplayAdapter.cpp").read_text(encoding="utf-8"):
+        die("external panel registry must accept explicit pair capabilities")
+    if "Open-book silhouette" not in ino or "Solid, recognizable folder tab" not in ino:
+        die("refined bookshelf book/folder icon contract missing")
     if "pageNextPageElapsedMs" not in ino or "[READER TIMING]" not in ino:
         die("reader render/epaper refresh timing diagnostics missing")
     if "char piece[5] = {0, 0, 0, 0, 0};" not in ino:
