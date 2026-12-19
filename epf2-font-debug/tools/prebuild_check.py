@@ -172,14 +172,26 @@ def check_reader_runtime_contracts(root):
         if token not in ino: die(f"Wi-Fi disconnect/IP/NTP diagnostics missing: {token}")
 
     for token in ["READER_ICON_WIFI", "return READER_ICON_WIFI",
-                  "rowY = 62 + i * 40", "const int cellW = (w - 14) / 2",
-                  "readerPageFirstSentence", 'currentFileName + "#" + String(currentPage) + "|" + title',
-                  "savedBookmarkTitle", "bookmarkTitleLine.c_str()",
+                  "rowY = 62 + i * 40", "rowY = 48 + row * 29",
+                  "const int cellW = (w - 14) / 2", '"返回首页"',
+                  "readerPageFirstSentence", "readerPageFirstSentenceComplete",
+                  'currentFileName + "#" + String(currentPage) + "|" + title',
+                  "bookmarkPageNumber(value) >= 0", "savedBookmarkTitle", "bookmarkTitleLine.c_str()",
                   "esp_light_sleep_start()", "GPIO_INTR_LOW_LEVEL", "gpio_wakeup_enable",
-                  "wqyEpf2.end()", "initSDCard();"]:
-        if token not in ino: die(f"Wi-Fi icon/menu/bookmark/wake recovery contract missing: {token}")
-    if "esp_deep_sleep_enable_gpio_wakeup" in ino:
-        die("ESP32-C3 deep sleep cannot use the GPIO12 UP key as a wake source")
+                  "wqyEpf2.end()", "initSDCard();", "esp_deep_sleep_enable_gpio_wakeup",
+                  "esp_deep_sleep_start()", "ESP_GPIO_WAKEUP_GPIO_LOW",
+                  "TIMEOUT_RETURN_MENU 300000", "TIMEOUT_DEEP_SLEEP 300000",
+                  "isMainHomeScreen()", "enterDeepSleep()"]:
+        if token not in ino: die(f"Wi-Fi icon/menu/bookmark/two-stage sleep contract missing: {token}")
+    deep_sleep_fn = ino[ino.index("void enterDeepSleep() {"):ino.index("// ==================== 统一章节索引", ino.index("void enterDeepSleep() {"))]
+    if "(1ULL << KEY_MODE) | (1ULL << KEY_DOWN)" not in deep_sleep_fn:
+        die("deep sleep wake sources must be MODE GPIO1 and DOWN GPIO0")
+    if "(1ULL << KEY_UP)" in deep_sleep_fn:
+        die("GPIO12 UP must not be configured as an ESP32-C3 deep-sleep wake source")
+    if "if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen())" not in ino or "if (isMainHomeScreen() && idleMs >= TIMEOUT_DEEP_SLEEP)" not in ino:
+        die("idle flow must return non-home screens to home after 5 min, then deep-sleep after 5 min at home")
+    if "readerPageFirstSentenceComplete = false;" not in ino or "readerPageFirstSentenceComplete = true;" not in ino:
+        die("bookmark title capture must stop at the first sentence")
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
         if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
     if "(uint32_t)readerFontSize, (uint32_t)READER_LINE_HEIGHT" not in ino:
