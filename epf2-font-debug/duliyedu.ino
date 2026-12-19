@@ -1232,10 +1232,6 @@ void enterDeepSleep() {
   isSleeping = true;
   Serial.printf("[SLEEP] entering DEEP sleep; wake=MODE(GPIO%d)|DOWN(GPIO%d); UP(GPIO%d) is not a deep-wake source\n",
                 KEY_MODE, KEY_DOWN, KEY_UP);
-  displayDeepSleepNotice();
-  display.powerOff();
-  delay(50);
-
   // Ask the RGB worker to finish its current 55 ms pulse and transmit the
   // black frame itself. This avoids suspending it while the red frame is active.
   workLedShutdownRequested = true;
@@ -1256,6 +1252,11 @@ void enterDeepSleep() {
   digitalWrite(9, HIGH);
   Serial.printf("[LED] deep-sleep RGB shutdown: worker_ack=%u; black frame resent; GPIO9=HIGH\\n",
                 workLedShutdownComplete ? 1 : 0);
+
+  displayDeepSleepNotice();
+  display.powerOff();
+  delay(50);
+
 
   if (asyncScanRunning) stopAsyncScan();
   if (txtFile) txtFile.close();
