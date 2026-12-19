@@ -1566,6 +1566,7 @@ void displayFileList() {
   const int maxDisplay = cols * rows;
 
   beginDisplayRefresh();
+  wqyEpf2.resetTimingStats();
   display.firstPage();
   do {
     display.fillScreen(GxEPD_WHITE);
@@ -2154,6 +2155,7 @@ void displayReaderContent() {
   uint32_t pageReadLines = 0;
   uint32_t pageDrawElapsedMs = 0;
   uint32_t pageNextPageElapsedMs = 0;
+  uint32_t pageBookReadUs = 0, pageWrapUs = 0, pageTextDrawUs = 0;
   int jumpPos = -1;
   bool isBodyFromJump = false;
   bool isBodyFromChapterIndex = false;
@@ -2232,7 +2234,9 @@ void displayReaderContent() {
       }
 
       String rawLine;
+      const uint32_t bookReadStarted = micros();
       readBoundedBookLine(txtFile, rawLine);
+      pageBookReadUs += (uint32_t)(micros() - bookReadStarted);
       pageReadLines++;
       pageReadBytes += rawLine.length();
       rawLine.replace("\r", "");
@@ -2256,11 +2260,16 @@ void displayReaderContent() {
       int offset = 0, end = 0, next = 0;
       const int len = rawLine.length();
       while (offset < len) {
-        if (!nextWrappedRange(rawLine, offset, maxWidth, legacyCharWrap, maxChars, end, next)) break;
+        const uint32_t wrapStarted = micros();
+        const bool wrapped = nextWrappedRange(rawLine, offset, maxWidth, legacyCharWrap, maxChars, end, next);
+        pageWrapUs += (uint32_t)(micros() - wrapStarted);
+        if (!wrapped) break;
         String sub = rawLine.substring(offset, end);
         globalScreenLine++;
         if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
+          const uint32_t textDrawStarted = micros();
           drawMainText(sub.c_str(), leftMargin, y + 16, readerFontSize);
+          pageTextDrawUs += (uint32_t)(micros() - textDrawStarted);
           renderedTextLines++;
           y += lineHeight;
           drawnLines++;
@@ -2307,6 +2316,12 @@ void displayReaderContent() {
                 (unsigned long)pageDrawElapsedMs,
                 (unsigned long)pageNextPageElapsedMs,
                 (unsigned long)(millis() - pageRenderStartedAt));
+  const WqyEpf2Font::TimingStats fontTiming = wqyEpf2.timingStats();
+  Serial.printf("[READER DETAIL] bookSD=%lu us wrap=%lu us textDraw=%lu us fontSD=%lu us glyphLookup=%lu us pixelDraw=%lu us\\n",
+                (unsigned long)pageBookReadUs, (unsigned long)pageWrapUs,
+                (unsigned long)pageTextDrawUs, (unsigned long)fontTiming.sdReadUs,
+                (unsigned long)fontTiming.glyphLookupUs,
+                (unsigned long)fontTiming.pixelDrawUs);
   txtFile.seek(0);
   waitRefresh();
 }
