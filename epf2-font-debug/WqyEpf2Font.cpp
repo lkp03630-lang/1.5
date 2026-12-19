@@ -47,9 +47,11 @@ int32_t WqyEpf2Font::decodeUtf8(const uint8_t *s, uint8_t &bytes) {
 
 bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   const bool samePath = path && _path[0] && strcmp(_path, path) == 0;
-  _ready = false; _sparseCount = 0; _cachedBlock = 0xFFFF;
+  _ready = false; _legacyFixedSize = false;
+  _sparseCount = 0; _cachedBlock = 0xFFFF;
   _fileBaseOffset = 0; _selectedSize = requestedSize;
   if (!samePath) {
+    _legacyFallbackWarnMask = 0;
     _bitmapCacheClock = 0;
     for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) _bitmapCache[i].valid = false;
     for (uint8_t i = 0; i < SIZE_CACHE_COUNT; ++i) {
@@ -73,6 +75,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   }
   uint32_t count = BASE_GLYPH_COUNT;
   uint16_t entrySize = ENTRY_SIZE;
+  bool legacySingleSize = false;
   if (memcmp(magic, "E2MF", 4) == 0) {
     // EPF2M v1 container header: 16-byte E2MF header + 16-byte size entries.
     uint8_t mh[16];
@@ -88,6 +91,9 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
       Serial.println("[WQY EPF2M] invalid directory"); _file.close(); return false;
     }
     bool found = false;
+    uint16_t availableWidths[16] = {};
+    uint16_t availableHeights[16] = {};
+    uint8_t availableCount = 0;
     for (uint16_t i = 0; i < sizeCount; ++i) {
       uint8_t d[16], eh[32];
       if (!_file.seek(dirOffset + (uint32_t)i * dirEntrySize) ||
@@ -95,6 +101,11 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
         _file.close(); return false;
       }
       const uint16_t fw = le16(d), fh = le16(d + 2);
+      if (availableCount < 16) {
+        availableWidths[availableCount] = fw;
+        availableHeights[availableCount] = fh;
+        ++availableCount;
+      }
       const uint32_t off = le32(d + 4), len = le32(d + 8);
       const uint32_t glyphCount = le32(d + 12);
       if (fw != requestedSize || fh != requestedSize) continue;
@@ -125,10 +136,14 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
       break;
     }
     if (!found) {
-      Serial.printf("[WQY EPF2M] size %u not found\n", requestedSize);
+      Serial.printf("[WQY EPF2M] size %u not found; available=", requestedSize);
+      for (uint8_t i = 0; i < availableCount; ++i)
+        Serial.printf("%s%ux%u", i ? "," : "", availableWidths[i], availableHeights[i]);
+      Serial.println();
       _file.close(); return false;
     }
   } else if (memcmp(magic, "EPF2", 4) == 0) {
+    legacySingleSize = true;
     uint8_t eh[32];
     if (!_file.seek(0) || _file.read(eh, 32) != 32) { _file.close(); return false; }
     _fontWidth = le16(eh + 26); _fontHeight = le16(eh + 28);
@@ -152,6 +167,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     Serial.println("[WQY EPF2] unsupported/corrupt header"); _file.close(); return false;
   }
 
+  _legacyFixedSize = legacySingleSize;
   _glyphCount = (uint16_t)count;
 
   // Cache sparse index checkpoints independently for each font size.
@@ -202,6 +218,20 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
 bool WqyEpf2Font::setSize(uint8_t requestedSize) {
   if (requestedSize == _selectedSize && _ready) return true;
   if (!_path[0]) return false;
+  // A legacy EPF2 file contains exactly one physical size. Do not reopen it
+  // for every 12/14px UI draw: keep its 16px reader glyphs ready and let the
+  // caller use the built-in U8g2 fallback for unsupported sizes.
+  if (_ready && _legacyFixedSize &&
+      (requestedSize != _fontWidth || requestedSize != _fontHeight)) {
+    const uint8_t warningBit = (requestedSize >= 12 && requestedSize <= 16)
+        ? (uint8_t)(1U << (requestedSize - 12)) : 0x80;
+    if (!(_legacyFallbackWarnMask & warningBit)) {
+      Serial.printf("[WQY EPF2] legacy %ux%u font retained; %upx uses U8g2 fallback\n",
+                    _fontWidth, _fontHeight, requestedSize);
+      _legacyFallbackWarnMask |= warningBit;
+    }
+    return false;
+  }
   return begin(_path, requestedSize);
 }
 
