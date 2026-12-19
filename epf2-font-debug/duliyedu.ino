@@ -4414,6 +4414,14 @@ void loop() {
     return;
   }
 
+  // Drain accepted key events before checking idle deadlines. A key pressed
+  // during a blocking e-paper refresh must cancel the pending sleep transition.
+  handleKeys();
+  if (displayChangeNotice) {
+    delay(10);
+    return;
+  }
+
   const uint32_t idleMs = (uint32_t)(millis() - lastActivityTime);
   if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen()) {
     Serial.println("[POWER] idle 5 min outside main home: save position, return home, then light sleep");
@@ -4455,12 +4463,10 @@ void loop() {
   }
 
   if (askContinueReading) {
-    handleKeys();
     if (askContinueReading && asyncScanRunning) scanBookBatch();
     return;
   }
 
-  handleKeys();
   // Index a bounded chunk before a synchronous e-paper refresh. This keeps
   // chapter indexing progressing even when navigation repeatedly requests redraws.
   if (asyncScanRunning) scanBookBatch();
