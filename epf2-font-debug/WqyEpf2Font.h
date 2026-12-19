@@ -6,8 +6,11 @@
 
 class WqyEpf2Font {
 public:
+  struct TimingStats { uint32_t sdReadUs = 0; uint32_t glyphLookupUs = 0; uint32_t pixelDrawUs = 0; };
   bool begin(const char *path = "/fonts/WQY_GB2312_MultiSize.epf", uint8_t requestedSize = 16);
   bool setSize(uint8_t requestedSize);
+  void resetTimingStats();
+  TimingStats timingStats() const;
   uint8_t size() const { return _selectedSize; }
   bool ready() const { return _ready; }
   int drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallback,
@@ -54,9 +57,10 @@ private:
   bool _sparseValidBySize[SIZE_CACHE_COUNT] = {};
   uint16_t _sparseCount = 0;
   uint16_t _glyphCount = BASE_GLYPH_COUNT;
-  GlyphEntry _block[BLOCK_SIZE];
-  uint16_t _cachedBlock = 0xFFFF;
-  uint8_t _cachedCount = 0;
+  GlyphEntry _blockBySize[SIZE_CACHE_COUNT][BLOCK_SIZE];
+  uint16_t _cachedBlockBySize[SIZE_CACHE_COUNT] = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
+  uint8_t _cachedCountBySize[SIZE_CACHE_COUNT] = {};
+  uint32_t _timingSdReadUs = 0, _timingGlyphLookupUs = 0, _timingPixelDrawUs = 0;
   BitmapCacheEntry _bitmapCache[BITMAP_CACHE_SIZE] = {};
   uint32_t _bitmapCacheClock = 0;
   uint16_t _fontWidth = 16, _fontHeight = 16;
