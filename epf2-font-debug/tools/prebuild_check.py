@@ -149,7 +149,7 @@ def check_reader_runtime_contracts(root):
         die("font settings bookshelf entry/capacity missing")
     for token in ["#include <WiFi.h>", '"@wificfg"', 'Wi-Fi设置|@wificfg',
                   "displayWifiSettings()", "saveWifiCredentials()", "startWifiConnection()",
-                  "serviceWifiAndClock()", 'configTzTime("CST-8"', 'wp.getString("ssid"',
+                  "serviceWifiAndClock()", "detectNetworkTimezone()", "posixTimezoneForIana", "https://ipapi.co/timezone/", "configTzTime(wifiPosixTimezone.c_str()", 'wp.getString("ssid"',
                   'wp.getString("pass"', 'wifiPassword = wp.getString("pass", "")',
                   'wifiSsid = wp.getString("ssid", "CMCC-iM5V")']:
         if token not in ino: die(f"Wi-Fi setup/NTP contract missing: {token}")
@@ -158,7 +158,7 @@ def check_reader_runtime_contracts(root):
 
     if "wifiSsid.length() && wifiPassword.length()" not in ino:
         die("Wi-Fi reconnect must require both SSID and password")
-    for token in ["WiFi.onEvent(onReaderWiFiEvent)", "ARDUINO_EVENT_WIFI_STA_DISCONNECTED", "info.wifi_sta_disconnected.reason", "ARDUINO_EVENT_WIFI_STA_GOT_IP", "WiFi.gatewayIP()", "wifiTimeSyncReported", "[NTP] current network time Asia/Shanghai", "[WIFI] actual IP connection time Asia/Shanghai", "wifiGotIpMillis", "waiting for valid network time"]:
+    for token in ["WiFi.onEvent(onReaderWiFiEvent)", "ARDUINO_EVENT_WIFI_STA_DISCONNECTED", "info.wifi_sta_disconnected.reason", "ARDUINO_EVENT_WIFI_STA_GOT_IP", "WiFi.gatewayIP()", "wifiTimeSyncReported", "[NTP] current network time %s: %s", "[WIFI] actual IP connection time %s: %s", "wifiIanaTimezone", "wifiTimezoneLookupAttempted", "wifiGotIpMillis", "waiting for valid network time"]:
         if token not in ino: die(f"Wi-Fi disconnect/IP/NTP diagnostics missing: {token}")
 
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
