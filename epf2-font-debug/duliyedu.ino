@@ -2422,24 +2422,39 @@ static void displayWifiSettings() {
     display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
     // 左右两栏均放大显示；左侧编辑，右侧状态和操作提示。
     drawMainText("网络名称", 9, y1, 14);
+    const uint8_t ssidWindow = portrait ? 18 : 13;
+    uint8_t ssidStart = 0;
+    if (wifiEditField == 0 && wifiEditPos >= ssidWindow)
+      ssidStart = wifiEditPos - ssidWindow + 1;
     String ssidView = wifiSsid;
-    const int ssidMax = portrait ? 20 : 13;
-    if (ssidView.length() > ssidMax) ssidView = ssidView.substring(0, ssidMax) + "…";
+    if (ssidView.length() > ssidWindow)
+      ssidView = ssidView.substring(ssidStart, ssidStart + ssidWindow);
     drawMainText(ssidView.c_str(), 9, y1 + 18, 16);
     if (wifiEditField == 0) {
+      String beforeCursor = ssidView.substring(0,
+        wifiEditPos >= ssidStart ? wifiEditPos - ssidStart : 0);
+      int cursorX = 9 + measureMainText(beforeCursor.c_str(), 16);
+      int cursorW = measureMainText("W", 16);
+      display.drawFastHLine(cursorX, y1 + 22, cursorW, GxEPD_BLACK);
       display.drawRoundRect(5, y1 - 17, leftW, 39, 3, GxEPD_BLACK);
       display.drawFastHLine(9, y1 + 21, leftW - 8, GxEPD_BLACK);
     }
     drawMainText("密码", 9, y2, 14);
     // Show the password while editing; uppercase, lowercase and symbols remain distinguishable.
     // Keep a compact visible window and scroll it to follow the edit cursor.
-    String passwordView = wifiPassword;
     const uint8_t passwordWindow = portrait ? 18 : 13;
     uint8_t passwordStart = 0;
-    if (wifiEditField == 1 && wifiEditPos >= passwordWindow)
-      passwordStart = wifiEditPos - passwordWindow + 1;
-    if (passwordView.length() > passwordWindow)
-      passwordView = passwordView.substring(passwordStart, passwordStart + passwordWindow);
+    String passwordView;
+    if (wifiEditField == 1) {
+      // Reveal only while editing; mask the saved password when SSID is selected.
+      passwordView = wifiPassword;
+      if (wifiEditPos >= passwordWindow) passwordStart = wifiEditPos - passwordWindow + 1;
+      if (passwordView.length() > passwordWindow)
+        passwordView = passwordView.substring(passwordStart, passwordStart + passwordWindow);
+    } else {
+      for (uint16_t i = 0; i < wifiPassword.length() && i < passwordWindow; ++i)
+        passwordView += '*';
+    }
     drawMainText(passwordView.c_str(), 9, y2 + 18, 16);
     if (wifiEditField == 1) {
       String beforeCursor = passwordView.substring(0,
