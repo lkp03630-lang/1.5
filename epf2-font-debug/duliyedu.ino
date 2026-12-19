@@ -66,6 +66,7 @@ static void workLedPulseTask(void *parameter) {
     rgbLedWrite(8, 18, 0, 0);
     vTaskDelay(pdMS_TO_TICKS(55));
     rgbLedWrite(8, 0, 0, 0);
+    Serial.println("[LED] activity pulse completed (GPIO8 RGB off)");
     (void)ulTaskNotifyTake(pdTRUE, 0);
   }
 }
@@ -261,9 +262,9 @@ enum EReaderIcon16 : uint8_t {
 };
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
-static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
+static void drawReaderIcon36Core(uint8_t icon, int16_t x, int16_t y) {
   const uint16_t k = GxEPD_BLACK;
-  // Fine 1px outline pictograms, intentionally limited to a 24x24 footprint.
+  // Balanced outline pictograms; wrapper adds a slight offset stroke for ~1.5px weight.
   switch (icon) {
     case READER_ICON_BOOK:
       display.drawRoundRect(x + 4, y + 2, 17, 21, 2, k);
@@ -325,6 +326,10 @@ static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
       display.drawFastHLine(x + 3, y + 11, 19, k);
       break;
   }
+}
+static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
+  drawReaderIcon36Core(icon, x, y);
+  drawReaderIcon36Core(icon, x + 1, y + 1);
 }
 static uint8_t classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
   if (displayName == "..") return READER_ICON_BACK;
@@ -2397,23 +2402,44 @@ void displayChapterList() {
 
 static void displayWifiSettings() {
   const int w = display.width(), h = display.height();
+  const bool portrait = isPortraitLayout();
+  const int leftW = portrait ? w - 16 : (w / 2) - 12;
+  const int rightX = portrait ? 8 : (w / 2) + 4;
+  const int y1 = portrait ? 49 : 43;
+  const int y2 = portrait ? 91 : 78;
   beginDisplayRefresh(); display.firstPage();
   do {
     display.fillScreen(GxEPD_WHITE); u8g2Fonts.begin(display);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK); u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     drawMainText("Wi-Fi设置", (w - measureMainText("Wi-Fi设置", 16)) / 2, 19, 16);
     display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
-    const int y1 = isPortraitLayout() ? 62 : 42, y2 = isPortraitLayout() ? 108 : 70;
+    // 左侧集中编辑字段；右侧显示连接信息与按键说明。
     drawMainText("网络名称", 8, y1, 12);
-    String ssidView = wifiSsid; if (ssidView.length() > 22) ssidView = ssidView.substring(0, 22) + "…";
-    drawMainText(ssidView.c_str(), 8, y1 + 16, 12);
-    if (wifiEditField == 0) display.drawFastHLine(8, y1 + 19, w - 16, GxEPD_BLACK);
+    String ssidView = wifiSsid; if (ssidView.length() > (portrait ? 18 : 15)) ssidView = ssidView.substring(0, portrait ? 18 : 15) + "…";
+    drawMainText(ssidView.c_str(), 8, y1 + 15, 12);
+    if (wifiEditField == 0) {
+      display.drawRoundRect(5, y1 - 13, leftW, 34, 3, GxEPD_BLACK);
+      display.drawFastHLine(8, y1 + 17, leftW - 6, GxEPD_BLACK);
+    }
     drawMainText("密码", 8, y2, 12);
     String masked; for (uint16_t i = 0; i < wifiPassword.length() && i < 32; ++i) masked += '*';
-    drawMainText(masked.c_str(), 8, y2 + 16, 12);
-    if (wifiEditField == 1) display.drawFastHLine(8, y2 + 19, w - 16, GxEPD_BLACK);
-    drawMainText(WiFi.status() == WL_CONNECTED ? "已连接" : "未连接/连接中", 8, h - 30, 12);
-    drawMainText("UP/DOWN改字符  M移位", 8, h - 16, 10);
+    drawMainText(masked.c_str(), 8, y2 + 15, 12);
+    if (wifiEditField == 1) {
+      display.drawRoundRect(5, y2 - 13, leftW, 34, 3, GxEPD_BLACK);
+      display.drawFastHLine(8, y2 + 17, leftW - 6, GxEPD_BLACK);
+    }
+    if (!portrait) display.drawFastVLine(w / 2, 35, h - 42, GxEPD_BLACK);
+    const int infoY = portrait ? 133 : 48;
+    drawMainText("连接状态", rightX, infoY, 12);
+    drawMainText(WiFi.status() == WL_CONNECTED ? "已连接" : "未连接/连接中", rightX, infoY + 17, 12);
+    if (WiFi.status() == WL_CONNECTED) {
+      String ip = WiFi.localIP().toString();
+      drawMainText(ip.c_str(), rightX, infoY + 33, 10);
+    } else {
+      drawMainText(wifiPassword.length() ? "正在尝试连接" : "请填写密码", rightX, infoY + 33, 10);
+    }
+    drawMainText("UP/DOWN改字符", rightX, portrait ? h - 38 : h - 29, 10);
+    drawMainText("M移位  M+UP切项目", rightX, portrait ? h - 24 : h - 16, 10);
     drawMainText("长按M保存", 8, h - 3, 10);
   } while (display.nextPage());
   endDisplayRefresh();
@@ -3190,8 +3216,18 @@ void processKeyEvent(const KeyEvent &event) {
 
     if (askContinueReading) popupStartTime = event.timeMs;
 
-    // M+U 在 350ms 窗口内同时按下时切换方向；组合动作只触发一次。
-    if (!keyTestMode && !askContinueReading && !displaySettingsMode && !wifiSettingsMode && !fontSettingsMode &&
+    // Wi-Fi设置中 M+UP 立即切换SSID/密码编辑项；普通页面保留方向组合键。
+    if (wifiSettingsMode && !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
+      const uint32_t delta = (uint32_t)abs((int32_t)(modeKeyTrack.downAt - upKeyTrack.downAt));
+      if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
+        orientationComboLatched = true;
+        modeKeyTrack.longTriggered = true;
+        upKeyTrack.longTriggered = true;
+        wifiEditField = (wifiEditField + 1) % 2;
+        wifiEditPos = 0;
+        REQUEST_FULL_REFRESH();
+      }
+    } else if (!keyTestMode && !askContinueReading && !displaySettingsMode && !wifiSettingsMode && !fontSettingsMode &&
         !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
       const uint32_t delta = (uint32_t)abs((int32_t)(modeKeyTrack.downAt - upKeyTrack.downAt));
       if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
@@ -3769,7 +3805,8 @@ static void saveWifiCredentials() {
 }
 static void startWifiConnection() {
   if (!wifiSsid.length() || !wifiPassword.length()) {
-    Serial.println("[WIFI] SSID/password not configured; open Wi-Fi settings");
+    Serial.printf("[WIFI] credentials incomplete: ssid=%u password=%u; open Wi-Fi settings\\n",
+                  wifiSsid.length() ? 1 : 0, wifiPassword.length() ? 1 : 0);
     return;
   }
   WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(true);
@@ -3912,6 +3949,13 @@ void setup() {
   Preferences wp; wp.begin("readerwifi", true);
   wifiSsid = wp.getString("ssid", "CMCC-iM5V");
   wifiPassword = wp.getString("pass", ""); wp.end();
+  // Migrate the previously mistyped default SSID without touching the saved password.
+  if (wifiSsid == "BMCC-iM5V") {
+    wifiSsid = "CMCC-iM5V";
+    Preferences migrateWifi; migrateWifi.begin("readerwifi", false);
+    migrateWifi.putString("ssid", wifiSsid); migrateWifi.end();
+    Serial.println("[WIFI CFG] migrated default SSID typo B->C; password retained");
+  }
   startWifiConnection();
   scanFilesInDirectory(currentPath);
   usbDiagSetupStage = 6;
