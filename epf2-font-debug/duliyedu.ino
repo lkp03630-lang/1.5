@@ -260,7 +260,7 @@ static String fitUiText(const String& source, int maxWidth, uint8_t fontSize = 1
 enum EReaderIcon16 : uint8_t {
   READER_ICON_BOOK, READER_ICON_FOLDER, READER_ICON_BOOKSHELF,
   READER_ICON_SETTINGS, READER_ICON_DISPLAY, READER_ICON_FONT,
-  READER_ICON_CHAPTERS, READER_ICON_BOOKMARK, READER_ICON_BACK
+  READER_ICON_CHAPTERS, READER_ICON_BOOKMARK, READER_ICON_BACK, READER_ICON_WIFI
 };
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
@@ -327,6 +327,15 @@ static void drawReaderIcon36Core(uint8_t icon, int16_t x, int16_t y) {
       display.drawLine(x + 3, y + 11, x + 12, y + 19, k);
       display.drawFastHLine(x + 3, y + 11, 19, k);
       break;
+    case READER_ICON_WIFI:
+      display.drawLine(x + 3, y + 9, x + 12, y + 3, k);
+      display.drawLine(x + 12, y + 3, x + 21, y + 9, k);
+      display.drawLine(x + 6, y + 13, x + 12, y + 9, k);
+      display.drawLine(x + 12, y + 9, x + 18, y + 13, k);
+      display.drawLine(x + 9, y + 17, x + 12, y + 15, k);
+      display.drawLine(x + 12, y + 15, x + 15, y + 17, k);
+      display.fillCircle(x + 12, y + 21, 1, k);
+      break;
   }
 }
 static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
@@ -338,7 +347,7 @@ static uint8_t classifyFileIcon(const String& displayName, const String& fullPat
   if (fullPath == "@systemfolders") return READER_ICON_BOOKSHELF;
   if (fullPath == "@displaycfg" || fullPath == "@keytest") return READER_ICON_SETTINGS;
   if (fullPath == "@fontcfg") return READER_ICON_FONT;
-  if (fullPath == "@wificfg") return READER_ICON_SETTINGS;
+  if (fullPath == "@wificfg") return READER_ICON_WIFI;
   if (fullPath == "/fonts") return READER_ICON_FONT;
   if (fullPath == "/index") return READER_ICON_CHAPTERS;
   if (fullPath == "/system") return READER_ICON_BOOKMARK;
@@ -713,6 +722,7 @@ void handleUpKey();
 void handleDownKey();
 void handleKey(char k);
 void enterSleep();
+void initSDCard();
 void stopAsyncScan();
 void startAsyncScan();
 void scanBookBatch();
@@ -883,6 +893,39 @@ static const char *BOOKMARK_DIR = "/system";
 static const char *BOOKMARK_PATH = "/system/reading.cfg";
 static const char *BOOKMARK_TMP_PATH = "/system/reading.tmp";
 
+static String readerPageFirstSentence;
+static int bookmarkPageNumber(const String &value) {
+  const int sep = value.indexOf('#');
+  if (sep <= 0) return 0;
+  const int titleSep = value.indexOf('|', sep + 1);
+  const String pageText = titleSep >= 0 ? value.substring(sep + 1, titleSep)
+                                         : value.substring(sep + 1);
+  const int page = pageText.toInt();
+  return page > 0 ? page : 0;
+}
+static String cleanBookmarkTitle(String title) {
+  title.replace("\\r", " ");
+  title.replace("\\n", " ");
+  title.replace("|", " ");
+  title.trim();
+  if (title.length() > 120) title.remove(120);
+  return title;
+}
+static void appendBookmarkSentence(const String &line) {
+  if (readerPageFirstSentence.length() >= 120) return;
+  readerPageFirstSentence += line;
+  const char* punctuation[] = {"。", "！", "？", "；", "!", "?", ";", "."};
+  int cut = -1;
+  for (uint8_t i = 0; i < sizeof(punctuation) / sizeof(punctuation[0]); ++i) {
+    const int p = readerPageFirstSentence.indexOf(punctuation[i]);
+    if (p >= 0) {
+      const int end = p + strlen(punctuation[i]);
+      if (cut < 0 || end < cut) cut = end;
+    }
+  }
+  if (cut >= 0) readerPageFirstSentence.remove(cut);
+  else if (readerPageFirstSentence.length() > 120) readerPageFirstSentence.remove(120);
+}
 String readLegacyBookmark() {
   prefs.begin("reading", true);
   String value = prefs.getString("bm", "");
@@ -891,10 +934,7 @@ String readLegacyBookmark() {
 }
 
 bool isValidBookmark(const String &value) {
-  int sep = value.lastIndexOf('#');
-  if (sep <= 0 || sep >= (int)value.length() - 1) return false;
-  if (value.substring(sep + 1).toInt() <= 0) return false;
-  return true;
+  return bookmarkPageNumber(value) > 0;
 }
 
 String readSdBookmark() {
@@ -988,64 +1028,72 @@ void saveBookmark() {
     clearBookmark();
     return;
   }
-  String value = currentFileName + "#" + String(currentPage);
+  String title = cleanBookmarkTitle(readerPageFirstSentence);
+  if (!title.length()) title = currentFileName;
+  String value = currentFileName + "#" + String(currentPage) + "|" + title;
   if (sdCardAvailable && writeSdBookmark(value)) {
-    // SD 写入并回读验证成功后，同步更新 NVS 回退副本。
     prefs.begin("reading", false);
     prefs.putString("bm", value);
     prefs.end();
-    Serial.println("[BOOKMARK] saved to SD and NVS backup");
+    Serial.printf("[BOOKMARK] saved page=%d title=%s to SD and NVS backup\\n", currentPage, title.c_str());
     return;
   }
   prefs.begin("reading", false);
   prefs.putString("bm", value);
   prefs.end();
-  Serial.println("[BOOKMARK] SD unavailable/write failed; saved to NVS fallback");
+  Serial.printf("[BOOKMARK] SD unavailable/write failed; saved page=%d title=%s to NVS fallback\\n",
+                currentPage, title.c_str());
 }
 
 // ==================== 休眠控制 ====================
 void enterSleep() {
   if (isSleeping) return;
   isSleeping = true;
-
+  Serial.printf("[SLEEP] entering GPIO light sleep; wake pins MODE=%d UP=%d DOWN=%d\\n",
+                KEY_MODE, KEY_UP, KEY_DOWN);
   display.powerOff();
   delay(50);
-
-  if (sdCardAvailable) {
-    SD.end();
-    pinMode(SD_CS, OUTPUT);
-    digitalWrite(SD_CS, HIGH);
-    pinMode(EPD_MISO, OUTPUT);
-    digitalWrite(EPD_MISO, HIGH);
-  }
-
-  pinMode(EPD_CS, OUTPUT);
-  digitalWrite(EPD_CS, HIGH);
-  pinMode(EPD_DC, OUTPUT);
-  digitalWrite(EPD_DC, HIGH);
-  pinMode(EPD_RST, OUTPUT);
-  digitalWrite(EPD_RST, HIGH);
-  pinMode(EPD_SCK, OUTPUT);
-  digitalWrite(EPD_SCK, HIGH);
-  pinMode(EPD_MOSI, OUTPUT);
-  digitalWrite(EPD_MOSI, HIGH);
-
   pinMode(KEY_DOWN, INPUT_PULLUP);
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
-
-  // Force the addressable work indicator OFF before deep sleep.
   rgbLedWrite(8, 0, 0, 0);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
 
-  // 三个按键均可从深度睡眠唤醒。
-  esp_deep_sleep_enable_gpio_wakeup((1ULL << KEY_DOWN) | (1ULL << KEY_MODE) | (1ULL << KEY_UP), ESP_GPIO_WAKEUP_GPIO_LOW);
-  esp_deep_sleep_start();
+  esp_err_t wakeCfg = ESP_OK;
+  wakeCfg |= gpio_wakeup_enable((gpio_num_t)KEY_MODE, GPIO_INTR_LOW_LEVEL);
+  wakeCfg |= gpio_wakeup_enable((gpio_num_t)KEY_UP, GPIO_INTR_LOW_LEVEL);
+  wakeCfg |= gpio_wakeup_enable((gpio_num_t)KEY_DOWN, GPIO_INTR_LOW_LEVEL);
+  if (wakeCfg == ESP_OK) wakeCfg = esp_sleep_enable_gpio_wakeup();
+  if (wakeCfg != ESP_OK) {
+    Serial.printf("[SLEEP] GPIO wake configuration failed: %d; abort sleep\\n", (int)wakeCfg);
+    isSleeping = false;
+    REQUEST_FULL_REFRESH();
+    return;
+  }
+  const esp_err_t sleepResult = esp_light_sleep_start();
+  const esp_sleep_wakeup_cause_t wakeCause = esp_sleep_get_wakeup_cause();
+  Serial.printf("[SLEEP] woke result=%d cause=%d levels M=%d UP=%d DOWN=%d\\n",
+                (int)sleepResult, (int)wakeCause,
+                digitalRead(KEY_MODE), digitalRead(KEY_UP), digitalRead(KEY_DOWN));
+  if (sleepResult != ESP_OK)
+    Serial.printf("[SLEEP] light sleep failed: %d\\n", (int)sleepResult);
 
-  while (1) { delay(1000); }
+  setCpuFrequencyMhz(160);
+  SPI.begin(EPD_SCK, EPD_MISO, EPD_MOSI, EPD_CS);
+  display.init(115200, true, 10, false);
+  display.setRotation(displayRotation);
+  wqyEpf2.end();
+  SD.end();
+  sdCardAvailable = false;
+  initSDCard();
+  if (wifiSsid.length() && wifiPassword.length()) WiFi.reconnect();
+  isSleeping = false;
+  isLowPower = false;
+  lastActivityTime = millis();
+  REQUEST_FULL_REFRESH();
+  Serial.println("[SLEEP] wake recovery complete; reader state retained");
 }
-
 // ==================== 统一章节索引 / 可恢复后台扫描 ====================
 // 新索引统一存放在 /index/；文件名编码规则与旧 /.cache_*.ch 保持一致。
 String chapterCachePath(const String &filePath) {
@@ -2252,6 +2300,7 @@ void displayReaderContent() {
 
     int y = topMargin;
     int globalScreenLine = 0;
+    readerPageFirstSentence = "";
     drawnLines = 0;
     renderedTextLines = 0;
     pageReadBytes = 0;
@@ -2306,6 +2355,7 @@ void displayReaderContent() {
         globalScreenLine++;
         if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
           const uint32_t textDrawStarted = micros();
+          if (readerPageFirstSentence.length() < 120) appendBookmarkSentence(sub);
           drawMainText(sub.c_str(), leftMargin, y + 16, readerFontSize);
           pageTextDrawUs += (uint32_t)(micros() - textDrawStarted);
           renderedTextLines++;
@@ -2544,7 +2594,10 @@ void displayFontSettings() {
 void displayReaderMenu() {
   const int w = display.width();
   const int h = display.height();
+  const bool portrait = isPortraitLayout();
   const char* options[5] = {"章节目录", "保存书签", "返回书架", "字体设置", "继续阅读"};
+  const uint8_t icons[5] = {READER_ICON_CHAPTERS, READER_ICON_BOOKMARK,
+                            READER_ICON_BACK, READER_ICON_FONT, READER_ICON_BOOK};
   beginDisplayRefresh();
   display.firstPage();
   do {
@@ -2556,25 +2609,37 @@ void displayReaderMenu() {
     const char* title = "阅读菜单";
     drawMainText(title, (w - measureMainText(title)) / 2, 19);
     display.drawFastHLine(5, 26, w - 10, GxEPD_BLACK);
-    for (uint8_t i = 0; i < 5; ++i) {
-      String label = String(i == readingMenuSelected ? "> " : "  ") + options[i];
-      const int rowY = isPortraitLayout() ? (58 + i * 29) : (38 + i * 15);
-      drawMainText(label.c_str(), 18, rowY);
-    }
-    u8g2Fonts.setFont(FONT_TINY);
     if (readingMenuMessage.length()) {
-      drawMainText(readingMenuMessage.c_str(), 8, h - 18, 12);
+      const String msg = fitUiText(readingMenuMessage, w - 14, 11);
+      drawMainText(msg.c_str(), 7, 39, 11);
     }
-    if (isPortraitLayout()) {
-      drawMainText("UP/DOWN选择 M短按确认", 8, h - 17, 12);
-      drawMainText("M长按返回", 8, h - 3, 12);
+    if (portrait) {
+      for (uint8_t i = 0; i < 5; ++i) {
+        const int rowY = 62 + i * 40;
+        if (i == readingMenuSelected) display.drawRoundRect(5, rowY - 23, w - 10, 31, 3, GxEPD_BLACK);
+        drawReaderIcon36(icons[i], 9, rowY - 21);
+        drawMainText(options[i], 39, rowY, 15);
+      }
+      u8g2Fonts.setFont(FONT_TINY);
+      drawMainText("UP/DOWN选择  M确认", 7, h - 18, 11);
+      drawMainText("长按M返回", 7, h - 4, 11);
     } else {
-      drawMainText("UP/DOWN选择 M短按确认 M长按返回", 8, h - 3, 12);
+      const int cellW = (w - 14) / 2;
+      for (uint8_t i = 0; i < 5; ++i) {
+        const int col = (i == 1 || i == 3) ? 1 : 0;
+        const int row = (i == 4) ? 2 : (i >= 2 ? 1 : 0);
+        const int cellX = 5 + col * (cellW + 4);
+        const int rowY = 53 + row * 25;
+        if (i == readingMenuSelected) display.drawRoundRect(cellX, rowY - 20, cellW, 24, 2, GxEPD_BLACK);
+        drawReaderIcon36(icons[i], cellX + 3, rowY - 19);
+        drawMainText(options[i], cellX + 31, rowY, 13);
+      }
+      u8g2Fonts.setFont(FONT_TINY);
+      drawMainText("UP/DOWN选择  M短按确认  M长按返回", 6, h - 3, 10);
     }
   } while (display.nextPage());
   endDisplayRefresh();
 }
-
 void displayKeyTest() {
   const int w = display.width();
   const int h = display.height();
@@ -3091,9 +3156,9 @@ void openSelectedFile() {
   popupDrawn = false;
   popupNeedsFullRefresh = true;
   String bookmark = loadBookmark();
-  int markSep = bookmark.lastIndexOf('#');
+  int markSep = bookmark.indexOf('#');
   if (markSep > 0 && bookmark.substring(0, markSep) == currentFileName) {
-    int markPage = bookmark.substring(markSep + 1).toInt();
+    int markPage = bookmarkPageNumber(bookmark);
     if (markPage > 0) {
       savedBookmarkPage = markPage;
       askContinueReading = true;
