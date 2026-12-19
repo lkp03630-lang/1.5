@@ -1566,7 +1566,6 @@ void displayFileList() {
   const int maxDisplay = cols * rows;
 
   beginDisplayRefresh();
-  wqyEpf2.resetTimingStats();
   display.firstPage();
   do {
     display.fillScreen(GxEPD_WHITE);
@@ -2204,6 +2203,7 @@ void displayReaderContent() {
                 currentPage + 1, doFull ? "FULL" : "PARTIAL");
   if (doFull) chapterRefresh = false;
 
+  wqyEpf2.resetTimingStats();
   display.firstPage();
   do {
     display.fillScreen(GxEPD_WHITE);
