@@ -378,7 +378,11 @@ static const uint32_t WIFI_MODE_DOUBLE_TAP_MS = 800;
 static String wifiSsid, wifiPassword;
 static bool wifiNtpConfigured = false;
 static uint32_t wifiLastAttempt = 0;
-static const char WIFI_EDIT_CHARS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.@!#$%&*+?";
+static uint8_t wifiCharMode = 0; // 0=lowercase, 1=uppercase, 2=symbols
+static bool wifiCharComboLatched = false;
+static const char WIFI_EDIT_LOWER[] = " abcdefghijklmnopqrstuvwxyz0123456789";
+static const char WIFI_EDIT_UPPER[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+static const char WIFI_EDIT_SYMBOLS[] = " 0123456789-_.@!#$%&*+?=:/[]{}()<>~^|%";
 static void saveWifiCredentials();
 static void startWifiConnection();
 static void serviceWifiAndClock();
@@ -2480,13 +2484,13 @@ static void displayWifiSettings() {
       drawMainText(wifiPassword.length() ? "等待连接/校时" : "请先输入密码", rightX, infoY + 37, 12);
     }
     if (portrait) {
-      drawMainText("UP/DOWN改字符", 8, h - 39, 12);
+      drawMainText("UP/DOWN选字符 U+D切换大小写/符号", 8, h - 39, 12);
       drawMainText("M双击切换字段", 8, h - 23, 12);
       drawMainText("单击M移位 长按M保存", 8, h - 5, 12);
     } else {
       // Keep all instructions in a dedicated bottom band; do not overlap status/IP.
-      drawMainText("UP/DOWN：选字符", rightX, h - 29, 12);
-      drawMainText("M双击：切换字段", rightX, h - 14, 12);
+      drawMainText("UP/DOWN选字符", rightX, h - 29, 12);
+      drawMainText("U+D切换大小写/符号", rightX, h - 14, 12);
       drawMainText("单击M移位 长按保存", 8, h - 4, 12);
     }
   } while (display.nextPage());
@@ -3267,6 +3271,22 @@ void processKeyEvent(const KeyEvent &event) {
 
     if (askContinueReading) popupStartTime = event.timeMs;
 
+    // Wi-Fi页面用 U+D 组合键切换字符集；不触发方向键导航或长按连发。
+    if (wifiSettingsMode && !wifiCharComboLatched &&
+        upKeyTrack.down && downKeyTrack.down) {
+      const uint32_t delta = (uint32_t)abs((int32_t)(upKeyTrack.downAt - downKeyTrack.downAt));
+      if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
+        wifiCharComboLatched = true;
+        wifiCharMode = (wifiCharMode + 1) % 3;
+        upKeyTrack.longTriggered = true;
+        downKeyTrack.longTriggered = true;
+        upKeyTrack.repeatCount = downKeyTrack.repeatCount = 0;
+        REQUEST_FULL_REFRESH();
+        Serial.printf("[WIFI UI] character set=%s (U+D)\\n",
+                      wifiCharMode == 0 ? "lowercase" : wifiCharMode == 1 ? "uppercase" : "symbols");
+      }
+    }
+
     // M+UP 始终保留为屏幕方向切换组合键；Wi-Fi字段切换使用 MODE 双击。
     if (!keyTestMode && !askContinueReading && !displaySettingsMode && !fontSettingsMode &&
         !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
@@ -3294,7 +3314,13 @@ void processKeyEvent(const KeyEvent &event) {
   uint32_t heldMs = (uint32_t)(event.timeMs - track->downAt);
   if (heldMs < KEY_DEBOUNCE_MS) return;
 
-  // 组合键的两个释放边沿均被消费，不再触发 M 短按或 U 翻页。
+  // Wi-Fi U+D 组合键的两个释放边沿均被消费，不触发字符移动。
+  if (wifiCharComboLatched && (event.key == 1 || event.key == 2)) {
+    if (!upKeyTrack.down && !downKeyTrack.down) wifiCharComboLatched = false;
+    return;
+  }
+
+  // 方向切换组合键的两个释放边沿均被消费，不再触发 M 短按或 U 翻页。
   if (orientationComboLatched && (event.key == 0 || event.key == 1)) {
     if (!modeKeyTrack.down && !upKeyTrack.down) orientationComboLatched = false;
     return;
@@ -3660,11 +3686,13 @@ void handleKey(char k) {
       const uint8_t limit = wifiEditField == 0 ? 32 : 63;
       if (wifiEditPos >= field.length() && field.length() < limit) field += ' ';
       if (wifiEditPos < field.length()) {
-        int n = strlen(WIFI_EDIT_CHARS), idx = 0;
-        while (idx < n && WIFI_EDIT_CHARS[idx] != field[wifiEditPos]) ++idx;
+        const char* charSet = wifiCharMode == 0 ? WIFI_EDIT_LOWER :
+                              wifiCharMode == 1 ? WIFI_EDIT_UPPER : WIFI_EDIT_SYMBOLS;
+        int n = strlen(charSet), idx = 0;
+        while (idx < n && charSet[idx] != field[wifiEditPos]) ++idx;
         if (idx >= n) idx = 0;
         idx = (idx + (k == 'U' ? 1 : n - 1)) % n;
-        field.setCharAt(wifiEditPos, WIFI_EDIT_CHARS[idx]);
+        field.setCharAt(wifiEditPos, charSet[idx]);
       }
     } else if (k == 'M') {
       uint8_t limit = wifiEditField == 0 ? 32 : 63;
@@ -3872,7 +3900,7 @@ static void startWifiConnection() {
                   wifiSsid.length() ? 1 : 0, wifiPassword.length() ? 1 : 0);
     return;
   }
-  WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(true);
+  WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(false);
   WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
   wifiLastAttempt = millis(); wifiNtpConfigured = false;
   Serial.printf("[WIFI] connecting ssid=%s\\n", wifiSsid.c_str());
@@ -3888,7 +3916,8 @@ static void serviceWifiAndClock() {
   } else if (wifiSsid.length() && wifiPassword.length() &&
              (uint32_t)(millis() - wifiLastAttempt) > 30000) {
     WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
-    wifiLastAttempt = millis(); Serial.println("[WIFI] reconnect requested");
+    wifiLastAttempt = millis();
+    Serial.printf("[WIFI] reconnect requested; status=%d\\n", (int)WiFi.status());
   }
 }
 
