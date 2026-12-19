@@ -57,9 +57,12 @@ U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences prefs;
 int partialRefreshCount = 0;
 
+// Temporary hardware-isolation build: suppress software RGB pulses while
+// retaining display refresh and UART diagnostics. If the observed lamp still
+// flashes, it is not being caused by pulseWorkLed()/GPIO8 activity requests.
+#define GPIO8_WORK_LED_ISOLATION_TEST 1
+
 // GPIO8 is the DevKitM-1 addressable RGB work indicator.
-// Keep the original non-blocking 55 ms activity pulse; never hold it on during
-// the multi-second e-paper BUSY interval.
 static TaskHandle_t workLedPulseTaskHandle = nullptr;
 static volatile bool workLedShutdownRequested = false;
 static volatile bool workLedShutdownComplete = false;
@@ -84,8 +87,13 @@ static void workLedPulseTask(void *parameter) {
   }
 }
 static void pulseWorkLed() {
+#if GPIO8_WORK_LED_ISOLATION_TEST
+  // Deliberately suppress all normal-operation GPIO8 activity pulses.
+  return;
+#else
   if (workLedPulseTaskHandle && !workLedShutdownRequested)
     xTaskNotifyGive(workLedPulseTaskHandle);
+#endif
 }
 
 // USB CDC diagnostic heartbeat: runs independently of setup()/loop() progress.
@@ -4418,6 +4426,10 @@ void setup() {
 
   // Clear any retained WS2812 color, then start the short-pulse worker.
   rgbLedWrite(8, 0, 0, 0);
+#if GPIO8_WORK_LED_ISOLATION_TEST
+  workLedPulseTaskHandle = nullptr;
+  Serial.println("[LED TEST] GPIO8 activity pulses DISABLED for lamp isolation");
+#else
   const BaseType_t ledTaskCreated = xTaskCreate(
       workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
       &workLedPulseTaskHandle);
@@ -4425,6 +4437,7 @@ void setup() {
     workLedPulseTaskHandle = nullptr;
     Serial.println("[LED] pulse task creation failed; indicator stays off");
   }
+#endif
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
