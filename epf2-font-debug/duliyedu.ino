@@ -3767,7 +3767,10 @@ static void saveWifiCredentials() {
   Serial.printf("[WIFI CFG] saved ssid=%s password=(hidden)\\n", wifiSsid.c_str());
 }
 static void startWifiConnection() {
-  if (!wifiSsid.length()) return;
+  if (!wifiSsid.length() || !wifiPassword.length()) {
+    Serial.println("[WIFI] SSID/password not configured; open Wi-Fi settings");
+    return;
+  }
   WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(true);
   WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
   wifiLastAttempt = millis(); wifiNtpConfigured = false;
