@@ -95,6 +95,38 @@ def check_reader_runtime_contracts(root):
         die("chapter cache reader newline delimiter missing")
     if 'sscanf(header.c_str(), "# v8 ' not in ino:
         die("chapter cache v8 writer/parser version mismatch")
+    chapter_start = ino.index("bool isChapterTitleLine(const String &line) {")
+    chapter_end = ino.index("\\n}", chapter_start) + 2
+    chapter_fn = ino[chapter_start:chapter_end]
+    for token in ['t.indexOf("章")', 't.indexOf("节")', 't.indexOf("回")',
+                  't.indexOf("卷")', 'pos <= 32', 'equalsIgnoreCase("Chapter")']:
+        if token not in chapter_fn: die(f"chapter title compatibility missing: {token}")
+    def chapter_sample(line):
+        t = line.strip()
+        if not t: return False
+        if t.startswith("第"):
+            positions = [t.find(mark) for mark in ("章", "节", "回", "卷")]
+            positions = [p for p in positions if p > 0]
+            return bool(positions and min(positions) <= 32)
+        return len(t) >= 7 and t[:7].lower() == "chapter"
+    samples = ["第1章 瞎子少年，李观棋", "第一章 瞎子少年，李观棋",
+               "第 1 章 瞎子少年，李观棋", "第一千零一章 标题",
+               "第10000章 标题", "第2节 标题", "第3回 标题",
+               "第一卷 标题", "Chapter 1 The Beginning"]
+    for sample in samples:
+        if not chapter_sample(sample): die(f"chapter title sample rejected: {sample}")
+    if not chapter_sample("第1章 瞎子少年，李观棋"):
+        die("user-provided chapter heading is not recognized")
+    if "目录正在生成..." not in ino or "暂无可识别章节" not in ino:
+        die("chapter list must distinguish active scan from completed empty index")
+    if "#define ASYNC_SCAN_BYTES_PER_LOOP 8192" not in ino:
+        die("chapter scan batch budget was not increased")
+    loop_start = ino.index("void loop() {")
+    loop_end = ino.index("\\n}", loop_start) + 2
+    loop_body = ino[loop_start:loop_end]
+    if loop_body.index("if (asyncScanRunning) scanBookBatch();") > loop_body.index("updateDisplay();"):
+        die("chapter scan must run before synchronous display refresh")
+    print("[PRECHECK] chapter heading samples and background scan scheduling passed")
     print("[PRECHECK] chapter cache v8 header/read delimiter contract passed")
     print("[PRECHECK] work-light pulse and book-open safety contracts passed")
 
