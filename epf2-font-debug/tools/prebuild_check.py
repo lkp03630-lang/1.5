@@ -149,6 +149,9 @@ def check_reader_runtime_contracts(root):
     if "password=(hidden)" not in ino or 'masked += \'*\'' not in ino:
         die("Wi-Fi password must be hidden in serial/UI diagnostics")
 
+    if "wifiSsid.length() && wifiPassword.length()" not in ino:
+        die("Wi-Fi reconnect must require both SSID and password")
+
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
         if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
     if "(uint32_t)readerFontSize, (uint32_t)READER_LINE_HEIGHT" not in ino:
