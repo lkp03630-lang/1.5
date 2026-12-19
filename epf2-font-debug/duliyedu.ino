@@ -2482,28 +2482,29 @@ static void displayWifiSettings() {
       display.drawFastHLine(9, y2 + 21, leftW - 8, GxEPD_BLACK);
     }
     if (!portrait) display.drawFastVLine(w / 2, 34, h - 39, GxEPD_BLACK);
-    const int infoY = portrait ? 151 : 43;
-    drawMainText("连接状态", rightX, infoY, 14);
+    // Keep connection details above a dedicated, non-overlapping shortcut area.
+    const int infoY = portrait ? 151 : 41;
+    drawMainText("连接状态", rightX, infoY, 12);
     const char* status = WiFi.status() == WL_CONNECTED ? "已连接" :
       ((!wifiSsid.length() || !wifiPassword.length()) ? "缺少密码" : "连接中/未连接");
-    drawMainText(status, rightX, infoY + 19, 14);
+    drawMainText(status, rightX, infoY + 16, 12);
     if (WiFi.status() == WL_CONNECTED) {
       String ip = WiFi.localIP().toString();
-      drawMainText(ip.c_str(), rightX, infoY + 37, 12);
+      drawMainText(ip.c_str(), rightX, infoY + 31, 10);
     } else {
-      drawMainText(wifiPassword.length() ? "等待连接/校时" : "请先输入密码", rightX, infoY + 37, 12);
+      drawMainText(wifiPassword.length() ? "等待连接/校时" : "请先输入密码", rightX, infoY + 31, 10);
     }
     if (portrait) {
-      drawMainText("UP/DOWN选字符 U+D切换大小写/符号", 8, h - 39, 12);
-      drawMainText("M双击切换字段", 8, h - 39, 12);
-      drawMainText("M单击移位 M+DOWN删除", 8, h - 23, 12);
-      drawMainText("长按M保存", 8, h - 5, 12);
+      drawMainText("U/D选字符 U+D切模式", 8, h - 49, 10);
+      drawMainText("M双击切换字段", 8, h - 36, 10);
+      drawMainText("M单击移位 M+DOWN删除", 8, h - 23, 10);
+      drawMainText("长按M保存", 8, h - 7, 10);
     } else {
-      // Keep all instructions in a dedicated bottom band; do not overlap status/IP.
-      drawMainText("UP/DOWN选字符", rightX, h - 44, 12);
-      drawMainText("U+D切换大小写/符号", rightX, h - 29, 12);
-      drawMainText("M+DOWN删除前一字符", rightX, h - 14, 12);
-      drawMainText("单击M移位  长按M保存", 8, h - 4, 12);
+      display.drawFastHLine(rightX, h - 40, w - rightX - 6, GxEPD_BLACK);
+      drawMainText("U/D选字符 U+D切模式", rightX, h - 29, 10);
+      drawMainText("M双击切字段 M单击移位", rightX, h - 17, 10);
+      drawMainText("M+DOWN删除 长按M保存", rightX, h - 5, 10);
+      drawMainText("单击M移位  长按M保存", 8, h - 4, 10);
     }
   } while (display.nextPage());
   endDisplayRefresh();
