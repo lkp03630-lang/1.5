@@ -134,8 +134,10 @@ def check_reader_runtime_contracts(root):
         die("legacy full-only compatibility schema migration missing")
     if "const EpaperPairCapabilities& capabilities" not in (root/"DisplayAdapter.cpp").read_text(encoding="utf-8"):
         die("external panel registry must accept explicit pair capabilities")
-    if "Open-book silhouette" not in ino or "Solid, recognizable folder tab" not in ino:
-        die("refined bookshelf book/folder icon contract missing")
+    if "厚实的封面书" not in ino or "单一大标签页" not in ino:
+        die("unified solid bookshelf book/folder icon contract missing")
+    for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
+        if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
     if "pageNextPageElapsedMs" not in ino or "[READER TIMING]" not in ino:
         die("reader render/epaper refresh timing diagnostics missing")
     if "char piece[5] = {0, 0, 0, 0, 0};" not in ino:
