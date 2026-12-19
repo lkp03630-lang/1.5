@@ -709,10 +709,10 @@ static bool readerUsesLegacyCharWrap() {
 int readerCharsPerLine() { return readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0; }
 int readerLinesPerPage() {
   if (displayRotation == 1) {
-    // Reserve the bottom status line on short landscape panels (e.g. 128px high).
-    // Seven 18px rows put the final baseline at y=124, colliding with the footer.
-    const int safeLandscapeLines = max(1, (display.height() - 38) / READER_LINE_HEIGHT + 1);
-    return min(READER_LINES_PER_PAGE, safeLandscapeLines);
+    // Restore the established seven-row landscape reading layout.
+    // Keep the footer in its existing overlay/status position; do not reduce
+    // the page capacity on 128px-high 2.9-inch panels.
+    return READER_LINES_PER_PAGE;
   }
   return max(1, (display.height() - 12) / READER_LINE_HEIGHT);
 }
@@ -728,7 +728,7 @@ static uint32_t readerLayoutSignature() {
     (uint32_t)displayRotation, wqyEpf2.ready() ? 1UL : 0UL,
     (uint32_t)READER_LINE_HEIGHT, (uint32_t)READER_LEFT_MARGIN,
     (uint32_t)READER_RIGHT_MARGIN,
-    readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0UL, 3UL
+    readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0UL, 4UL
   };
   for (uint8_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i) {
     uint32_t v = values[i];
