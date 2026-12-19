@@ -384,6 +384,7 @@ static bool wifiConnectionTimeReported = false;
 static uint32_t wifiLastAttempt = 0;
 static uint8_t wifiCharMode = 0; // 0=lowercase, 1=uppercase, 2=symbols
 static bool wifiCharComboLatched = false;
+static bool wifiDeleteComboLatched = false;
 static const char WIFI_EDIT_LOWER[] = " abcdefghijklmnopqrstuvwxyz0123456789";
 static const char WIFI_EDIT_UPPER[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 static const char WIFI_EDIT_SYMBOLS[] = " 0123456789-_.@!#$%&*+?=:/[]{}()<>~^|%";
@@ -2489,13 +2490,15 @@ static void displayWifiSettings() {
     }
     if (portrait) {
       drawMainText("UP/DOWN选字符 U+D切换大小写/符号", 8, h - 39, 12);
-      drawMainText("M双击切换字段", 8, h - 23, 12);
-      drawMainText("单击M移位 长按M保存", 8, h - 5, 12);
+      drawMainText("M双击切换字段", 8, h - 39, 12);
+      drawMainText("M单击移位 M+DOWN删除", 8, h - 23, 12);
+      drawMainText("长按M保存", 8, h - 5, 12);
     } else {
       // Keep all instructions in a dedicated bottom band; do not overlap status/IP.
-      drawMainText("UP/DOWN选字符", rightX, h - 29, 12);
-      drawMainText("U+D切换大小写/符号", rightX, h - 14, 12);
-      drawMainText("单击M移位 长按保存", 8, h - 4, 12);
+      drawMainText("UP/DOWN选字符", rightX, h - 44, 12);
+      drawMainText("U+D切换大小写/符号", rightX, h - 29, 12);
+      drawMainText("M+DOWN删除前一字符", rightX, h - 14, 12);
+      drawMainText("单击M移位  长按M保存", 8, h - 4, 12);
     }
   } while (display.nextPage());
   endDisplayRefresh();
@@ -3291,6 +3294,29 @@ void processKeyEvent(const KeyEvent &event) {
       }
     }
 
+    // Wi-Fi页面 M+DOWN 删除光标前一个字符；组合键释放时消费两个边沿。
+    if (wifiSettingsMode && !wifiDeleteComboLatched &&
+        modeKeyTrack.down && downKeyTrack.down) {
+      const uint32_t delta = (uint32_t)abs((int32_t)(modeKeyTrack.downAt - downKeyTrack.downAt));
+      if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
+        wifiDeleteComboLatched = true;
+        modeKeyTrack.longTriggered = true;
+        downKeyTrack.longTriggered = true;
+        modeKeyTrack.repeatCount = downKeyTrack.repeatCount = 0;
+        String &field = wifiEditField == 0 ? wifiSsid : wifiPassword;
+        if (wifiEditPos > 0 && wifiEditPos <= field.length()) {
+          field.remove(wifiEditPos - 1, 1);
+          --wifiEditPos;
+          Serial.printf("[WIFI UI] deleted character before cursor; field=%s length=%u\\n",
+                        wifiEditField == 0 ? "SSID" : "password",
+                        (unsigned)field.length());
+        } else {
+          Serial.println("[WIFI UI] delete ignored; cursor is at start");
+        }
+        REQUEST_FULL_REFRESH();
+      }
+    }
+
     // M+UP 始终保留为屏幕方向切换组合键；Wi-Fi字段切换使用 MODE 双击。
     if (!keyTestMode && !askContinueReading && !displaySettingsMode && !fontSettingsMode &&
         !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
@@ -3321,6 +3347,12 @@ void processKeyEvent(const KeyEvent &event) {
   // Wi-Fi U+D 组合键的两个释放边沿均被消费，不触发字符移动。
   if (wifiCharComboLatched && (event.key == 1 || event.key == 2)) {
     if (!upKeyTrack.down && !downKeyTrack.down) wifiCharComboLatched = false;
+    return;
+  }
+
+  // Wi-Fi M+DOWN 删除组合键的两个释放边沿均被消费，不触发保存或字符移动。
+  if (wifiDeleteComboLatched && (event.key == 0 || event.key == 2)) {
+    if (!modeKeyTrack.down && !downKeyTrack.down) wifiDeleteComboLatched = false;
     return;
   }
 
