@@ -3845,7 +3845,10 @@ void shortModePress() {
           stopAsyncScan();
           saveBookmark();
           showingChapters = false;
+          if (txtFile) txtFile.close();
           currentMode = FILE_LIST;
+          currentPath = "/";
+          scanFilesInDirectory(currentPath);
           REQUEST_FULL_REFRESH();
           break;
         case 3:
@@ -4387,7 +4390,6 @@ void setup() {
   scanFilesInDirectory(currentPath);
   usbDiagSetupStage = 6;
   REQUEST_FULL_REFRESH();
-  lastActivityTime = millis();
 
   // Complete the first full-screen draw before entering loop().
   // This prevents the home screen from waiting for the first key event
