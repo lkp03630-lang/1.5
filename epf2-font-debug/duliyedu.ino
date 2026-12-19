@@ -105,9 +105,9 @@ bool needRefresh = false;
   } while (0)
 unsigned long lastKeyTime = 0;
 
-// 节能阶梯配置
+// 两阶段省电：非首页空闲5分钟返回首页并浅睡眠；首页空闲5分钟进入深度睡眠。
 #define TIMEOUT_RETURN_MENU 300000
-#define TIMEOUT_DEEP_SLEEP 600000
+#define TIMEOUT_DEEP_SLEEP 300000
 unsigned long lastActivityTime = 0;
 bool isSleeping = false;
 bool isLowPower = false;
@@ -723,6 +723,8 @@ void handleUpKey();
 void handleDownKey();
 void handleKey(char k);
 void enterSleep();
+void enterDeepSleep();
+static bool isMainHomeScreen();
 void initSDCard();
 void stopAsyncScan();
 void startAsyncScan();
@@ -895,25 +897,50 @@ static const char *BOOKMARK_PATH = "/system/reading.cfg";
 static const char *BOOKMARK_TMP_PATH = "/system/reading.tmp";
 
 static String readerPageFirstSentence;
+static bool readerPageFirstSentenceComplete = false;
 static int bookmarkPageNumber(const String &value) {
   const int sep = value.indexOf('#');
-  if (sep <= 0) return 0;
+  if (sep <= 0) return -1;
   const int titleSep = value.indexOf('|', sep + 1);
-  const String pageText = titleSep >= 0 ? value.substring(sep + 1, titleSep)
-                                         : value.substring(sep + 1);
-  const int page = pageText.toInt();
-  return page > 0 ? page : 0;
+  String pageText = titleSep >= 0 ? value.substring(sep + 1, titleSep)
+                                  : value.substring(sep + 1);
+  pageText.trim();
+  if (!pageText.length()) return -1;
+  for (size_t i = 0; i < pageText.length(); ++i)
+    if (pageText[i] < '0' || pageText[i] > '9') return -1;
+  return pageText.toInt();
 }
 static String cleanBookmarkTitle(String title) {
-  title.replace("\\r", " ");
-  title.replace("\\n", " ");
+  title.replace("\r", " ");
+  title.replace("\n", " ");
   title.replace("|", " ");
   title.trim();
-  if (title.length() > 120) title.remove(120);
+  if (title.length() > 120) {
+    title.remove(120);
+    while (title.length()) {
+      const uint8_t tail = (uint8_t)title[title.length() - 1];
+      if ((tail & 0xC0) == 0x80) title.remove(title.length() - 1);
+      else {
+        if (tail >= 0xC0) title.remove(title.length() - 1);
+        break;
+      }
+    }
+  }
   return title;
 }
 static void appendBookmarkSentence(const String &line) {
-  if (readerPageFirstSentence.length() >= 120) return;
+  if (readerPageFirstSentenceComplete || !line.length()) return;
+  if (readerPageFirstSentence.length()) {
+    const uint8_t last = (uint8_t)readerPageFirstSentence[readerPageFirstSentence.length() - 1];
+    const uint8_t first = (uint8_t)line[0];
+    const bool lastAsciiWord = (last >= 'A' && last <= 'Z') ||
+                               (last >= 'a' && last <= 'z') ||
+                               (last >= '0' && last <= '9');
+    const bool firstAsciiWord = (first >= 'A' && first <= 'Z') ||
+                                (first >= 'a' && first <= 'z') ||
+                                (first >= '0' && first <= '9');
+    if (lastAsciiWord && firstAsciiWord) readerPageFirstSentence += ' ';
+  }
   readerPageFirstSentence += line;
   const char* punctuation[] = {"。", "！", "？", "；", "!", "?", ";", "."};
   int cut = -1;
@@ -924,8 +951,13 @@ static void appendBookmarkSentence(const String &line) {
       if (cut < 0 || end < cut) cut = end;
     }
   }
-  if (cut >= 0) readerPageFirstSentence.remove(cut);
-  else if (readerPageFirstSentence.length() > 120) readerPageFirstSentence.remove(120);
+  if (cut >= 0) {
+    readerPageFirstSentence.remove(cut);
+    readerPageFirstSentenceComplete = true;
+  } else if (readerPageFirstSentence.length() > 120) {
+    readerPageFirstSentence = cleanBookmarkTitle(readerPageFirstSentence);
+    readerPageFirstSentenceComplete = true;
+  }
 }
 String readLegacyBookmark() {
   prefs.begin("reading", true);
@@ -935,7 +967,7 @@ String readLegacyBookmark() {
 }
 
 bool isValidBookmark(const String &value) {
-  return bookmarkPageNumber(value) > 0;
+  return bookmarkPageNumber(value) >= 0;
 }
 
 String readSdBookmark() {
@@ -1025,28 +1057,32 @@ void clearBookmark() {
 }
 
 void saveBookmark() {
-  if (currentPage <= 0) {
-    clearBookmark();
-    return;
-  }
+  if (!currentFileName.length() || currentPage < 0) return;
   String title = cleanBookmarkTitle(readerPageFirstSentence);
   if (!title.length()) title = currentFileName;
-  String value = currentFileName + "#" + String(currentPage) + "|" + title;
+  const String value = currentFileName + "#" + String(currentPage) + "|" + title;
   if (sdCardAvailable && writeSdBookmark(value)) {
     prefs.begin("reading", false);
     prefs.putString("bm", value);
     prefs.end();
-    Serial.printf("[BOOKMARK] saved page=%d title=%s to SD and NVS backup\\n", currentPage, title.c_str());
+    Serial.printf("[BOOKMARK] saved page=%d title=%s to SD and NVS backup\n", currentPage, title.c_str());
     return;
   }
   prefs.begin("reading", false);
   prefs.putString("bm", value);
   prefs.end();
-  Serial.printf("[BOOKMARK] SD unavailable/write failed; saved page=%d title=%s to NVS fallback\\n",
+  Serial.printf("[BOOKMARK] SD unavailable/write failed; saved page=%d title=%s to NVS fallback\n",
                 currentPage, title.c_str());
 }
 
 // ==================== 休眠控制 ====================
+static bool isMainHomeScreen() {
+  return currentMode == FILE_LIST && currentPath == "/" &&
+         !displaySettingsMode && !keyTestMode && !fontSettingsMode &&
+         !wifiSettingsMode && !displaySavePrompt && !displayChangeNotice &&
+         !askContinueReading && !showingChapters && !readingMenuMode;
+}
+
 void enterSleep() {
   if (isSleeping) return;
   isSleeping = true;
@@ -1096,7 +1132,51 @@ void enterSleep() {
   isLowPower = false;
   lastActivityTime = millis();
   REQUEST_FULL_REFRESH();
-  Serial.println("[SLEEP] wake recovery complete; reader state retained");
+  Serial.println("[SLEEP] light-sleep wake recovery complete; main home remains active");
+}
+
+void enterDeepSleep() {
+  if (isSleeping) return;
+  pinMode(KEY_MODE, INPUT_PULLUP);
+  pinMode(KEY_DOWN, INPUT_PULLUP);
+  if (digitalRead(KEY_MODE) == LOW || digitalRead(KEY_DOWN) == LOW) {
+    Serial.println("[SLEEP] deep sleep deferred: wake key is still held");
+    lastActivityTime = millis();
+    return;
+  }
+
+  const uint64_t wakeMask = (1ULL << KEY_MODE) | (1ULL << KEY_DOWN);
+  const esp_err_t wakeCfg =
+      esp_deep_sleep_enable_gpio_wakeup(wakeMask, ESP_GPIO_WAKEUP_GPIO_LOW);
+  if (wakeCfg != ESP_OK) {
+    Serial.printf("[SLEEP] deep GPIO wake configuration failed: %d; stay awake\n",
+                  (int)wakeCfg);
+    lastActivityTime = millis();
+    return;
+  }
+
+  isSleeping = true;
+  Serial.printf("[SLEEP] entering DEEP sleep; wake=MODE(GPIO%d)|DOWN(GPIO%d); UP(GPIO%d) is not a deep-wake source\n",
+                KEY_MODE, KEY_DOWN, KEY_UP);
+  display.powerOff();
+  delay(50);
+  rgbLedWrite(8, 0, 0, 0);
+  pinMode(9, OUTPUT);
+  digitalWrite(9, HIGH);
+
+  if (asyncScanRunning) stopAsyncScan();
+  if (txtFile) txtFile.close();
+  wqyEpf2.end();
+  if (sdCardAvailable) SD.end();
+  sdCardAvailable = false;
+  WiFi.mode(WIFI_OFF);
+  Serial.flush();
+  esp_deep_sleep_start();
+
+  // Deep-sleep start should not return. If the platform reports otherwise,
+  // restart cleanly instead of continuing with closed SD/font handles.
+  Serial.println("[SLEEP] deep-sleep start unexpectedly returned; restarting");
+  ESP.restart();
 }
 // ==================== 统一章节索引 / 可恢复后台扫描 ====================
 // 新索引统一存放在 /index/；文件名编码规则与旧 /.cache_*.ch 保持一致。
@@ -2305,6 +2385,7 @@ void displayReaderContent() {
     int y = topMargin;
     int globalScreenLine = 0;
     readerPageFirstSentence = "";
+    readerPageFirstSentenceComplete = false;
     drawnLines = 0;
     renderedTextLines = 0;
     pageReadBytes = 0;
@@ -2599,7 +2680,7 @@ void displayReaderMenu() {
   const int w = display.width();
   const int h = display.height();
   const bool portrait = isPortraitLayout();
-  const char* options[5] = {"章节目录", "保存书签", "返回书架", "字体设置", "继续阅读"};
+  const char* options[5] = {"章节目录", "保存书签", "返回首页", "字体设置", "继续阅读"};
   const uint8_t icons[5] = {READER_ICON_CHAPTERS, READER_ICON_BOOKMARK,
                             READER_ICON_BACK, READER_ICON_FONT, READER_ICON_BOOK};
   beginDisplayRefresh();
@@ -2610,13 +2691,12 @@ void displayReaderMenu() {
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    const char* title = "阅读菜单";
-    drawMainText(title, (w - measureMainText(title)) / 2, 19);
+    const String header = readingMenuMessage.length()
+        ? fitUiText(readingMenuMessage, w - 14, 12) : String("阅读菜单");
+    const uint8_t headerSize = readingMenuMessage.length() ? 12 : 16;
+    drawMainText(header.c_str(), (w - measureMainText(header.c_str(), headerSize)) / 2,
+                 19, headerSize);
     display.drawFastHLine(5, 26, w - 10, GxEPD_BLACK);
-    if (readingMenuMessage.length()) {
-      const String msg = fitUiText(readingMenuMessage, w - 14, 11);
-      drawMainText(msg.c_str(), 7, 39, 11);
-    }
     if (portrait) {
       for (uint8_t i = 0; i < 5; ++i) {
         const int rowY = 62 + i * 40;
@@ -2633,7 +2713,7 @@ void displayReaderMenu() {
         const int col = (i == 1 || i == 3) ? 1 : 0;
         const int row = (i == 4) ? 2 : (i >= 2 ? 1 : 0);
         const int cellX = 5 + col * (cellW + 4);
-        const int rowY = 53 + row * 25;
+        const int rowY = 48 + row * 29;
         if (i == readingMenuSelected) display.drawRoundRect(cellX, rowY - 20, cellW, 24, 2, GxEPD_BLACK);
         drawReaderIcon36(icons[i], cellX + 3, rowY - 19);
         drawMainText(options[i], cellX + 31, rowY, 13);
@@ -3169,7 +3249,7 @@ void openSelectedFile() {
   int markSep = bookmark.indexOf('#');
   if (markSep > 0 && bookmark.substring(0, markSep) == currentFileName) {
     int markPage = bookmarkPageNumber(bookmark);
-    if (markPage > 0) {
+    if (markPage >= 0) {
       const int titleSep = bookmark.indexOf('|', markSep + 1);
       if (titleSep >= 0) savedBookmarkTitle = cleanBookmarkTitle(bookmark.substring(titleSep + 1));
       savedBookmarkPage = markPage;
@@ -4175,7 +4255,9 @@ void setup() {
   Serial.println();
   Serial.println("[BOOT] ESP32-C3 key diagnostic firmware");
   Serial.println("[BOOT] Serial=115200; key pins MODE=1 UP=12 DOWN=0; INPUT_PULLUP");
-  Serial.println("[POWER] power-saving schedule enabled; 40MHz downclock at 5 min, GPIO light sleep at 10 min");
+  const esp_sleep_wakeup_cause_t bootWakeCause = esp_sleep_get_wakeup_cause();
+  Serial.printf("[BOOT] wake cause=%d; startup target=main home\n", (int)bootWakeCause);
+  Serial.println("[POWER] 5 min away from home -> return home + light sleep; home idle 5 min -> deep sleep");
   const BaseType_t usbDiagTaskCreated = xTaskCreate(
       usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, nullptr);
   Serial.printf("[USB-DIAG] heartbeat task %s\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
@@ -4311,50 +4393,65 @@ void setup() {
   // This prevents the home screen from waiting for the first key event
   // to trigger the initial e-paper refresh.
   updateDisplay();
+  lastActivityTime = millis();
 }
 
 void loop() {
   reportKeyMonitor();
   serviceWifiAndClock();
-  if (askContinueReading) {
+  if (isSleeping) return;
+
+  // A screen-replacement confirmation is a safety instruction; do not dismiss it
+  // automatically while the user is preparing to power down and swap panels.
+  if (displayChangeNotice) {
     handleKeys();
-    if (askContinueReading && asyncScanRunning) scanBookBatch();
+    delay(10);
     return;
   }
 
-  if (isSleeping) return;
-
   const uint32_t idleMs = (uint32_t)(millis() - lastActivityTime);
-  if (!isLowPower && idleMs >= TIMEOUT_RETURN_MENU) {
-    if (currentMode == READER || askContinueReading || showingChapters) {
-      if (currentMode == READER) {
-        stopAsyncScan();
-        saveBookmark();
-      }
-      showingChapters = false;
-      readingMenuMode = false;
-      askContinueReading = false;
-      currentMode = FILE_LIST;
-      REQUEST_FULL_REFRESH();
-    }
-    setCpuFrequencyMhz(40);
-    isLowPower = true;
-  }
-
-  if (idleMs >= TIMEOUT_DEEP_SLEEP) {
+  if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen()) {
+    Serial.println("[POWER] idle 5 min outside main home: save position, return home, then light sleep");
     if (currentMode == READER) {
       stopAsyncScan();
       saveBookmark();
     }
-    if (currentPath != "/") {
-      currentPath = "/";
-      scanFilesInDirectory(currentPath);
-    }
+    if (asyncScanRunning) stopAsyncScan();
+    if (txtFile) txtFile.close();
+
     showingChapters = false;
     readingMenuMode = false;
+    readingMenuSelected = 0;
+    readingMenuMessage = "";
     askContinueReading = false;
+    displaySettingsMode = false;
+    displaySettingsPopup = 0;
+    displaySavePrompt = false;
+    fontSettingsMode = false;
+    wifiSettingsMode = false;
+    wifiModeTapPending = false;
+    keyTestMode = false;
     currentMode = FILE_LIST;
+    currentPath = "/";
+    scanFilesInDirectory(currentPath);
+    REQUEST_FULL_REFRESH();
+    updateDisplay();  // Finish the home-screen refresh before sleeping.
+    setCpuFrequencyMhz(40);
+    isLowPower = true;
     enterSleep();
+    return;
+  }
+
+  if (isMainHomeScreen() && idleMs >= TIMEOUT_DEEP_SLEEP) {
+    Serial.println("[POWER] main home idle 5 min: persist last position and enter deep sleep");
+    if (currentFileName.length()) saveBookmark();
+    enterDeepSleep();
+    return;
+  }
+
+  if (askContinueReading) {
+    handleKeys();
+    if (askContinueReading && asyncScanRunning) scanBookBatch();
     return;
   }
 
