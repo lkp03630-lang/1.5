@@ -359,6 +359,7 @@ static uint8_t classifyFileIcon(const String& displayName, const String& fullPat
 bool askContinueReading = false;
 int continueChoice = 0;
 int savedBookmarkPage = 0;
+String savedBookmarkTitle;
 bool popupDrawn = false;
 bool popupNeedsFullRefresh = true;
 unsigned long popupStartTime = 0;
@@ -2715,6 +2716,7 @@ void displayAskContinue() {
   int cardY = (h - cardH) / 2;
   char titleStr[] = "继续阅读", infoStr[32];
   sprintf(infoStr, "读到第 %d 页", savedBookmarkPage + 1);
+  String bookmarkTitleLine = fitUiText(savedBookmarkTitle, cardW - 16, 10);
 
   if (popupNeedsFullRefresh) {
   beginDisplayRefresh(true);
@@ -2740,14 +2742,19 @@ void displayAskContinue() {
 
     int infoW = measureMainText(infoStr);
     drawMainText(infoStr, (w - infoW) / 2, cardY + 46);
+    if (bookmarkTitleLine.length()) {
+      u8g2Fonts.setFont(FONT_TINY);
+      drawMainText(bookmarkTitleLine.c_str(), cardX + 8, cardY + 65, 10);
+      u8g2Fonts.setFont(FONT_MAIN);
+    }
 
     const char* continueLabel = continueChoice == 0 ? "> 继续" : "  继续";
     const char* homeLabel = continueChoice == 1 ? "> 首页" : "  首页";
     if (portrait) {
-      drawMainText(continueLabel, (w - measureMainText(continueLabel)) / 2, cardY + 94);
-      drawMainText(homeLabel, (w - measureMainText(homeLabel)) / 2, cardY + 120);
+      drawMainText(continueLabel, (w - measureMainText(continueLabel)) / 2, cardY + 101);
+      drawMainText(homeLabel, (w - measureMainText(homeLabel)) / 2, cardY + 127);
     } else {
-      const int optY = cardY + 68;
+      const int optY = cardY + 87;
       drawMainText(continueLabel, w / 2 - 55 - measureMainText(continueLabel) / 2, optY);
       drawMainText(homeLabel, w / 2 + 55 - measureMainText(homeLabel) / 2, optY);
     }
@@ -3153,6 +3160,7 @@ void openSelectedFile() {
   askContinueReading = false;
   continueChoice = 0;
   savedBookmarkPage = 0;
+  savedBookmarkTitle = "";
   popupDrawn = false;
   popupNeedsFullRefresh = true;
   String bookmark = loadBookmark();
@@ -3160,6 +3168,8 @@ void openSelectedFile() {
   if (markSep > 0 && bookmark.substring(0, markSep) == currentFileName) {
     int markPage = bookmarkPageNumber(bookmark);
     if (markPage > 0) {
+      const int titleSep = bookmark.indexOf('|', markSep + 1);
+      if (titleSep >= 0) savedBookmarkTitle = cleanBookmarkTitle(bookmark.substring(titleSep + 1));
       savedBookmarkPage = markPage;
       askContinueReading = true;
       popupStartTime = millis();
