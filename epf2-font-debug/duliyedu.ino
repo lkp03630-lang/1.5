@@ -2431,7 +2431,7 @@ static void displayWifiSettings() {
       display.drawFastHLine(9, y1 + 21, leftW - 8, GxEPD_BLACK);
     }
     drawMainText("密码", 9, y2, 14);
-    // Show the password while editing so upper/lowercase and symbols can be verified.
+    // Show the password while editing; uppercase, lowercase and symbols remain distinguishable.
     // Keep a compact visible window and scroll it to follow the edit cursor.
     String passwordView = wifiPassword;
     const uint8_t passwordWindow = portrait ? 18 : 13;
