@@ -151,7 +151,7 @@ def check_reader_runtime_contracts(root):
                   'wp.getString("pass"', 'wifiPassword = wp.getString("pass", "")',
                   'wifiSsid = wp.getString("ssid", "CMCC-iM5V")']:
         if token not in ino: die(f"Wi-Fi setup/NTP contract missing: {token}")
-    if "password=(hidden)" not in ino or "String passwordView = wifiPassword" not in ino or "masked +=" in ino:
+    if "password=(hidden)" not in ino or "passwordView = wifiPassword" not in ino or "masked +=" in ino:
         die("Wi-Fi password must be visible in the settings UI but hidden in serial diagnostics")
 
     if "wifiSsid.length() && wifiPassword.length()" not in ino:
