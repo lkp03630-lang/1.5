@@ -728,7 +728,7 @@ static uint32_t readerLayoutSignature() {
     (uint32_t)displayRotation, wqyEpf2.ready() ? 1UL : 0UL,
     (uint32_t)READER_LINE_HEIGHT, (uint32_t)READER_LEFT_MARGIN,
     (uint32_t)READER_RIGHT_MARGIN,
-    readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0UL, 2UL
+    readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0UL, 3UL
   };
   for (uint8_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i) {
     uint32_t v = values[i];
