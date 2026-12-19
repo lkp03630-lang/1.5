@@ -1295,6 +1295,20 @@ void enterDeepSleep() {
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
 
+  // Keep the two proven indicator-off states latched throughout deep sleep.
+  // GPIO8 is left LOW after the WS2812 black frame; GPIO12 is OUTPUT LOW.
+  // Hold only these indicator pins: MODE(GPIO1) and DOWN(GPIO0) must remain
+  // free to act as deep-sleep wake sources.
+  pinMode(8, OUTPUT);
+  digitalWrite(8, LOW);
+  pinMode(KEY_UP, OUTPUT);
+  digitalWrite(KEY_UP, LOW);
+  const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
+  const esp_err_t hold12 = gpio_hold_en(GPIO_NUM_12);
+  gpio_deep_sleep_hold_en();
+  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO12=%d deep_hold=1\\n",
+                (int)hold8, (int)hold12);
+
   // Stop all diagnostic TX before deep sleep. The heartbeat task was the
   // remaining once-per-second serial producer visible during the sleep notice;
   // on boards/adapters with a TX indicator this can look like an LED still flashing.
@@ -4380,6 +4394,11 @@ static void serviceWifiAndClock() {
 }
 
 void setup() {
+  // Release GPIO holds latched by the previous deep-sleep session before
+  // restoring normal key and RGB operation after wake/reset.
+  gpio_deep_sleep_hold_dis();
+  gpio_hold_dis(GPIO_NUM_8);
+  gpio_hold_dis(GPIO_NUM_12);
   Serial.begin(115200);
   const String firmwareVersion = String("duliyedu Build") + FIRMWARE_BUILD;
   Serial.printf("[FIRMWARE] %s\n", firmwareVersion.c_str());
