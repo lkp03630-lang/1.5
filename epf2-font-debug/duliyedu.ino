@@ -1072,6 +1072,12 @@ void enterSleep() {
     REQUEST_FULL_REFRESH();
     return;
   }
+  // Release the SD-backed font handle and card before sleeping; RAM state is retained.
+  wqyEpf2.end();
+  SD.end();
+  sdCardAvailable = false;
+  pinMode(SD_CS, OUTPUT);
+  digitalWrite(SD_CS, HIGH);
   const esp_err_t sleepResult = esp_light_sleep_start();
   const esp_sleep_wakeup_cause_t wakeCause = esp_sleep_get_wakeup_cause();
   Serial.printf("[SLEEP] woke result=%d cause=%d levels M=%d UP=%d DOWN=%d\\n",
@@ -1084,9 +1090,6 @@ void enterSleep() {
   SPI.begin(EPD_SCK, EPD_MISO, EPD_MOSI, EPD_CS);
   display.init(115200, true, 10, false);
   display.setRotation(displayRotation);
-  wqyEpf2.end();
-  SD.end();
-  sdCardAvailable = false;
   initSDCard();
   if (wifiSsid.length() && wifiPassword.length()) WiFi.reconnect();
   isSleeping = false;
@@ -4172,7 +4175,7 @@ void setup() {
   Serial.println();
   Serial.println("[BOOT] ESP32-C3 key diagnostic firmware");
   Serial.println("[BOOT] Serial=115200; key pins MODE=1 UP=12 DOWN=0; INPUT_PULLUP");
-  Serial.println("[POWER] power-saving schedule enabled; 40MHz downclock at 5 min, deep sleep at 10 min");
+  Serial.println("[POWER] power-saving schedule enabled; 40MHz downclock at 5 min, GPIO light sleep at 10 min");
   const BaseType_t usbDiagTaskCreated = xTaskCreate(
       usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, nullptr);
   Serial.printf("[USB-DIAG] heartbeat task %s\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
