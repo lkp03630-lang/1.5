@@ -732,7 +732,7 @@ static uint32_t readerLayoutSignature() {
   const uint32_t values[] = {
     (uint32_t)display.width(), (uint32_t)display.height(),
     (uint32_t)displayRotation, wqyEpf2.ready() ? 1UL : 0UL,
-    (uint32_t)READER_LINE_HEIGHT, (uint32_t)READER_LEFT_MARGIN,
+    (uint32_t)readerFontSize, (uint32_t)READER_LINE_HEIGHT, (uint32_t)READER_LEFT_MARGIN,
     (uint32_t)READER_RIGHT_MARGIN,
     readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0UL, 4UL
   };
@@ -2409,13 +2409,14 @@ void displayFontSettings() {
     display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
     const int y1 = isPortraitLayout() ? 82 : 58;
     const int y2 = isPortraitLayout() ? 132 : 90;
-    if (fontSettingsSelected == 0) display.fillRect(4, y1 - 17, w - 8, 24, GxEPD_BLACK);
+    if (fontSettingsSelected == 0) display.fillRect(4, y1 - 13, 3, 17, GxEPD_BLACK);
     drawMainText("字体", 12, y1, 14);
     String name = "未发现兼容字体";
     for (uint8_t i = 0; i < installedFontCount; ++i)
       if (strcmp(installedFontPaths[i], activeFontPath) == 0) name = installedFontNames[i];
-    drawMainText(name.c_str(), max(78, w - measureMainText(name.c_str(), 12) - 10), y1, 12);
-    if (fontSettingsSelected == 1) display.fillRect(4, y2 - 17, w - 8, 24, GxEPD_BLACK);
+    name = fitUiText(name, w - 88, 12);
+    drawMainText(name.c_str(), w - measureMainText(name.c_str(), 12) - 10, y1, 12);
+    if (fontSettingsSelected == 1) display.fillRect(4, y2 - 13, 3, 17, GxEPD_BLACK);
     drawMainText("字号", 12, y2, 14);
     String size = String(readerFontSize) + " px";
     drawMainText(size.c_str(), w - measureMainText(size.c_str(), 14) - 12, y2, 14);
