@@ -770,8 +770,12 @@ static bool nextWrappedRange(const String &line, int start, int maxWidth,
     const uint8_t c = (uint8_t)line[offset];
     const int bytes = utf8BytesAt(line, offset);
     if (legacyCharMode && count >= maxChars) break;
-    String piece = line.substring(offset, offset + bytes);
-    const int pieceWidth = measureMainText(piece.c_str());
+    // Avoid allocating a temporary Arduino String for every UTF-8 character.
+    // Reader wrapping measures thousands of glyphs on long pages; a tiny stack
+    // buffer keeps the hot path deterministic and reduces heap fragmentation.
+    char piece[5] = {0, 0, 0, 0, 0};
+    for (int i = 0; i < bytes && i < 4; ++i) piece[i] = line[offset + i];
+    const int pieceWidth = measureMainText(piece);
     if (count > 0 && width + pieceWidth > maxWidth) {
       if (lastSpaceStart >= start) { end = lastSpaceStart; next = lastSpaceEnd; }
       else { end = offset; next = offset; }
@@ -2162,6 +2166,8 @@ void displayReaderContent() {
   int renderedTextLines = 0;
   uint32_t pageReadBytes = 0;
   uint32_t pageReadLines = 0;
+  uint32_t pageDrawElapsedMs = 0;
+  uint32_t pageNextPageElapsedMs = 0;
   int jumpPos = -1;
   bool isBodyFromJump = false;
   bool isBodyFromChapterIndex = false;
@@ -2224,6 +2230,7 @@ void displayReaderContent() {
     renderedTextLines = 0;
     pageReadBytes = 0;
     pageReadLines = 0;
+    const uint32_t pageDrawStartedAt = millis();
     if (jumpPos >= 0) txtFile.seek(jumpPos);
     else skipBOM(txtFile);
 
@@ -2291,7 +2298,16 @@ void displayReaderContent() {
     String percentStr = (asyncScanRunning && !scanStatusSuppressedByActivity) ? "~" + String(percent) + "%" : String(percent) + "%";
     const int pw = measureMainText(percentStr.c_str(), 12);
     drawMainText(percentStr.c_str(), w - pw - 1, h - 3, 12);
-  } while (display.nextPage());
+    pageDrawElapsedMs += millis() - pageDrawStartedAt;
+
+    // GxEPD2 may perform the panel transfer and BUSY wait in nextPage().
+    // Measure it separately so a slow full refresh is not mistaken for slow
+    // SD/font rendering.
+    const uint32_t nextPageStartedAt = millis();
+    const bool hasMorePages = display.nextPage();
+    pageNextPageElapsedMs += millis() - nextPageStartedAt;
+    if (!hasMorePages) break;
+  } while (true);
 
   endDisplayRefresh();
   readerContentEmpty = (renderedTextLines == 0);
@@ -2299,6 +2315,11 @@ void displayReaderContent() {
                 currentPage + 1, (unsigned long)txtFile.size(),
                 (unsigned long)pageReadLines, (unsigned long)pageReadBytes,
                 drawnLines, renderedTextLines, readerContentEmpty ? 1 : 0,
+                (unsigned long)(millis() - pageRenderStartedAt));
+  Serial.printf("[READER TIMING] page=%d render=%lu ms nextPage=%lu ms total=%lu ms\n",
+                currentPage + 1,
+                (unsigned long)pageDrawElapsedMs,
+                (unsigned long)pageNextPageElapsedMs,
                 (unsigned long)(millis() - pageRenderStartedAt));
   txtFile.seek(0);
   waitRefresh();
