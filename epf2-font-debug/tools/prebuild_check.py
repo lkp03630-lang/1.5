@@ -93,7 +93,21 @@ def check_reader_runtime_contracts(root):
     if "rgbLedWrite(8, 20, 0, 0)" in update:
         die("work indicator must not stay lit for the complete display refresh")
     if "pulseWorkLed();" not in update:
-        die("display refresh must request a short non-blocking work-light pulse")
+        die("display refresh must retain the work-light request call site")
+    if "#define GPIO8_WORK_LED_ISOLATION_TEST 1" not in ino:
+        die("GPIO8 lamp-isolation diagnostic build flag is missing")
+    pulse_start = ino.index("static void pulseWorkLed() {")
+    pulse_end = ino.index("\n}", pulse_start) + 2
+    pulse_fn = ino[pulse_start:pulse_end]
+    if "#if GPIO8_WORK_LED_ISOLATION_TEST" not in pulse_fn or "return;" not in pulse_fn:
+        die("GPIO8 isolation mode must suppress normal activity pulse notifications")
+    setup_start = ino.index("void setup() {")
+    setup_end = ino.index("\n}", setup_start) + 2
+    setup_fn = ino[setup_start:setup_end]
+    if "GPIO8 activity pulses DISABLED for lamp isolation" not in setup_fn:
+        die("setup must identify the GPIO8 lamp-isolation diagnostic firmware")
+    if "#if GPIO8_WORK_LED_ISOLATION_TEST" not in setup_fn:
+        die("GPIO8 pulse task creation must be disabled in isolation mode")
     header_start = ino.index("void writeScanHeader(File &f, bool complete) {")
     header_end = ino.index("\n}", header_start) + 2
     header_fn = ino[header_start:header_end]
