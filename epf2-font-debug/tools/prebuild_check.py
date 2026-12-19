@@ -121,6 +121,8 @@ def check_reader_runtime_contracts(root):
         die("chapter list must distinguish active scan from completed empty index")
     if "#define ASYNC_SCAN_BYTES_PER_LOOP 8192" not in ino:
         die("chapter scan batch budget was not increased")
+    if "return READER_LINES_PER_PAGE;" not in ino or "READER_BODY_CHARS : 0UL, 4UL" not in ino:
+        die("seven-row landscape layout/cache-signature contract missing")
     loop_start = ino.index("void loop() {")
     loop_end = ino.index("\n}", loop_start) + 2
     loop_body = ino[loop_start:loop_end]
