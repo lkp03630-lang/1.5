@@ -62,6 +62,32 @@ def check_sources(root):
         if t not in c: die(f"runtime EPF2/cache guard missing: {t}")
     print(f"[PRECHECK] source structure, local includes and API checks passed ({len(fs)} files)")
 
+def check_reader_runtime_contracts(root):
+    ino=(root/"duliyedu.ino").read_text(encoding="utf-8")
+    required=[
+      "static void workLedPulseTask(void *parameter)",
+      "vTaskDelay(pdMS_TO_TICKS(55))",
+      "static void pulseWorkLed()",
+      "const BaseType_t ledTaskCreated = xTaskCreate(",
+      "pulseWorkLed();",
+      "selectedFileIndex >= fileCount",
+      "SD.open(fullPath, FILE_READ)",
+      "const bool initialSeekOk = txtFile.seek(0);",
+      "[BOOK READY FAIL] initial seek failed",
+      "stopAsyncScan();",
+      "startAsyncScan();"
+    ]
+    for token in required:
+        if token not in ino: die(f"reader runtime contract missing: {token}")
+    update_start=ino.index("void updateDisplay() {")
+    update_end=ino.index("\n}",update_start)+2
+    update=ino[update_start:update_end]
+    if "rgbLedWrite(8, 20, 0, 0)" in update:
+        die("work indicator must not stay lit for the complete display refresh")
+    if "pulseWorkLed();" not in update:
+        die("display refresh must request a short non-blocking work-light pulse")
+    print("[PRECHECK] work-light pulse and book-open safety contracts passed")
+
 def check_font(path, meta_path):
     b=path.read_bytes(); m=json.loads(meta_path.read_text(encoding="utf-8"))
     digest=hashlib.sha256(b).hexdigest()
@@ -108,7 +134,7 @@ def main():
     p.add_argument("--font",required=True,type=pathlib.Path)
     p.add_argument("--metadata",required=True,type=pathlib.Path)
     a=p.parse_args()
-    check_sources(a.sketch); check_font(a.font,a.metadata)
+    check_sources(a.sketch); check_reader_runtime_contracts(a.sketch); check_font(a.font,a.metadata)
     print("[PRECHECK] ALL CHECKS PASSED — Arduino compilation may start")
 
 if __name__=="__main__":
