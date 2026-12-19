@@ -191,10 +191,11 @@ def check_reader_runtime_contracts(root):
     if "(1ULL << KEY_MODE) | (1ULL << KEY_DOWN)" not in deep_sleep_fn:
         die("deep sleep wake sources must be MODE GPIO1 and DOWN GPIO0")
     led_shutdown_tokens = [
+        "workLedShutdownRequested = true",
+        "xTaskNotifyGive(workLedPulseTaskHandle)",
+        "workLedShutdownComplete",
         "vTaskSuspend(workLedPulseTaskHandle)",
         "rgbLedWrite(8, 0, 0, 0)",
-        "pinMode(8, OUTPUT)",
-        "digitalWrite(8, LOW)",
         "pinMode(9, OUTPUT)",
         "digitalWrite(9, HIGH)",
         "pinMode(SD_CS, OUTPUT)",
