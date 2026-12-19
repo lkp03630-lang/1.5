@@ -61,19 +61,31 @@ int partialRefreshCount = 0;
 // Keep the original non-blocking 55 ms activity pulse; never hold it on during
 // the multi-second e-paper BUSY interval.
 static TaskHandle_t workLedPulseTaskHandle = nullptr;
+static volatile bool workLedShutdownRequested = false;
+static volatile bool workLedShutdownComplete = false;
 static void workLedPulseTask(void *parameter) {
   (void)parameter;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (workLedShutdownRequested) {
+      rgbLedWrite(8, 0, 0, 0);
+      workLedShutdownComplete = true;
+      vTaskSuspend(nullptr);
+    }
     rgbLedWrite(8, 18, 0, 0);
     vTaskDelay(pdMS_TO_TICKS(55));
     rgbLedWrite(8, 0, 0, 0);
     Serial.println("[LED] activity pulse completed (GPIO8 RGB off)");
+    if (workLedShutdownRequested) {
+      workLedShutdownComplete = true;
+      vTaskSuspend(nullptr);
+    }
     (void)ulTaskNotifyTake(pdTRUE, 0);
   }
 }
 static void pulseWorkLed() {
-  if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
+  if (workLedPulseTaskHandle && !workLedShutdownRequested)
+    xTaskNotifyGive(workLedPulseTaskHandle);
 }
 
 // USB CDC diagnostic heartbeat: runs independently of setup()/loop() progress.
@@ -1224,18 +1236,26 @@ void enterDeepSleep() {
   display.powerOff();
   delay(50);
 
-  // Match the known-good board-wide LED-off sequence from the stable build.
-  // Stop the pulse worker first so it cannot rewrite GPIO8 during shutdown.
-  if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
+  // Ask the RGB worker to finish its current 55 ms pulse and transmit the
+  // black frame itself. This avoids suspending it while the red frame is active.
+  workLedShutdownRequested = true;
+  workLedShutdownComplete = false;
+  if (workLedPulseTaskHandle) {
+    xTaskNotifyGive(workLedPulseTaskHandle);
+    const uint32_t ledWaitStart = millis();
+    while (!workLedShutdownComplete && (millis() - ledWaitStart) < 250) {
+      vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    vTaskSuspend(workLedPulseTaskHandle);
+  }
+  // Repeat the all-black frame from the sleep-control context after the worker
+  // has stopped; leave GPIO8 under the RGB driver rather than changing its mode.
   rgbLedWrite(8, 0, 0, 0);
-  // WS2812 data idles LOW after the all-black frame; do not hold its data
-  // line HIGH throughout deep sleep.
-  pinMode(8, OUTPUT);
-  digitalWrite(8, LOW);
+  delay(3);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
-  delay(2);
-  Serial.println("[LED] deep-sleep shutdown: pulse task suspended; RGB black frame sent; GPIO8=LOW; GPIO9=HIGH");
+  Serial.printf("[LED] deep-sleep RGB shutdown: worker_ack=%u; black frame resent; GPIO9=HIGH\\n",
+                workLedShutdownComplete ? 1 : 0);
 
   if (asyncScanRunning) stopAsyncScan();
   if (txtFile) txtFile.close();
