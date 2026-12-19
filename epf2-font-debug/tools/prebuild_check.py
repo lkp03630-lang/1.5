@@ -60,6 +60,9 @@ def check_sources(root):
     for t in ["available=", "legacy %ux%u font retained", "_ready && _legacyFixedSize"]:
         if t not in c: die(f"legacy EPF2 graceful fallback contract missing: {t}")
     for t in ['memcmp(magic, "E2MF", 4)',"le16(mh + 6) != 16",
+              "const uint16_t flags = le16(d + 2);",
+              "const uint16_t fh = fw;",
+              "flags != 0 || fw < 12 || fw > 16",
               "_fileBaseOffset + le32(entry + 4)","entry.fontSize == _selectedSize"]:
         if t not in c: die(f"runtime EPF2/cache guard missing: {t}")
     print(f"[PRECHECK] source structure, local includes and API checks passed ({len(fs)} files)")
