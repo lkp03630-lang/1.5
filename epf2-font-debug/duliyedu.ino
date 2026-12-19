@@ -372,6 +372,9 @@ bool fontSettingsMode = false;
 uint8_t fontSettingsSelected = 0;
 static bool wifiSettingsMode = false;
 static uint8_t wifiEditField = 0, wifiEditPos = 0;
+static bool wifiModeTapPending = false;
+static uint32_t wifiModeTapAt = 0;
+static const uint32_t WIFI_MODE_DOUBLE_TAP_MS = 350;
 static String wifiSsid, wifiPassword;
 static bool wifiNtpConfigured = false;
 static uint32_t wifiLastAttempt = 0;
@@ -2439,8 +2442,8 @@ static void displayWifiSettings() {
       drawMainText(wifiPassword.length() ? "正在尝试连接" : "请填写密码", rightX, infoY + 33, 10);
     }
     drawMainText("UP/DOWN改字符", rightX, portrait ? h - 38 : h - 29, 10);
-    drawMainText("M移位  M+UP切项目", rightX, portrait ? h - 24 : h - 16, 10);
-    drawMainText("长按M保存", 8, h - 3, 10);
+    drawMainText("M双击切换SSID/密码", rightX, portrait ? h - 24 : h - 16, 10);
+    drawMainText("单击M移位  长按M保存", 8, h - 3, 10);
   } while (display.nextPage());
   endDisplayRefresh();
 }
@@ -3066,7 +3069,10 @@ void openSelectedFile() {
 }
 
 void handleModeLongPress() {
-  if (wifiSettingsMode) { saveWifiCredentials(); wifiSettingsMode = false; startWifiConnection(); REQUEST_FULL_REFRESH(); return; }
+  if (wifiSettingsMode) {
+    wifiModeTapPending = false;
+    saveWifiCredentials(); wifiSettingsMode = false; startWifiConnection(); REQUEST_FULL_REFRESH(); return;
+  }
   if (fontSettingsMode) { fontSettingsMode = false; REQUEST_FULL_REFRESH(); return; }
   if (keyTestMode) {
     keyTestMode = false;
@@ -3216,18 +3222,8 @@ void processKeyEvent(const KeyEvent &event) {
 
     if (askContinueReading) popupStartTime = event.timeMs;
 
-    // Wi-Fi设置中 M+UP 立即切换SSID/密码编辑项；普通页面保留方向组合键。
-    if (wifiSettingsMode && !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
-      const uint32_t delta = (uint32_t)abs((int32_t)(modeKeyTrack.downAt - upKeyTrack.downAt));
-      if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
-        orientationComboLatched = true;
-        modeKeyTrack.longTriggered = true;
-        upKeyTrack.longTriggered = true;
-        wifiEditField = (wifiEditField + 1) % 2;
-        wifiEditPos = 0;
-        REQUEST_FULL_REFRESH();
-      }
-    } else if (!keyTestMode && !askContinueReading && !displaySettingsMode && !wifiSettingsMode && !fontSettingsMode &&
+    // M+UP 始终保留为屏幕方向切换组合键；Wi-Fi字段切换使用 MODE 双击。
+    if (!keyTestMode && !askContinueReading && !displaySettingsMode && !fontSettingsMode &&
         !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
       const uint32_t delta = (uint32_t)abs((int32_t)(modeKeyTrack.downAt - upKeyTrack.downAt));
       if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
@@ -3338,7 +3334,22 @@ void processKeyEvent(const KeyEvent &event) {
     if (heldMs >= KEY_LONG_PRESS_MS) {
       if (!longAlreadyTriggered) handleModeLongPress();
     } else if (!longAlreadyTriggered) {
-      handleKey('M');
+      if (wifiSettingsMode) {
+        if (wifiModeTapPending &&
+            (uint32_t)(event.timeMs - wifiModeTapAt) <= WIFI_MODE_DOUBLE_TAP_MS) {
+          wifiModeTapPending = false;
+          wifiEditField = (wifiEditField + 1) % 2;
+          wifiEditPos = 0;
+          REQUEST_FULL_REFRESH();
+          Serial.printf("[WIFI UI] edit field=%s (MODE double-tap)\\n",
+                        wifiEditField == 0 ? "SSID" : "password");
+        } else {
+          wifiModeTapPending = true;
+          wifiModeTapAt = event.timeMs;
+        }
+      } else {
+        handleKey('M');
+      }
     }
     return;
   }
@@ -3419,6 +3430,13 @@ void handleKeys() {
   // 只有电平稳定达到消抖时间，才交给按键处理函数
   uint32_t now = millis();
   processStableKeyEdges(now);
+
+  // Wi-Fi中MODE单击延迟一个双击窗口：超时才移动字符光标，双击则切换SSID/密码。
+  if (wifiSettingsMode && wifiModeTapPending &&
+      (uint32_t)(now - wifiModeTapAt) > WIFI_MODE_DOUBLE_TAP_MS) {
+    wifiModeTapPending = false;
+    handleKey('M');
+  }
 
   // MODE 长按达到阈值立即执行一次；释放边沿只负责结束按压，不会再补发短按。
   if (modeKeyTrack.down && !modeKeyTrack.longTriggered &&
