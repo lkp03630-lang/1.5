@@ -6,6 +6,7 @@ on:
       - "epf2-font-debug/duliyedu.ino"
       - "epf2-font-debug/*.h"
       - "epf2-font-debug/*.cpp"
+      - "epf2-font-debug/tools/prebuild_check.py"
       - ".github/workflows/build-esp32-reader.yml"
   workflow_dispatch:
 
@@ -22,6 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Python validation runtime
+        run: |
+          python3 --version
+          python3 -m py_compile epf2-font-debug/tools/prebuild_check.py
 
       - name: Install Arduino CLI
         run: |
@@ -69,6 +75,13 @@ jobs:
           cp epf2-font-debug/*.h /tmp/arduino-build/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-build/duliyedu/
           printf '#define FIRMWARE_BUILD "%s"\n' "$GITHUB_RUN_NUMBER" > /tmp/arduino-build/duliyedu/BuildInfo.h
+
+      - name: Pre-build source and font validation (must pass before compile)
+        run: |
+          python3 epf2-font-debug/tools/prebuild_check.py \
+            --sketch /tmp/arduino-build/duliyedu \
+            --font /tmp/wqy-font/WQY_GB2312_MultiSize.epf \
+            --metadata /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json
 
       - name: Compile for ESP32-C3 Dev Module (UART0 / CH340)
         run: |
