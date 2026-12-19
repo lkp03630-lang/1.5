@@ -2317,7 +2317,7 @@ void displayReaderContent() {
                 (unsigned long)pageNextPageElapsedMs,
                 (unsigned long)(millis() - pageRenderStartedAt));
   const WqyEpf2Font::TimingStats fontTiming = wqyEpf2.timingStats();
-  Serial.printf("[READER DETAIL] bookSD=%lu us wrap=%lu us textDraw=%lu us fontSD=%lu us glyphLookup=%lu us pixelDraw=%lu us\\n",
+  Serial.printf("[READER DETAIL] bookSD=%lu us wrap=%lu us textDraw=%lu us fontSD=%lu us glyphLookup=%lu us pixelDraw=%lu us\n",
                 (unsigned long)pageBookReadUs, (unsigned long)pageWrapUs,
                 (unsigned long)pageTextDrawUs, (unsigned long)fontTiming.sdReadUs,
                 (unsigned long)fontTiming.glyphLookupUs,
@@ -2705,7 +2705,7 @@ static void scanInstalledFonts() {
       strlcpy(installedFontPaths[installedFontCount], paths[i].c_str(), sizeof(installedFontPaths[0]));
       strlcpy(installedFontNames[installedFontCount], names[i].c_str(), sizeof(installedFontNames[0]));
       ++installedFontCount;
-    } else Serial.printf("[FONT SCAN] incompatible: %s\\n", paths[i].c_str());
+    } else Serial.printf("[FONT SCAN] incompatible: %s\n", paths[i].c_str());
   }
   if (installedFontCount) {
     bool found = false;
@@ -2717,7 +2717,7 @@ static void scanInstalledFonts() {
       wqyEpf2.begin(activeFontPath, readerFontSize);
     }
   }
-  Serial.printf("[FONT SCAN] valid=%u path=%s size=%u\\n", installedFontCount, activeFontPath, readerFontSize);
+  Serial.printf("[FONT SCAN] valid=%u path=%s size=%u\n", installedFontCount, activeFontPath, readerFontSize);
 }
 
 void initSDCard() {
