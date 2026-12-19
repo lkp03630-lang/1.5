@@ -140,6 +140,15 @@ def check_reader_runtime_contracts(root):
         die("unified solid bookshelf book/folder icon contract missing")
     if "String fileList[MAX_FILES + 3]" not in ino or 'fileList[fileCount++] = "字体设置|@fontcfg"' not in ino:
         die("font settings bookshelf entry/capacity missing")
+    for token in ["#include <WiFi.h>", '"@wificfg"', 'Wi-Fi设置|@wificfg',
+                  "displayWifiSettings()", "saveWifiCredentials()", "startWifiConnection()",
+                  "serviceWifiAndClock()", "configTzTime(", 'wifiPrefs.getString("ssid"',
+                  'wifiPrefs.getString("pass"', 'wifiPassword = wp.getString("pass", "nacradnu")',
+                  'wifiSsid = wp.getString("ssid", "CMCC-iM5V")']:
+        if token not in ino: die(f"Wi-Fi setup/NTP contract missing: {token}")
+    if "password=(hidden)" not in ino or 'masked += \'*\'' not in ino:
+        die("Wi-Fi password must be hidden in serial/UI diagnostics")
+
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
         if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
     if "(uint32_t)readerFontSize, (uint32_t)READER_LINE_HEIGHT" not in ino:
