@@ -186,6 +186,16 @@ def check_reader_runtime_contracts(root):
     deep_sleep_fn = ino[ino.index("void enterDeepSleep() {"):ino.index("// ==================== 统一章节索引", ino.index("void enterDeepSleep() {"))]
     if "(1ULL << KEY_MODE) | (1ULL << KEY_DOWN)" not in deep_sleep_fn:
         die("deep sleep wake sources must be MODE GPIO1 and DOWN GPIO0")
+    led_shutdown_tokens = [
+        "vTaskSuspend(workLedPulseTaskHandle)",
+        "rgbLedWrite(8, 0, 0, 0)",
+        "pinMode(8, OUTPUT)",
+        "digitalWrite(8, HIGH)",
+        "pinMode(9, OUTPUT)",
+        "digitalWrite(9, HIGH)",
+    ]
+    if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
+        die("deep sleep must stop the RGB pulse task and force both board LED control pins to OFF state")
     if "(1ULL << KEY_UP)" in deep_sleep_fn:
         die("GPIO12 UP must not be configured as an ESP32-C3 deep-sleep wake source")
     if "if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen())" not in ino or "if (isMainHomeScreen() && idleMs >= TIMEOUT_DEEP_SLEEP)" not in ino:
