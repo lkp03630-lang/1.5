@@ -1262,6 +1262,14 @@ void enterDeepSleep() {
 
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
+
+  // GPIO12 also drives the dim indicator and is the UP key input while awake.
+  // UP is not a supported ESP32-C3 deep-sleep wake source, so drive it LOW
+  // only for deep sleep (the rebooted setup restores its normal key input mode).
+  pinMode(KEY_UP, OUTPUT);
+  digitalWrite(KEY_UP, LOW);
+  Serial.println("[LED] deep-sleep shutdown: UP/indicator GPIO12=OUTPUT LOW");
+
   Serial.flush();
   esp_deep_sleep_start();
 
