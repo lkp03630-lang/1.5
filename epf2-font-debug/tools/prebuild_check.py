@@ -136,6 +136,8 @@ def check_reader_runtime_contracts(root):
         die("external panel registry must accept explicit pair capabilities")
     if "厚实的封面书" not in ino or "单一大标签页" not in ino:
         die("unified solid bookshelf book/folder icon contract missing")
+    if "String fileList[MAX_FILES + 3]" not in ino or 'fileList[fileCount++] = "字体设置|@fontcfg"' not in ino:
+        die("font settings bookshelf entry/capacity missing")
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
         if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
     if "(uint32_t)readerFontSize, (uint32_t)READER_LINE_HEIGHT" not in ino:
