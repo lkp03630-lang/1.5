@@ -2395,6 +2395,29 @@ void displayChapterList() {
   waitRefresh();
 }
 
+static void displayWifiSettings() {
+  const int w = display.width(), h = display.height();
+  beginDisplayRefresh(); display.firstPage();
+  do {
+    display.fillScreen(GxEPD_WHITE); u8g2Fonts.begin(display);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK); u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    drawMainText("Wi-Fi设置", (w - measureMainText("Wi-Fi设置", 16)) / 2, 19, 16);
+    display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
+    const int y1 = isPortraitLayout() ? 70 : 53, y2 = isPortraitLayout() ? 112 : 78;
+    drawMainText("网络名称", 8, y1, 12);
+    String ssidView = wifiSsid; if (ssidView.length() > 22) ssidView = ssidView.substring(0, 22) + "…";
+    drawMainText(ssidView.c_str(), 8, y1 + 16, 12);
+    if (wifiEditField == 0) display.drawFastHLine(8, y1 + 19, w - 16, GxEPD_BLACK);
+    drawMainText("密码", 8, y2, 12);
+    String masked; for (uint16_t i = 0; i < wifiPassword.length() && i < 32; ++i) masked += '*';
+    drawMainText(masked.c_str(), 8, y2 + 16, 12);
+    if (wifiEditField == 1) display.drawFastHLine(8, y2 + 19, w - 16, GxEPD_BLACK);
+    drawMainText(WiFi.status() == WL_CONNECTED ? "已连接" : "未连接/连接中", 8, h - 27, 12);
+    drawMainText("UP/DOWN改字符 M移位 长按M保存", 8, h - 8, 10);
+  } while (display.nextPage());
+  endDisplayRefresh();
+}
+
 void displayFontSettings() {
   const int w = display.width(), h = display.height();
   beginDisplayRefresh();
@@ -3529,6 +3552,25 @@ void handleKey(char k) {
     return;
   }
 
+  if (wifiSettingsMode) {
+    if (k == 'U' || k == 'D') {
+      String &field = wifiEditField == 0 ? wifiSsid : wifiPassword;
+      const uint8_t limit = wifiEditField == 0 ? 32 : 63;
+      if (wifiEditPos >= field.length() && field.length() < limit) field += ' ';
+      if (wifiEditPos < field.length()) {
+        int n = strlen(WIFI_EDIT_CHARS), idx = 0;
+        while (idx < n && WIFI_EDIT_CHARS[idx] != field[wifiEditPos]) ++idx;
+        if (idx >= n) idx = 0;
+        idx = (idx + (k == 'U' ? 1 : n - 1)) % n;
+        field.setCharAt(wifiEditPos, WIFI_EDIT_CHARS[idx]);
+      }
+    } else if (k == 'M') {
+      uint8_t limit = wifiEditField == 0 ? 32 : 63;
+      if (wifiEditPos < limit - 1) ++wifiEditPos;
+      else { wifiEditField = (wifiEditField + 1) % 2; wifiEditPos = 0; }
+    }
+    REQUEST_FULL_REFRESH(); return;
+  }
   if (fontSettingsMode) {
     if (k == 'U' || k == 'D') fontSettingsSelected = (fontSettingsSelected + 1) % 2;
     else if (k == 'M') {
