@@ -138,6 +138,8 @@ def check_reader_runtime_contracts(root):
         die("unified solid bookshelf book/folder icon contract missing")
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
         if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
+    if "(uint32_t)readerFontSize, (uint32_t)READER_LINE_HEIGHT" not in ino:
+        die("reader font size must invalidate chapter layout cache")
     if "pageNextPageElapsedMs" not in ino or "[READER TIMING]" not in ino:
         die("reader render/epaper refresh timing diagnostics missing")
     if "char piece[5] = {0, 0, 0, 0, 0};" not in ino:
