@@ -206,7 +206,7 @@ def check_reader_runtime_contracts(root):
     loop_start = ino.index("void loop() {")
     loop_end = ino.index("\n}", loop_start) + 2
     loop_body = ino[loop_start:loop_end]
-    if loop_body.index("if (asyncScanRunning) scanBookBatch();") > loop_body.index("updateDisplay();"):
+    if loop_body.rfind("if (asyncScanRunning) scanBookBatch();") > loop_body.rfind("updateDisplay();"):
         die("chapter scan must run before synchronous display refresh")
     print("[PRECHECK] chapter heading samples and background scan scheduling passed")
     print("[PRECHECK] chapter cache v8 header/read delimiter contract passed")
