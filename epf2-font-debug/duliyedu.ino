@@ -1176,9 +1176,17 @@ void enterDeepSleep() {
                 KEY_MODE, KEY_DOWN, KEY_UP);
   display.powerOff();
   delay(50);
+
+  // Match the known-good board-wide LED-off sequence from the stable build.
+  // Stop the pulse worker first so it cannot rewrite GPIO8 during shutdown.
+  if (workLedPulseTaskHandle) vTaskSuspend(workLedPulseTaskHandle);
   rgbLedWrite(8, 0, 0, 0);
+  pinMode(8, OUTPUT);
+  digitalWrite(8, HIGH);
   pinMode(9, OUTPUT);
   digitalWrite(9, HIGH);
+  delay(2);
+  Serial.println("[LED] deep-sleep shutdown: pulse task suspended; GPIO8=HIGH; GPIO9=HIGH");
 
   if (asyncScanRunning) stopAsyncScan();
   if (txtFile) txtFile.close();
