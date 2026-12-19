@@ -46,10 +46,17 @@ int32_t WqyEpf2Font::decodeUtf8(const uint8_t *s, uint8_t &bytes) {
 }
 
 bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
-  const bool samePath = path && _path[0] && strcmp(_path, path) == 0;
-  _ready = false; _legacyFixedSize = false;
-  _sparseCount = 0; _cachedBlock = 0xFFFF;
-  _fileBaseOffset = 0; _selectedSize = requestedSize;
+  if (!path || strlen(path) >= sizeof(_path)) {
+    Serial.println("[WQY EPF2] invalid font path");
+    return false;
+  }
+  const bool samePath = _path[0] && strcmp(_path, path) == 0;
+  const bool reuseOpenFile = samePath && (bool)_file;
+  _ready = false;
+  _legacyFixedSize = false;
+  _sparseCount = 0;
+  _fileBaseOffset = 0;
+  _selectedSize = requestedSize;
   if (!samePath) {
     _legacyFallbackWarnMask = 0;
     _bitmapCacheClock = 0;
@@ -57,17 +64,18 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     for (uint8_t i = 0; i < SIZE_CACHE_COUNT; ++i) {
       _sparseValidBySize[i] = false;
       _sparseCountBySize[i] = 0;
+      _cachedBlockBySize[i] = 0xFFFF;
+      _cachedCountBySize[i] = 0;
     }
-  }
-  if (!path || strlen(path) >= sizeof(_path)) {
-    Serial.println("[WQY EPF2] invalid font path");
-    return false;
   }
   strncpy(_path, path, sizeof(_path) - 1);
   _path[sizeof(_path) - 1] = 0;
-  if (_file) _file.close();
-  _file = SD.open(path, FILE_READ);
-  if (!_file) { Serial.printf("[WQY EPF2] missing: %s\n", path); return false; }
+  // Reuse the same SD File handle when selecting another EPF2M size.
+  if (!reuseOpenFile) {
+    if (_file) _file.close();
+    _file = SD.open(path, FILE_READ);
+  }
+  if (!_file) { Serial.printf("[WQY EPF2] missing: %s\\n", path); return false; }
 
   uint8_t magic[5] = {};
   if (_file.size() < HEADER_SIZE || !_file.seek(0) || _file.read(magic, 5) != 5) {
@@ -183,7 +191,9 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   // rereading all 6,763 index entries when that size was already initialized.
   const int8_t sizeSlot = (requestedSize >= 12 && requestedSize <= 16)
                             ? (int8_t)(requestedSize - 12) : -1;
-  if (samePath && sizeSlot >= 0 && _sparseValidBySize[(uint8_t)sizeSlot]) {
+  const bool sparseWasCached = samePath && sizeSlot >= 0 &&
+                               _sparseValidBySize[(uint8_t)sizeSlot];
+  if (sparseWasCached) {
     _sparseCount = _sparseCountBySize[(uint8_t)sizeSlot];
     memcpy(_sparse, _sparseBySize[(uint8_t)sizeSlot],
            (size_t)_sparseCount * sizeof(SparseEntry));
@@ -217,9 +227,11 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     }
   }
   _ready = true;
-  Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, font=%ux%u, cache=%u slots\n",
-                (unsigned)_glyphCount, (unsigned)_sparseCount,
-                (unsigned)_fontWidth, (unsigned)_fontHeight, (unsigned)BITMAP_CACHE_SIZE);
+  if (!reuseOpenFile || !sparseWasCached) {
+    Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, font=%ux%u, cache=%u slots\n",
+                    (unsigned)_glyphCount, (unsigned)_sparseCount,
+                    (unsigned)_fontWidth, (unsigned)_fontHeight, (unsigned)BITMAP_CACHE_SIZE);
+  }
   return true;
 }
 
@@ -244,17 +256,22 @@ bool WqyEpf2Font::setSize(uint8_t requestedSize) {
 }
 
 bool WqyEpf2Font::loadBlock(uint16_t block) {
-  if (block == _cachedBlock) return true;
+  if (_selectedSize < 12 || _selectedSize > 16) return false;
+  const uint8_t slot = (uint8_t)(_selectedSize - 12);
+  if (block == _cachedBlockBySize[slot]) return true;
   if (block >= _sparseCount) return false;
   const uint16_t first = _sparse[block].firstIndex;
   const uint16_t count = min((uint16_t)BLOCK_SIZE, (uint16_t)(_glyphCount - first));
   uint8_t raw[ENTRY_SIZE * BLOCK_SIZE];
   const size_t blockBytes = (size_t)count * ENTRY_SIZE;
-  if (!_file.seek(_indexOffset + (uint32_t)first * ENTRY_SIZE) ||
-      _file.read(raw, blockBytes) != blockBytes) return false;
+  const uint32_t ioStarted = micros();
+  const bool ioOk = _file.seek(_indexOffset + (uint32_t)first * ENTRY_SIZE) &&
+                    _file.read(raw, blockBytes) == blockBytes;
+  _timingSdReadUs += (uint32_t)(micros() - ioStarted);
+  if (!ioOk) return false;
   for (uint16_t i = 0; i < count; ++i) {
     const uint8_t *entry = raw + (size_t)i * ENTRY_SIZE;
-    GlyphEntry &g = _block[i];
+    GlyphEntry &g = _blockBySize[slot][i];
     g.codepoint = le32(entry);
     g.offset = _fileBaseOffset + le32(entry + 4);
     g.length = le32(entry + 8);
@@ -267,28 +284,42 @@ bool WqyEpf2Font::loadBlock(uint16_t block) {
         g.length != ((g.width + 7) / 8) * g.height ||
         g.offset < _dataOffset || g.offset + g.length > _sectionEnd || g.length > 72) return false;
   }
-  _cachedBlock = block;
-  _cachedCount = count;
+  _cachedBlockBySize[slot] = block;
+  _cachedCountBySize[slot] = (uint8_t)count;
   return true;
 }
 
 bool WqyEpf2Font::findGlyph(uint32_t cp, GlyphEntry &glyph) {
-  if (!_ready || !_sparseCount || cp < _sparse[0].codepoint) return false;
+  if (!_ready || !_sparseCount || cp < _sparse[0].codepoint ||
+      _selectedSize < 12 || _selectedSize > 16) return false;
+  const uint8_t slot = (uint8_t)(_selectedSize - 12);
+  const uint32_t lookupStarted = micros();
+  const uint32_t sdBefore = _timingSdReadUs;
   uint16_t lo = 0, hi = _sparseCount;
   while (lo + 1 < hi) {
     uint16_t mid = lo + (hi - lo) / 2;
     if (_sparse[mid].codepoint <= cp) lo = mid;
     else hi = mid;
   }
-  if (!loadBlock(lo)) return false;
-  uint16_t left = 0, right = _cachedCount;
+  if (!loadBlock(lo)) {
+    const uint32_t elapsed = (uint32_t)(micros() - lookupStarted);
+    const uint32_t sdElapsed = _timingSdReadUs - sdBefore;
+    _timingGlyphLookupUs += elapsed > sdElapsed ? elapsed - sdElapsed : 0;
+    return false;
+  }
+  GlyphEntry *activeBlock = _blockBySize[slot];
+  const uint8_t activeCount = _cachedCountBySize[slot];
+  uint16_t left = 0, right = activeCount;
   while (left < right) {
     uint16_t mid = left + (right - left) / 2;
-    if (_block[mid].codepoint < cp) left = mid + 1;
+    if (activeBlock[mid].codepoint < cp) left = mid + 1;
     else right = mid;
   }
-  if (left >= _cachedCount || _block[left].codepoint != cp) return false;
-  glyph = _block[left];
+  const uint32_t elapsed = (uint32_t)(micros() - lookupStarted);
+  const uint32_t sdElapsed = _timingSdReadUs - sdBefore;
+  _timingGlyphLookupUs += elapsed > sdElapsed ? elapsed - sdElapsed : 0;
+  if (left >= activeCount || activeBlock[left].codepoint != cp) return false;
+  glyph = activeBlock[left];
   return true;
 }
 
@@ -325,7 +356,10 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
   if (bits) {
     cacheSlot->lastUse = _bitmapCacheClock;
   } else {
-    if (!_file.seek(g.offset) || _file.read(localBits, g.length) != g.length) return false;
+    const uint32_t ioStarted = micros();
+    const bool ioOk = _file.seek(g.offset) && _file.read(localBits, g.length) == g.length;
+    _timingSdReadUs += (uint32_t)(micros() - ioStarted);
+    if (!ioOk) return false;
     if (!cacheSlot) cacheSlot = oldestSlot;
     cacheSlot->codepoint = g.codepoint;
     cacheSlot->fontWidth = _fontWidth;
@@ -337,6 +371,7 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
     cacheSlot->valid = true;
     bits = cacheSlot->bits;
   }
+  const uint32_t pixelDrawStarted = micros();
   const uint8_t stride = (g.width + 7) / 8;
   const int16_t left = cursorX + g.bx;
   // EPF2 by is the glyph's baseline-relative vertical offset; include glyph height.
@@ -360,7 +395,21 @@ bool WqyEpf2Font::drawGlyph(DisplayAdapter &display, const GlyphEntry &g,
       }
     }
   }
+  _timingPixelDrawUs += (uint32_t)(micros() - pixelDrawStarted);
   return true;
+}
+
+void WqyEpf2Font::resetTimingStats() {
+  _timingSdReadUs = 0;
+  _timingGlyphLookupUs = 0;
+  _timingPixelDrawUs = 0;
+}
+
+WqyEpf2Font::TimingStats WqyEpf2Font::timingStats() const {
+  TimingStats stats;
+  stats.sdReadUs = _timingSdReadUs;
+  stats.glyphLookupUs = _timingGlyphLookupUs;
+  stats.pixelDrawUs = _timingPixelDrawUs;
 }
 
 int WqyEpf2Font::measureUtf8(U8G2_FOR_ADAFRUIT_GFX &fallback, const char *text) {
