@@ -377,6 +377,8 @@ static uint32_t wifiModeTapAt = 0;
 static const uint32_t WIFI_MODE_DOUBLE_TAP_MS = 800;
 static String wifiSsid, wifiPassword;
 static bool wifiNtpConfigured = false;
+static bool wifiTimeSyncReported = false;
+static uint32_t wifiLastTimeCheck = 0;
 static uint32_t wifiLastAttempt = 0;
 static uint8_t wifiCharMode = 0; // 0=lowercase, 1=uppercase, 2=symbols
 static bool wifiCharComboLatched = false;
@@ -3894,6 +3896,26 @@ static void saveWifiCredentials() {
   p.putString("ssid", wifiSsid); p.putString("pass", wifiPassword); p.end();
   Serial.printf("[WIFI CFG] saved ssid=%s password=(hidden)\\n", wifiSsid.c_str());
 }
+
+// Report the actual station disconnect reason and DHCP result; credentials stay private.
+static void onReaderWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+  if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    Serial.printf("[WIFI EVENT] disconnected reason=%u status=%d\\n",
+                  (unsigned int)info.wifi_sta_disconnected.reason, (int)WiFi.status());
+    wifiNtpConfigured = false;
+  } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+    Serial.printf("[WIFI EVENT] got_ip=%s gateway=%s rssi=%d\\n",
+                  WiFi.localIP().toString().c_str(),
+                  WiFi.gatewayIP().toString().c_str(), WiFi.RSSI());
+    wifiNtpConfigured = false;
+    wifiTimeSyncReported = false;
+    wifiLastTimeCheck = 0;
+    needRefresh = true;
+  } else if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+    Serial.println("[WIFI EVENT] associated with access point; waiting for DHCP");
+  }
+}
+
 static void startWifiConnection() {
   if (!wifiSsid.length() || !wifiPassword.length()) {
     Serial.printf("[WIFI] credentials incomplete: ssid=%u password=%u; open Wi-Fi settings\\n",
@@ -3902,7 +3924,7 @@ static void startWifiConnection() {
   }
   WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(false);
   WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
-  wifiLastAttempt = millis(); wifiNtpConfigured = false;
+  wifiLastAttempt = millis(); wifiNtpConfigured = false; wifiTimeSyncReported = false;
   Serial.printf("[WIFI] connecting ssid=%s\\n", wifiSsid.c_str());
 }
 static void serviceWifiAndClock() {
@@ -3910,8 +3932,25 @@ static void serviceWifiAndClock() {
     if (!wifiNtpConfigured) {
       configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
       wifiNtpConfigured = true;
-      Serial.printf("[WIFI] connected ip=%s; NTP configured\\n", WiFi.localIP().toString().c_str());
+      Serial.printf("[WIFI] connected ip=%s; Paris timezone and NTP configured\\n",
+                    WiFi.localIP().toString().c_str());
       needRefresh = true;
+    }
+    if (!wifiTimeSyncReported &&
+        (uint32_t)(millis() - wifiLastTimeCheck) >= 3000) {
+      wifiLastTimeCheck = millis();
+      const time_t now = time(nullptr);
+      if (now >= 1700000000) {
+        struct tm localInfo;
+        localtime_r(&now, &localInfo);
+        char stamp[24];
+        strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &localInfo);
+        Serial.printf("[NTP] time synchronized Europe/Paris: %s\\n", stamp);
+        wifiTimeSyncReported = true;
+        needRefresh = true;
+      } else {
+        Serial.println("[NTP] waiting for valid network time");
+      }
     }
   } else if (wifiSsid.length() && wifiPassword.length() &&
              (uint32_t)(millis() - wifiLastAttempt) > 30000) {
@@ -4048,6 +4087,8 @@ void setup() {
     migrateWifi.putString("ssid", wifiSsid); migrateWifi.end();
     Serial.println("[WIFI CFG] migrated default SSID typo B->C; password retained");
   }
+  WiFi.onEvent(onReaderWiFiEvent);
+  Serial.println("[WIFI] event diagnostics registered");
   startWifiConnection();
   scanFilesInDirectory(currentPath);
   usbDiagSetupStage = 6;
