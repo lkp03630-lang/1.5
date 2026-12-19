@@ -8,6 +8,7 @@ class WqyEpf2Font {
 public:
   struct TimingStats { uint32_t sdReadUs = 0; uint32_t glyphLookupUs = 0; uint32_t pixelDrawUs = 0; };
   bool begin(const char *path = "/fonts/WQY_GB2312_MultiSize.epf", uint8_t requestedSize = 16);
+  void end();
   bool setSize(uint8_t requestedSize);
   void resetTimingStats();
   TimingStats timingStats() const;
