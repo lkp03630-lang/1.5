@@ -3967,7 +3967,7 @@ static void startWifiConnection() {
 static void serviceWifiAndClock() {
   if (WiFi.status() == WL_CONNECTED) {
     if (!wifiNtpConfigured) {
-      configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
+      configTzTime("CST-8", "pool.ntp.org", "time.google.com"); // China Standard Time (UTC+8, no DST)
       wifiNtpConfigured = true;
       Serial.printf("[WIFI] connected ip=%s; Paris timezone and NTP configured\\n",
                     WiFi.localIP().toString().c_str());
@@ -3982,7 +3982,7 @@ static void serviceWifiAndClock() {
         localtime_r(&now, &localInfo);
         char stamp[24];
         strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &localInfo);
-        Serial.printf("[NTP] current network time Europe/Paris: %s\\n", stamp);
+        Serial.printf("[NTP] current network time Asia/Shanghai: %s\\n", stamp);
         wifiTimeSyncReported = true;
         if (!wifiConnectionTimeReported && wifiGotIpMillis != 0) {
           const time_t connectedAt = now - (time_t)((uint32_t)(millis() - wifiGotIpMillis) / 1000UL);
@@ -3990,7 +3990,7 @@ static void serviceWifiAndClock() {
           localtime_r(&connectedAt, &connectedInfo);
           char connectedStamp[24];
           strftime(connectedStamp, sizeof(connectedStamp), "%Y-%m-%d %H:%M:%S", &connectedInfo);
-          Serial.printf("[WIFI] actual IP connection time Europe/Paris: %s\\n", connectedStamp);
+          Serial.printf("[WIFI] actual IP connection time Asia/Shanghai: %s\\n", connectedStamp);
           wifiConnectionTimeReported = true;
         }
         needRefresh = true;
