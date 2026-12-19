@@ -141,8 +141,8 @@ def check_reader_runtime_contracts(root):
         die("balanced slightly thickened outline icon contract missing")
     if "rowH - 24" not in ino or "cellW - (portrait ? 38 : 42)" not in ino:
         die("bookshelf icon sizing/row spacing contract missing")
-    if "M双击切换字段" not in ino or "WIFI_MODE_DOUBLE_TAP_MS = 800" not in ino or "wifiModeTapPending" not in ino or "M+UP 始终保留为屏幕方向切换组合键" not in ino or "连接状态" not in ino or "display.drawFastVLine(w / 2" not in ino:
-        die("Wi-Fi split layout and field-switch control contract missing")
+    if "M双击切换字段" not in ino or "WIFI_MODE_DOUBLE_TAP_MS = 800" not in ino or "wifiModeTapPending" not in ino or "M+UP 始终保留为屏幕方向切换组合键" not in ino or "U+D切换大小写/符号" not in ino or "wifiCharComboLatched" not in ino or "WIFI_EDIT_LOWER" not in ino or "WIFI_EDIT_UPPER" not in ino or "WIFI_EDIT_SYMBOLS" not in ino or "连接状态" not in ino or "display.drawFastVLine(w / 2" not in ino:
+        die("Wi-Fi split layout, U+D character-set switching, and field-switch controls missing")
     if "String fileList[MAX_FILES + 3]" not in ino or 'fileList[fileCount++] = "字体设置|@fontcfg"' not in ino:
         die("font settings bookshelf entry/capacity missing")
     for token in ["#include <WiFi.h>", '"@wificfg"', 'Wi-Fi设置|@wificfg',
