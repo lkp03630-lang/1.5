@@ -2716,8 +2716,6 @@ void displayAskContinue() {
   int cardY = (h - cardH) / 2;
   char titleStr[] = "继续阅读", infoStr[32];
   sprintf(infoStr, "读到第 %d 页", savedBookmarkPage + 1);
-  String bookmarkTitleLine = fitUiText(savedBookmarkTitle, cardW - 16, 10);
-
   if (popupNeedsFullRefresh) {
   beginDisplayRefresh(true);
   popupNeedsFullRefresh = false;
@@ -2736,6 +2734,7 @@ void displayAskContinue() {
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    String bookmarkTitleLine = fitUiText(savedBookmarkTitle, cardW - 16, 10);
 
     int titleW = measureMainText(titleStr);
     drawMainText(titleStr, (w - titleW) / 2, cardY + 22);
