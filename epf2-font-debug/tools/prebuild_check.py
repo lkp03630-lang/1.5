@@ -96,7 +96,7 @@ def check_reader_runtime_contracts(root):
     if 'sscanf(header.c_str(), "# v8 ' not in ino:
         die("chapter cache v8 writer/parser version mismatch")
     chapter_start = ino.index("bool isChapterTitleLine(const String &line) {")
-    chapter_end = ino.index("\\n}", chapter_start) + 2
+    chapter_end = ino.index("\n}", chapter_start) + 2
     chapter_fn = ino[chapter_start:chapter_end]
     for token in ['t.indexOf("章")', 't.indexOf("节")', 't.indexOf("回")',
                   't.indexOf("卷")', 'pos <= 32', 'equalsIgnoreCase("Chapter")']:
@@ -122,7 +122,7 @@ def check_reader_runtime_contracts(root):
     if "#define ASYNC_SCAN_BYTES_PER_LOOP 8192" not in ino:
         die("chapter scan batch budget was not increased")
     loop_start = ino.index("void loop() {")
-    loop_end = ino.index("\\n}", loop_start) + 2
+    loop_end = ino.index("\n}", loop_start) + 2
     loop_body = ino[loop_start:loop_end]
     if loop_body.index("if (asyncScanRunning) scanBookBatch();") > loop_body.index("updateDisplay();"):
         die("chapter scan must run before synchronous display refresh")
