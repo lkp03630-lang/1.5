@@ -45,6 +45,21 @@ int32_t WqyEpf2Font::decodeUtf8(const uint8_t *s, uint8_t &bytes) {
   return -1;
 }
 
+void WqyEpf2Font::end() {
+  if (_file) _file.close();
+  _ready = false;
+  _legacyFixedSize = false;
+  _sparseCount = 0;
+  _path[0] = 0;
+  for (uint16_t i = 0; i < BITMAP_CACHE_SIZE; ++i) _bitmapCache[i].valid = false;
+  for (uint8_t i = 0; i < SIZE_CACHE_COUNT; ++i) {
+    _sparseValidBySize[i] = false;
+    _sparseCountBySize[i] = 0;
+    _cachedBlockBySize[i] = 0xFFFF;
+    _cachedCountBySize[i] = 0;
+  }
+}
+
 bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   if (!path || strlen(path) >= sizeof(_path)) {
     Serial.println("[WQY EPF2] invalid font path");
