@@ -42,6 +42,8 @@ private:
 
   File _file;
   bool _ready = false;
+  bool _legacyFixedSize = false;
+  uint8_t _legacyFallbackWarnMask = 0;
   uint32_t _indexOffset = 0, _dataOffset = 0, _fileBaseOffset = 0, _sectionEnd = 0;
   SparseEntry _sparse[MAX_BLOCKS];
   // Keep the sparse checkpoints for each supported size (12–16px).
