@@ -410,6 +410,7 @@ WqyEpf2Font::TimingStats WqyEpf2Font::timingStats() const {
   stats.sdReadUs = _timingSdReadUs;
   stats.glyphLookupUs = _timingGlyphLookupUs;
   stats.pixelDrawUs = _timingPixelDrawUs;
+  return stats;
 }
 
 int WqyEpf2Font::measureUtf8(U8G2_FOR_ADAFRUIT_GFX &fallback, const char *text) {
