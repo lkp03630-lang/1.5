@@ -3906,7 +3906,7 @@ void setup() {
 
   Preferences wp; wp.begin("readerwifi", true);
   wifiSsid = wp.getString("ssid", "CMCC-iM5V");
-  wifiPassword = wp.getString("pass", "nacradnu"); wp.end();
+  wifiPassword = wp.getString("pass", ""); wp.end();
   startWifiConnection();
   scanFilesInDirectory(currentPath);
   usbDiagSetupStage = 6;
