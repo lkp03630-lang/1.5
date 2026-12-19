@@ -45,8 +45,8 @@ def check_sources(root):
             if pathlib.Path(inc).name not in names and not (root/inc).is_file():
                 die(f"{p.name}: local include not found: {inc}")
     required={
-      "WqyEpf2Font.h":["bool begin(","bool setSize(","int drawUtf8(","int measureUtf8("],
-      "WqyEpf2Font.cpp":["WqyEpf2Font::begin(","WqyEpf2Font::setSize(","WqyEpf2Font::drawUtf8(","WqyEpf2Font::measureUtf8("]}
+      "WqyEpf2Font.h":["bool begin(","void end();","bool setSize(","int drawUtf8(","int measureUtf8("],
+      "WqyEpf2Font.cpp":["WqyEpf2Font::begin(","WqyEpf2Font::end(","WqyEpf2Font::setSize(","WqyEpf2Font::drawUtf8(","WqyEpf2Font::measureUtf8("]}
     for fn,terms in required.items():
         p=root/fn
         if not p.is_file(): die(f"required file missing: {fn}")
@@ -174,6 +174,7 @@ def check_reader_runtime_contracts(root):
     for token in ["READER_ICON_WIFI", "return READER_ICON_WIFI",
                   "rowY = 62 + i * 40", "const int cellW = (w - 14) / 2",
                   "readerPageFirstSentence", 'currentFileName + "#" + String(currentPage) + "|" + title',
+                  "savedBookmarkTitle", "bookmarkTitleLine.c_str()",
                   "esp_light_sleep_start()", "GPIO_INTR_LOW_LEVEL", "gpio_wakeup_enable",
                   "wqyEpf2.end()", "initSDCard();"]:
         if token not in ino: die(f"Wi-Fi icon/menu/bookmark/wake recovery contract missing: {token}")
