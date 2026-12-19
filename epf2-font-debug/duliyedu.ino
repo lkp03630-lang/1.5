@@ -1467,7 +1467,7 @@ void scanBookBatch() {
     return;
   }
 
-  uint8_t scanBuffer[ASYNC_SCAN_BYTES_PER_LOOP];
+  static uint8_t scanBuffer[ASYNC_SCAN_BYTES_PER_LOOP];
   int availableBytes = asyncScanFile.available();
   size_t want = (availableBytes > 0) ? (size_t)min((int)ASYNC_SCAN_BYTES_PER_LOOP, availableBytes) : 0;
   int got = (want > 0) ? asyncScanFile.read(scanBuffer, want) : 0;
