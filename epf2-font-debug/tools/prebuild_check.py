@@ -141,9 +141,11 @@ def check_reader_runtime_contracts(root):
         die("balanced slightly thickened outline icon contract missing")
     if "rowH - 24" not in ino or "cellW - (portrait ? 38 : 42)" not in ino:
         die("bookshelf icon sizing/row spacing contract missing")
-    if "M双击切换字段" not in ino or "WIFI_MODE_DOUBLE_TAP_MS = 800" not in ino or "wifiModeTapPending" not in ino or "M+UP 始终保留为屏幕方向切换组合键" not in ino or "U+D切换大小写/符号" not in ino or "wifiCharComboLatched" not in ino or "WIFI_EDIT_LOWER" not in ino or "WIFI_EDIT_UPPER" not in ino or "WIFI_EDIT_SYMBOLS" not in ino or "连接状态" not in ino or "display.drawFastVLine(w / 2" not in ino:
+    if "M双击切换字段" not in ino or "WIFI_MODE_DOUBLE_TAP_MS = 800" not in ino or "wifiModeTapPending" not in ino or "M+UP 始终保留为屏幕方向切换组合键" not in ino or "U+D切模式" not in ino or "wifiCharComboLatched" not in ino or "WIFI_EDIT_LOWER" not in ino or "WIFI_EDIT_UPPER" not in ino or "WIFI_EDIT_SYMBOLS" not in ino or "连接状态" not in ino or "display.drawFastVLine(w / 2" not in ino:
+    if "display.drawFastHLine(rightX, h - 40" not in ino or "h - 29, 10" not in ino or "h - 17, 10" not in ino or "h - 5, 10" not in ino or "h - 49, 10" not in ino or "h - 36, 10" not in ino or "h - 23, 10" not in ino:
+        die("Wi-Fi right-column and portrait shortcut rows must use separate compact vertical bands")
         die("Wi-Fi split layout, U+D character-set switching, and field-switch controls missing")
-    for token in ["wifiDeleteComboLatched", "field.remove(wifiEditPos - 1, 1)", "M+DOWN删除前一字符", "wifiEditPos > 0"]:
+    for token in ["wifiDeleteComboLatched", "field.remove(wifiEditPos - 1, 1)", "M+DOWN删除", "wifiEditPos > 0"]:
         if token not in ino: die(f"Wi-Fi M+DOWN backspace contract missing: {token}")
     if "String fileList[MAX_FILES + 3]" not in ino or 'fileList[fileCount++] = "字体设置|@fontcfg"' not in ino:
         die("font settings bookshelf entry/capacity missing")
