@@ -413,7 +413,7 @@ static char activeFontPath[96] = "/fonts/WQY_GB2312_MultiSize.epf";
 static char installedFontPaths[8][96] = {};
 static char installedFontNames[8][32] = {};
 static uint8_t installedFontCount = 0;
-// 当前阅读页是否没有绘制出任何正文行；空白页仍可通过 MODE 长按返回书架。
+// 当前阅读页是否没有绘制出任何正文行；空白页仍可通过 MODE 长按返回首页。
 bool readerContentEmpty = false;
 int g_chapterListStartIndex = -1;
 bool g_cachePartial = false;
@@ -1826,7 +1826,7 @@ void displayFileList() {
           if (lines[k].length())
             drawMainText(lines[k].c_str(), textX, firstBaseline + k * 12, 12);
         }
-        // 书架项目之间不绘制底部分隔线，保持两列图标区域干净。
+        // 首页项目之间不绘制底部分隔线，保持两列图标区域干净。
       }
     }
   } while (display.nextPage());
@@ -3023,7 +3023,7 @@ void initSDCard() {
   }
 }
 
-// 这些目录由固件内部使用，不作为书架入口显示；目录内容仍由固件正常读写。
+// 这些目录由固件内部使用，不作为首页普通入口显示；目录内容仍由固件正常读写。
 static bool isInternalRootDirectory(const String &name) {
   String normalized = name;
   normalized.toLowerCase();
@@ -3042,7 +3042,7 @@ static bool isSupportedBookTextFile(const String& name) {
 void scanFilesInDirectory(String path) {
   fileCount = 0;
 
-  // 系统目录集中放在一个入口中，避免占据书架首页，同时仍可从设备上直接查找。
+  // 系统目录集中放在一个入口中，避免占据首页空间，同时仍可从设备上直接查找。
   if (path == "@systemfolders") {
     fileList[fileCount++] = "..|/";
     struct SystemFolderEntry {
