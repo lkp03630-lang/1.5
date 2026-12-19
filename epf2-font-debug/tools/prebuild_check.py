@@ -142,8 +142,8 @@ def check_reader_runtime_contracts(root):
         die("font settings bookshelf entry/capacity missing")
     for token in ["#include <WiFi.h>", '"@wificfg"', 'Wi-Fi设置|@wificfg',
                   "displayWifiSettings()", "saveWifiCredentials()", "startWifiConnection()",
-                  "serviceWifiAndClock()", "configTzTime(", 'wifiPrefs.getString("ssid"',
-                  'wifiPrefs.getString("pass"', 'wifiPassword = wp.getString("pass", "nacradnu")',
+                  "serviceWifiAndClock()", "configTzTime(", 'wp.getString("ssid"',
+                  'wp.getString("pass"', 'wifiPassword = wp.getString("pass", "nacradnu")',
                   'wifiSsid = wp.getString("ssid", "CMCC-iM5V")']:
         if token not in ino: die(f"Wi-Fi setup/NTP contract missing: {token}")
     if "password=(hidden)" not in ino or 'masked += \'*\'' not in ino:
