@@ -53,10 +53,23 @@ U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences prefs;
 int partialRefreshCount = 0;
 
-// GPIO8 drives the DevKitM-1 addressable RGB work indicator.
-// Keep it lit for the complete display operation, then send an explicit OFF frame.
-// This matches the original busy-indicator behavior and avoids a background task
-// leaving a queued pulse active after the display has finished refreshing.
+// GPIO8 is the DevKitM-1 addressable RGB work indicator.
+// Keep the original non-blocking 55 ms activity pulse; never hold it on during
+// the multi-second e-paper BUSY interval.
+static TaskHandle_t workLedPulseTaskHandle = nullptr;
+static void workLedPulseTask(void *parameter) {
+  (void)parameter;
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    rgbLedWrite(8, 18, 0, 0);
+    vTaskDelay(pdMS_TO_TICKS(55));
+    rgbLedWrite(8, 0, 0, 0);
+    (void)ulTaskNotifyTake(pdTRUE, 0);
+  }
+}
+static void pulseWorkLed() {
+  if (workLedPulseTaskHandle) xTaskNotifyGive(workLedPulseTaskHandle);
+}
 
 // USB CDC diagnostic heartbeat: runs independently of setup()/loop() progress.
 static volatile uint8_t usbDiagSetupStage = 0;
@@ -2685,7 +2698,11 @@ void scanFilesInDirectory(String path) {
 }
 
 void openSelectedFile() {
-  if (fileCount == 0) return;
+  if (fileCount <= 0 || selectedFileIndex < 0 || selectedFileIndex >= fileCount) {
+    Serial.printf("[BOOK SELECT] invalid selection index=%d count=%d\n",
+                  selectedFileIndex, fileCount);
+    return;
+  }
   String entry = fileList[selectedFileIndex];
   int sep = entry.indexOf('|');
   String displayName = (sep != -1) ? entry.substring(0, sep) : entry;
@@ -2755,7 +2772,7 @@ void openSelectedFile() {
     if (!SD.mkdir(fullPath)) return;
   }
   Serial.printf("[BOOK SELECT] name=%s path=%s\n", displayName.c_str(), fullPath.c_str());
-  File file = SD.open(fullPath);
+  File file = SD.open(fullPath, FILE_READ);
   if (!file) {
     Serial.printf("[BOOK OPEN FAIL] path=%s\n", fullPath.c_str());
     return;
@@ -2825,11 +2842,26 @@ void openSelectedFile() {
   readerContentEmpty = false;
   setCpuFrequencyMhz(80);
   const bool initialSeekOk = txtFile.seek(0);
+  if (!initialSeekOk) {
+    Serial.printf("[BOOK READY FAIL] initial seek failed path=%s size=%lu\n",
+                  currentFileName.c_str(), (unsigned long)txtFile.size());
+    txtFile.close();
+    currentMode = FILE_LIST;
+    currentFileName = "";
+    readerContentEmpty = true;
+    askContinueReading = false;
+    REQUEST_FULL_REFRESH();
+    return;
+  }
   const bool chapterCacheLoaded = loadChapterCache(currentFileName);
-  Serial.printf("[BOOK READY] path=%s size=%lu seek=%d cache=%d\n",
+  Serial.printf("[BOOK READY] path=%s size=%lu seek=1 cache=%d cachedPages=%d chapters=%d\n",
                 currentFileName.c_str(), (unsigned long)txtFile.size(),
-                initialSeekOk ? 1 : 0, chapterCacheLoaded ? 1 : 0);
-  if (!asyncScanComplete) startAsyncScan();
+                chapterCacheLoaded ? 1 : 0, totalPages, chapterTotal);
+  if (!asyncScanComplete) {
+    startAsyncScan();
+    Serial.printf("[BOOK SCAN] running=%d complete=%d\n",
+                  asyncScanRunning ? 1 : 0, asyncScanComplete ? 1 : 0);
+  }
 
   if (!askContinueReading) REQUEST_FULL_REFRESH();
 }
@@ -3455,9 +3487,8 @@ void handleDownKey() {
 void updateDisplay() {
   if (displayChangeNotice || askContinueReading) return;
   if (needRefresh || needFullRefresh) {
-    // The indicator stays on for the entire synchronous e-paper update,
-    // including the panel BUSY interval, and is switched off immediately after.
-    rgbLedWrite(8, 20, 0, 0);
+    // Pulse asynchronously; the display refresh and key processing remain unblocked.
+    pulseWorkLed();
     switch (currentMode) {
       case FILE_LIST:
         if (keyTestMode) displayKeyTest();
@@ -3470,7 +3501,6 @@ void updateDisplay() {
         else displayReaderContent();
         break;
     }
-    rgbLedWrite(8, 0, 0, 0);
     // Both refresh requests are consumed by the completed synchronous draw.
     // Leaving needFullRefresh set permanently blocks the background chapter scanner.
     needRefresh = false;
@@ -3482,7 +3512,7 @@ void updateDisplay() {
 // The normal bookshelf screen is drawn later, after SD/font initialization and file scan.
 static void displayBootVersionSplash() {
   const String versionText = String("duliyedu Build") + FIRMWARE_BUILD;
-  rgbLedWrite(8, 20, 0, 0);
+  pulseWorkLed();
   beginDisplayRefresh(true);
   display.firstPage();
   do {
@@ -3497,7 +3527,6 @@ static void displayBootVersionSplash() {
     drawMainText(versionText.c_str(), x, y);
   } while (display.nextPage());
   endDisplayRefresh();
-  rgbLedWrite(8, 0, 0, 0);
   delay(1200);
 }
 
@@ -3517,8 +3546,15 @@ void setup() {
       usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, nullptr);
   Serial.printf("[USB-DIAG] heartbeat task %s\\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
 
-  // Clear any retained WS2812 color before normal operation.
+  // Clear any retained WS2812 color, then start the short-pulse worker.
   rgbLedWrite(8, 0, 0, 0);
+  const BaseType_t ledTaskCreated = xTaskCreate(
+      workLedPulseTask, "workLedPulse", 2048, nullptr, 1,
+      &workLedPulseTaskHandle);
+  if (ledTaskCreated != pdPASS) {
+    workLedPulseTaskHandle = nullptr;
+    Serial.println("[LED] pulse task creation failed; indicator stays off");
+  }
 
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
