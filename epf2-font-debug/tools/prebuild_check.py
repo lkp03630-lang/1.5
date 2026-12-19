@@ -156,6 +156,8 @@ def check_reader_runtime_contracts(root):
 
     if "wifiSsid.length() && wifiPassword.length()" not in ino:
         die("Wi-Fi reconnect must require both SSID and password")
+    for token in ["WiFi.onEvent(onReaderWiFiEvent)", "ARDUINO_EVENT_WIFI_STA_DISCONNECTED", "info.wifi_sta_disconnected.reason", "ARDUINO_EVENT_WIFI_STA_GOT_IP", "WiFi.gatewayIP()", "wifiTimeSyncReported", "[NTP] time synchronized Europe/Paris", "waiting for valid network time"]:
+        if token not in ino: die(f"Wi-Fi disconnect/IP/NTP diagnostics missing: {token}")
 
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
         if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
