@@ -372,7 +372,7 @@ unsigned long popupStartTime = 0;
 
 // 章节缓存
 #define CHAPTER_WINDOW 32
-#define ASYNC_SCAN_BYTES_PER_LOOP 2048
+#define ASYNC_SCAN_BYTES_PER_LOOP 8192
 #define SPARSE_STEP 256
 #define SPARSE_MAX 512
 
@@ -824,9 +824,11 @@ bool isChapterTitleLine(const String &line) {
     if (t.indexOf("章") > 0) pos = t.indexOf("章");
     else if (t.indexOf("节") > 0) pos = t.indexOf("节");
     else if (t.indexOf("回") > 0) pos = t.indexOf("回");
-    if (pos > 1 && pos <= 8) return true;
+    else if (t.indexOf("卷") > 0) pos = t.indexOf("卷");
+    // UTF-8 byte offset: allow long Chinese-number and multi-digit chapter labels.
+    if (pos > 1 && pos <= 32) return true;
   }
-  if (t.startsWith("Chapter") || t.startsWith("CHAPTER")) return true;
+  if (t.length() >= 7 && t.substring(0, 7).equalsIgnoreCase("Chapter")) return true;
   return false;
 }
 
@@ -2342,7 +2344,7 @@ void displayChapterList() {
     drawMainText(chapterHeader.c_str(), 10, headerH);
 
     if (chapterTotal == 0) {
-      drawMainText((asyncScanRunning && !scanStatusSuppressedByActivity) ? "正在扫描章节..." : "目录暂未生成", 10, firstItemY);
+      drawMainText(asyncScanRunning ? "目录正在生成..." : "暂无可识别章节", 10, firstItemY);
     } else {
       for (int i = startIndex; i < endIndex; i++) {
         int y = firstItemY + (i - startIndex) * lineH;
@@ -3698,11 +3700,10 @@ void loop() {
   }
 
   handleKeys();
+  // Index a bounded chunk before a synchronous e-paper refresh. This keeps
+  // chapter indexing progressing even when navigation repeatedly requests redraws.
+  if (asyncScanRunning) scanBookBatch();
   updateDisplay();
-
-  if (asyncScanRunning && !needRefresh && !needFullRefresh) {
-    scanBookBatch();
-  }
 
   if (asyncScanRunning) yield();
   else delay(10);
