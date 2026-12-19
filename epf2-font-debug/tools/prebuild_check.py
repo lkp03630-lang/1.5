@@ -193,6 +193,20 @@ def check_reader_runtime_contracts(root):
         "digitalWrite(8, HIGH)",
         "pinMode(9, OUTPUT)",
         "digitalWrite(9, HIGH)",
+        "pinMode(SD_CS, OUTPUT)",
+        "digitalWrite(SD_CS, HIGH)",
+        "pinMode(EPD_MISO, OUTPUT)",
+        "digitalWrite(EPD_MISO, HIGH)",
+        "pinMode(EPD_CS, OUTPUT)",
+        "digitalWrite(EPD_CS, HIGH)",
+        "pinMode(EPD_DC, OUTPUT)",
+        "digitalWrite(EPD_DC, HIGH)",
+        "pinMode(EPD_RST, OUTPUT)",
+        "digitalWrite(EPD_RST, HIGH)",
+        "pinMode(EPD_SCK, OUTPUT)",
+        "digitalWrite(EPD_SCK, HIGH)",
+        "pinMode(EPD_MOSI, OUTPUT)",
+        "digitalWrite(EPD_MOSI, HIGH)",
     ]
     if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
         die("deep sleep must stop the RGB pulse task and force both board LED control pins to OFF state")
