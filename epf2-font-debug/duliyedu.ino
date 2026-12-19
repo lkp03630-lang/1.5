@@ -3190,7 +3190,7 @@ void processKeyEvent(const KeyEvent &event) {
     if (askContinueReading) popupStartTime = event.timeMs;
 
     // M+U 在 350ms 窗口内同时按下时切换方向；组合动作只触发一次。
-    if (!keyTestMode && !askContinueReading && !displaySettingsMode &&
+    if (!keyTestMode && !askContinueReading && !displaySettingsMode && !wifiSettingsMode && !fontSettingsMode &&
         !orientationComboLatched && modeKeyTrack.down && upKeyTrack.down) {
       const uint32_t delta = (uint32_t)abs((int32_t)(modeKeyTrack.downAt - upKeyTrack.downAt));
       if (delta <= ORIENTATION_COMBO_WINDOW_MS) {
@@ -3436,6 +3436,8 @@ void handleKeys() {
           keyTestRepeatCount[key]++;
         } else if (displaySettingsMode) {
           moveDisplaySettingsSelection(key == 1 ? -1 : 1);
+        } else if (wifiSettingsMode || fontSettingsMode) {
+          handleKey(key == 1 ? 'U' : 'D');
         } else {
           applyDirectionalRepeat(key, 1);
         }
@@ -3919,6 +3921,7 @@ void setup() {
 
 void loop() {
   reportKeyMonitor();
+  serviceWifiAndClock();
   if (askContinueReading) {
     handleKeys();
     if (askContinueReading && asyncScanRunning) scanBookBatch();
@@ -3962,7 +3965,6 @@ void loop() {
   }
 
   handleKeys();
-  serviceWifiAndClock();
   // Index a bounded chunk before a synchronous e-paper refresh. This keeps
   // chapter indexing progressing even when navigation repeatedly requests redraws.
   if (asyncScanRunning) scanBookBatch();
