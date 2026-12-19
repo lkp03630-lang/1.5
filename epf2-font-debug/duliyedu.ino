@@ -122,7 +122,7 @@ bool isLowPower = false;
 File txtFile;
 String currentFileName;
 int currentPage = 0, totalPages = 5000;
-String fileList[MAX_FILES + 2];
+String fileList[MAX_FILES + 3];
 int fileCount = 0;
 int selectedFileIndex = 0;
 bool displaySettingsMode = false;
@@ -352,6 +352,7 @@ static uint8_t classifyFileIcon(const String& displayName, const String& fullPat
   if (displayName == "..") return READER_ICON_BACK;
   if (fullPath == "@systemfolders") return READER_ICON_BOOKSHELF;
   if (fullPath == "@displaycfg" || fullPath == "@keytest") return READER_ICON_SETTINGS;
+  if (fullPath == "@fontcfg") return READER_ICON_FONT;
   if (fullPath == "/fonts") return READER_ICON_FONT;
   if (fullPath == "/index") return READER_ICON_CHAPTERS;
   if (fullPath == "/system") return READER_ICON_BOOKMARK;
@@ -1600,12 +1601,6 @@ void displayFileList() {
     if (currentPath == "/") titleStr = currentDateTimeLabel();
     else if (currentPath == "@systemfolders") titleStr = "系统文件夹";
     else {
-      bool hasBook = false;
-      for (int i = 0; i < fileCount; ++i) {
-        int sep = fileList[i].indexOf('|');
-        String name = (sep >= 0) ? fileList[i].substring(0, sep) : fileList[i];
-        if (name != ".." && !name.endsWith("/")) { hasBook = true; break; }
-      }
       int lastSlash = currentPath.lastIndexOf('/');
       titleStr = currentPath.substring(lastSlash + 1);
       if (titleStr.length() == 0) titleStr = "根目录";
@@ -2824,7 +2819,7 @@ void scanFilesInDirectory(String path) {
   }
   dir.close();
   // 根目录固定追加入口：系统文件夹与屏幕设置；内部目录本身不混入普通书籍列表。
-  if (path == "/" && fileCount < MAX_FILES + 2) {
+  if (path == "/" && fileCount < MAX_FILES + 3) {
     fileList[fileCount++] = "系统文件夹/|@systemfolders";
   }
   if (path == "/" && fileCount < MAX_FILES + 2) {
