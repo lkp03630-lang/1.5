@@ -215,15 +215,17 @@ static void setFallbackUiFont(uint8_t fontSize) {
   else if (fontSize <= 14) u8g2Fonts.setFont(FONT_SMALL);
   else u8g2Fonts.setFont(FONT_MAIN);
 }
-static int measureMainText(const char* text, uint8_t fontSize = 16) {
+static int measureMainText(const char* text, uint8_t fontSize = 0) {
   if (!text) return 0;
+  if (fontSize == 0) fontSize = readerFontSize;
   setFallbackUiFont(fontSize);
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.measureUtf8(u8g2Fonts, text);
   return u8g2Fonts.getUTF8Width(text);
 }
-static int drawMainText(const char* text, int16_t x, int16_t baseline, uint8_t fontSize = 16) {
+static int drawMainText(const char* text, int16_t x, int16_t baseline, uint8_t fontSize = 0) {
   if (!text) return x;
+  if (fontSize == 0) fontSize = readerFontSize;
   setFallbackUiFont(fontSize);
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.drawUtf8(display, u8g2Fonts, text, x, baseline);
@@ -382,6 +384,14 @@ bool showingChapters = false;
 bool readingMenuMode = false;
 uint8_t readingMenuSelected = 0;
 String readingMenuMessage;
+bool fontSettingsMode = false;
+uint8_t fontSettingsSelected = 0;
+static uint8_t readerFontSize = 16;
+static const uint8_t READER_FONT_SIZES[5] = {12,13,14,15,16};
+static char activeFontPath[96] = "/fonts/WQY_GB2312_MultiSize.epf";
+static char installedFontPaths[8][96] = {};
+static char installedFontNames[8][32] = {};
+static uint8_t installedFontCount = 0;
 // 当前阅读页是否没有绘制出任何正文行；空白页仍可通过 MODE 长按返回书架。
 bool readerContentEmpty = false;
 int g_chapterListStartIndex = -1;
@@ -685,6 +695,7 @@ void displayChapterList();
 void displayAskContinue();
 void displayKeyTest();
 void displayReaderMenu();
+void displayFontSettings();
 void applyDirectionalRepeat(uint8_t key, uint16_t repeatCount);
 void shortModePress();
 void handleUpKey();
@@ -2386,10 +2397,40 @@ void displayChapterList() {
   waitRefresh();
 }
 
+void displayFontSettings() {
+  const int w = display.width(), h = display.height();
+  beginDisplayRefresh();
+  display.firstPage();
+  do {
+    display.fillScreen(GxEPD_WHITE);
+    u8g2Fonts.begin(display);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    drawMainText("字体设置", (w - measureMainText("字体设置", 16)) / 2, 19, 16);
+    display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
+    const int y1 = isPortraitLayout() ? 82 : 58;
+    const int y2 = isPortraitLayout() ? 132 : 90;
+    if (fontSettingsSelected == 0) display.fillRect(4, y1 - 17, w - 8, 24, GxEPD_BLACK);
+    drawMainText("字体", 12, y1, 14);
+    String name = "未发现兼容字体";
+    for (uint8_t i = 0; i < installedFontCount; ++i)
+      if (strcmp(installedFontPaths[i], activeFontPath) == 0) name = installedFontNames[i];
+    drawMainText(name.c_str(), max(78, w - measureMainText(name.c_str(), 12) - 10), y1, 12);
+    if (fontSettingsSelected == 1) display.fillRect(4, y2 - 17, w - 8, 24, GxEPD_BLACK);
+    drawMainText("字号", 12, y2, 14);
+    String size = String(readerFontSize) + " px";
+    drawMainText(size.c_str(), w - measureMainText(size.c_str(), 14) - 12, y2, 14);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    drawMainText("UP/DOWN选择项目", 8, h - 25, 12);
+    drawMainText("短按M切换  长按M返回", 8, h - 8, 12);
+  } while (display.nextPage());
+  endDisplayRefresh();
+}
+
 void displayReaderMenu() {
   const int w = display.width();
   const int h = display.height();
-  const char* options[4] = {"章节目录", "保存书签", "返回书架", "继续阅读"};
+  const char* options[5] = {"章节目录", "保存书签", "返回书架", "字体设置", "继续阅读"};
   beginDisplayRefresh();
   display.firstPage();
   do {
@@ -2401,9 +2442,9 @@ void displayReaderMenu() {
     const char* title = "阅读菜单";
     drawMainText(title, (w - measureMainText(title)) / 2, 19);
     display.drawFastHLine(5, 26, w - 10, GxEPD_BLACK);
-    for (uint8_t i = 0; i < 4; ++i) {
+    for (uint8_t i = 0; i < 5; ++i) {
       String label = String(i == readingMenuSelected ? "> " : "  ") + options[i];
-      const int rowY = isPortraitLayout() ? (67 + i * 34) : (43 + i * 17);
+      const int rowY = isPortraitLayout() ? (58 + i * 29) : (38 + i * 15);
       drawMainText(label.c_str(), 18, rowY);
     }
     u8g2Fonts.setFont(FONT_TINY);
@@ -2648,14 +2689,66 @@ static bool mountSDCardForRegistry() {
 }
 
 // 电子纸驱动完成 SPI 初始化后再挂载 SD，并打开 EPF2 字体文件。
+
+static void scanInstalledFonts() {
+  installedFontCount = 0;
+  if (!sdCardAvailable || !SD.exists("/fonts")) return;
+  String paths[8], names[8];
+  uint8_t count = 0;
+  File dir = SD.open("/fonts", FILE_READ);
+  if (!dir || !dir.isDirectory()) { if (dir) dir.close(); return; }
+  while (true) {
+    File entry = dir.openNextFile();
+    if (!entry) break;
+    if (!entry.isDirectory() && count < 8) {
+      String name = String(entry.name()), lower = name;
+      lower.toLowerCase();
+      if (lower.endsWith(".epf") || lower.endsWith(".epf2") || lower.endsWith(".epf2m")) {
+        paths[count] = name.startsWith("/") ? name : String("/fonts/") + name;
+        int slash = name.lastIndexOf('/');
+        names[count] = slash >= 0 ? name.substring(slash + 1) : name;
+        ++count;
+      }
+    }
+    entry.close();
+  }
+  dir.close();
+  for (uint8_t i = 0; i < count; ++i) {
+    if (wqyEpf2.begin(paths[i].c_str(), 16)) {
+      strlcpy(installedFontPaths[installedFontCount], paths[i].c_str(), sizeof(installedFontPaths[0]));
+      strlcpy(installedFontNames[installedFontCount], names[i].c_str(), sizeof(installedFontNames[0]));
+      ++installedFontCount;
+    } else Serial.printf("[FONT SCAN] incompatible: %s\\n", paths[i].c_str());
+  }
+  if (installedFontCount) {
+    bool found = false;
+    for (uint8_t i = 0; i < installedFontCount; ++i)
+      if (strcmp(installedFontPaths[i], activeFontPath) == 0) found = true;
+    if (!found) strlcpy(activeFontPath, installedFontPaths[0], sizeof(activeFontPath));
+    if (!wqyEpf2.begin(activeFontPath, readerFontSize)) {
+      strlcpy(activeFontPath, installedFontPaths[0], sizeof(activeFontPath));
+      wqyEpf2.begin(activeFontPath, readerFontSize);
+    }
+  }
+  Serial.printf("[FONT SCAN] valid=%u path=%s size=%u\\n", installedFontCount, activeFontPath, readerFontSize);
+}
+
 void initSDCard() {
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
   delay(50);
   if (SD.begin(SD_CS)) {
     sdCardAvailable = true;
-    wqyEpf2.begin("/fonts/WQY_GB2312_MultiSize.epf", 16);
-    if (!wqyEpf2.ready()) wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf", 16);
+    Preferences fp; fp.begin("readerfont", true);
+    String savedPath = fp.getString("path", "/fonts/WQY_GB2312_MultiSize.epf");
+    readerFontSize = fp.getUChar("size", 16); fp.end();
+    if (readerFontSize < 12 || readerFontSize > 16) readerFontSize = 16;
+    strlcpy(activeFontPath, savedPath.c_str(), sizeof(activeFontPath));
+    if (!wqyEpf2.begin(activeFontPath, readerFontSize)) {
+      strlcpy(activeFontPath, "/fonts/WQY_GB2312_MultiSize.epf", sizeof(activeFontPath));
+      wqyEpf2.begin(activeFontPath, readerFontSize);
+    }
+    if (!wqyEpf2.ready()) wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf", readerFontSize);
     if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf", 16);
   } else {
     sdCardAvailable = false;
@@ -2737,6 +2830,9 @@ void scanFilesInDirectory(String path) {
   if (path == "/" && fileCount < MAX_FILES + 2) {
     fileList[fileCount++] = "屏幕设置|@displaycfg";
   }
+  if (path == "/" && fileCount < MAX_FILES + 2) {
+    fileList[fileCount++] = "字体设置|@fontcfg";
+  }
   selectedFileIndex = 0;
 }
 
@@ -2772,6 +2868,13 @@ void openSelectedFile() {
     return;
   }
 
+  if (fullPath == "@fontcfg") {
+    fontSettingsMode = true;
+    fontSettingsSelected = 0;
+    scanInstalledFonts();
+    REQUEST_FULL_REFRESH();
+    return;
+  }
   if (fullPath == "@displaycfg") {
     Preferences cfg;
     cfg.begin(DISPLAY_CONFIG_NAMESPACE, true);
@@ -2837,6 +2940,7 @@ void openSelectedFile() {
     return;
   }
   if (txtFile) txtFile.close();
+  fontSettingsMode = false;
   txtFile = file;
   currentFileName = fullPath;
   winCount = 0;
@@ -2911,6 +3015,7 @@ void openSelectedFile() {
 }
 
 void handleModeLongPress() {
+  if (fontSettingsMode) { fontSettingsMode = false; REQUEST_FULL_REFRESH(); return; }
   if (keyTestMode) {
     keyTestMode = false;
     currentPath = "@systemfolders";
@@ -3391,6 +3496,13 @@ void shortModePress() {
           currentMode = FILE_LIST;
           REQUEST_FULL_REFRESH();
           break;
+        case 3:
+          readingMenuMode = false;
+          fontSettingsMode = true;
+          fontSettingsSelected = 0;
+          scanInstalledFonts();
+          REQUEST_FULL_REFRESH();
+          break;
         default:
           readingMenuMode = false;
           readingMenuMessage = "";
@@ -3415,9 +3527,32 @@ void handleKey(char k) {
     return;
   }
 
+  if (fontSettingsMode) {
+    if (k == 'U' || k == 'D') fontSettingsSelected = (fontSettingsSelected + 1) % 2;
+    else if (k == 'M') {
+      if (fontSettingsSelected == 0 && installedFontCount > 1) {
+        uint8_t current = 0;
+        for (uint8_t i = 0; i < installedFontCount; ++i)
+          if (strcmp(installedFontPaths[i], activeFontPath) == 0) current = i;
+        uint8_t next = (current + 1) % installedFontCount;
+        if (wqyEpf2.begin(installedFontPaths[next], readerFontSize)) {
+          strlcpy(activeFontPath, installedFontPaths[next], sizeof(activeFontPath));
+          Preferences fp; fp.begin("readerfont", false); fp.putString("path", activeFontPath); fp.end();
+        }
+      } else if (fontSettingsSelected == 1) {
+        uint8_t i = 0;
+        while (i < 4 && READER_FONT_SIZES[i] != readerFontSize) ++i;
+        readerFontSize = READER_FONT_SIZES[(i + 1) % 5];
+        if (wqyEpf2.ready()) wqyEpf2.setSize(readerFontSize);
+        Preferences fp; fp.begin("readerfont", false); fp.putUChar("size", readerFontSize); fp.end();
+      }
+    }
+    REQUEST_FULL_REFRESH();
+    return;
+  }
   if (readingMenuMode) {
-    if (k == 'U') readingMenuSelected = (readingMenuSelected + 3) % 4;
-    else if (k == 'D') readingMenuSelected = (readingMenuSelected + 1) % 4;
+    if (k == 'U') readingMenuSelected = (readingMenuSelected + 4) % 5;
+    else if (k == 'D') readingMenuSelected = (readingMenuSelected + 1) % 5;
     else if (k == 'M') shortModePress();
     REQUEST_FULL_REFRESH();
     return;
@@ -3466,8 +3601,8 @@ void applyDirectionalRepeat(uint8_t key, uint16_t repeatCount) {
   if (repeatCount == 0) return;
   if (repeatCount > 100) repeatCount = 100;
   if (readingMenuMode) {
-    const uint8_t step = repeatCount % 4;
-    readingMenuSelected = (uint8_t)((readingMenuSelected + (key == 1 ? 4 - step : step)) % 4);
+    const uint8_t step = repeatCount % 5;
+    readingMenuSelected = (uint8_t)((readingMenuSelected + (key == 1 ? 5 - step : step)) % 5);
     needRefresh = true;
     return;
   }
@@ -3541,7 +3676,8 @@ void updateDisplay() {
         else displayFileList();
         break;
       case READER:
-        if (readingMenuMode) displayReaderMenu();
+        if (fontSettingsMode) displayFontSettings();
+        else if (readingMenuMode) displayReaderMenu();
         else if (showingChapters) displayChapterList();
         else displayReaderContent();
         break;
