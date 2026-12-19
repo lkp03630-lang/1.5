@@ -379,6 +379,8 @@ static String wifiSsid, wifiPassword;
 static bool wifiNtpConfigured = false;
 static bool wifiTimeSyncReported = false;
 static uint32_t wifiLastTimeCheck = 0;
+static uint32_t wifiGotIpMillis = 0;
+static bool wifiConnectionTimeReported = false;
 static uint32_t wifiLastAttempt = 0;
 static uint8_t wifiCharMode = 0; // 0=lowercase, 1=uppercase, 2=symbols
 static bool wifiCharComboLatched = false;
@@ -3909,7 +3911,9 @@ static void onReaderWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
                   WiFi.gatewayIP().toString().c_str(), WiFi.RSSI());
     wifiNtpConfigured = false;
     wifiTimeSyncReported = false;
+    wifiConnectionTimeReported = false;
     wifiLastTimeCheck = 0;
+    wifiGotIpMillis = millis();
     needRefresh = true;
   } else if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
     Serial.println("[WIFI EVENT] associated with access point; waiting for DHCP");
@@ -3925,6 +3929,7 @@ static void startWifiConnection() {
   WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(false);
   WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
   wifiLastAttempt = millis(); wifiNtpConfigured = false; wifiTimeSyncReported = false;
+  wifiConnectionTimeReported = false; wifiGotIpMillis = 0;
   Serial.printf("[WIFI] connecting ssid=%s\\n", wifiSsid.c_str());
 }
 static void serviceWifiAndClock() {
@@ -3945,8 +3950,17 @@ static void serviceWifiAndClock() {
         localtime_r(&now, &localInfo);
         char stamp[24];
         strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &localInfo);
-        Serial.printf("[NTP] time synchronized Europe/Paris: %s\\n", stamp);
+        Serial.printf("[NTP] current network time Europe/Paris: %s\\n", stamp);
         wifiTimeSyncReported = true;
+        if (!wifiConnectionTimeReported && wifiGotIpMillis != 0) {
+          const time_t connectedAt = now - (time_t)((uint32_t)(millis() - wifiGotIpMillis) / 1000UL);
+          struct tm connectedInfo;
+          localtime_r(&connectedAt, &connectedInfo);
+          char connectedStamp[24];
+          strftime(connectedStamp, sizeof(connectedStamp), "%Y-%m-%d %H:%M:%S", &connectedInfo);
+          Serial.printf("[WIFI] actual IP connection time Europe/Paris: %s\\n", connectedStamp);
+          wifiConnectionTimeReported = true;
+        }
         needRefresh = true;
       } else {
         Serial.println("[NTP] waiting for valid network time");
