@@ -2431,31 +2431,47 @@ static void displayWifiSettings() {
       display.drawFastHLine(9, y1 + 21, leftW - 8, GxEPD_BLACK);
     }
     drawMainText("密码", 9, y2, 14);
-    String masked; for (uint16_t i = 0; i < wifiPassword.length() && i < 32; ++i) masked += '*';
-    drawMainText(masked.c_str(), 9, y2 + 18, 16);
+    // Show the password while editing so upper/lowercase and symbols can be verified.
+    // Keep a compact visible window and scroll it to follow the edit cursor.
+    String passwordView = wifiPassword;
+    const uint8_t passwordWindow = portrait ? 18 : 13;
+    uint8_t passwordStart = 0;
+    if (wifiEditField == 1 && wifiEditPos >= passwordWindow)
+      passwordStart = wifiEditPos - passwordWindow + 1;
+    if (passwordView.length() > passwordWindow)
+      passwordView = passwordView.substring(passwordStart, passwordStart + passwordWindow);
+    drawMainText(passwordView.c_str(), 9, y2 + 18, 16);
+    if (wifiEditField == 1) {
+      String beforeCursor = passwordView.substring(0,
+        wifiEditPos >= passwordStart ? wifiEditPos - passwordStart : 0);
+      int cursorX = 9 + measureMainText(beforeCursor.c_str(), 16);
+      int cursorW = measureMainText("W", 16);
+      display.drawFastHLine(cursorX, y2 + 22, cursorW, GxEPD_BLACK);
+    }
     if (wifiEditField == 1) {
       display.drawRoundRect(5, y2 - 17, leftW, 39, 3, GxEPD_BLACK);
       display.drawFastHLine(9, y2 + 21, leftW - 8, GxEPD_BLACK);
     }
     if (!portrait) display.drawFastVLine(w / 2, 34, h - 39, GxEPD_BLACK);
-    const int infoY = portrait ? 151 : 49;
+    const int infoY = portrait ? 151 : 43;
     drawMainText("连接状态", rightX, infoY, 14);
     const char* status = WiFi.status() == WL_CONNECTED ? "已连接" :
       ((!wifiSsid.length() || !wifiPassword.length()) ? "缺少密码" : "连接中/未连接");
-    drawMainText(status, rightX, infoY + 21, 16);
+    drawMainText(status, rightX, infoY + 19, 14);
     if (WiFi.status() == WL_CONNECTED) {
       String ip = WiFi.localIP().toString();
-      drawMainText(ip.c_str(), rightX, infoY + 42, 12);
+      drawMainText(ip.c_str(), rightX, infoY + 37, 12);
     } else {
-      drawMainText(wifiPassword.length() ? "正在尝试联网" : "请先编辑密码", rightX, infoY + 42, 12);
+      drawMainText(wifiPassword.length() ? "等待连接/校时" : "请先输入密码", rightX, infoY + 37, 12);
     }
     if (portrait) {
       drawMainText("UP/DOWN改字符", 8, h - 39, 12);
       drawMainText("M双击切换字段", 8, h - 23, 12);
       drawMainText("单击M移位 长按M保存", 8, h - 5, 12);
     } else {
-      drawMainText("UP/DOWN 改字符", rightX, h - 31, 12);
-      drawMainText("M双击切换字段", rightX, h - 14, 12);
+      // Keep all instructions in a dedicated bottom band; do not overlap status/IP.
+      drawMainText("UP/DOWN：选字符", rightX, h - 29, 12);
+      drawMainText("M双击：切换字段", rightX, h - 14, 12);
       drawMainText("单击M移位 长按保存", 8, h - 4, 12);
     }
   } while (display.nextPage());
