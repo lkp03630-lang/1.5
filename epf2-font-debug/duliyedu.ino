@@ -2832,6 +2832,7 @@ void scanFilesInDirectory(String path) {
   if (path == "/" && fileCount < MAX_FILES + 2) {
     fileList[fileCount++] = "字体设置|@fontcfg";
   }
+  if (path == "/" && fileCount < MAX_FILES + 3) fileList[fileCount++] = "Wi-Fi设置|@wificfg";
   selectedFileIndex = 0;
 }
 
