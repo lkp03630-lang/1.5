@@ -158,6 +158,14 @@ def check_reader_runtime_contracts(root):
 
     if "wifiSsid.length() && wifiPassword.length()" not in ino:
         die("Wi-Fi reconnect must require both SSID and password")
+    for token in ['p.putString("ssid", wifiSsid)', 'p.putString("pass", wifiPassword)',
+                  'const bool verified = verifySsid == wifiSsid && verifyPass == wifiPassword',
+                  'WiFi.persistent(false)', 'WiFi.reconnect()',
+                  '[WIFI CFG] startup credentials ssid=%s password=%s']:
+        if token not in ino: die(f"Wi-Fi credential persistence/reconnect contract missing: {token}")
+    start_fn = ino[ino.index("static void startWifiConnection() {"):ino.index("static String posixTimezoneForIana")]
+    if "WiFi.disconnect(" in start_fn:
+        die("Wi-Fi startup must not forcibly disconnect before connecting")
     for token in ["WiFi.onEvent(onReaderWiFiEvent)", "ARDUINO_EVENT_WIFI_STA_DISCONNECTED", "info.wifi_sta_disconnected.reason", "ARDUINO_EVENT_WIFI_STA_GOT_IP", "WiFi.gatewayIP()", "wifiTimeSyncReported", "[NTP] current network time %s: %s", "[WIFI] actual IP connection time %s: %s", "wifiIanaTimezone", "wifiTimezoneLookupAttempted", "wifiGotIpMillis", "waiting for valid network time"]:
         if token not in ino: die(f"Wi-Fi disconnect/IP/NTP diagnostics missing: {token}")
 
