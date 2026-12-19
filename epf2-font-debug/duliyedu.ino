@@ -372,7 +372,7 @@ unsigned long popupStartTime = 0;
 
 // 章节缓存
 #define CHAPTER_WINDOW 32
-#define ASYNC_SCAN_BYTES_PER_LOOP 768
+#define ASYNC_SCAN_BYTES_PER_LOOP 2048
 #define SPARSE_STEP 256
 #define SPARSE_MAX 512
 
@@ -415,6 +415,8 @@ int asyncScanIntroEndLine = 0;
 bool asyncScanFoundIntro = false;
 bool asyncScanComplete = false;
 bool readerWaitingForScan = false;
+// Once the reader receives any accepted key press, keep indexing silently in the background.
+bool scanStatusSuppressedByActivity = false;
 
 // ==================== 按键中断事件队列 ====================
 // 刷新期间中断只记录事件；刷新完成后在主循环处理。
@@ -1519,6 +1521,10 @@ void scanBookBatch() {
     writeScanHeader(asyncScanCacheFile, scanFinished);
     asyncScanCacheFile.seek(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
     asyncScanCheckpointBatches = 0;
+    Serial.printf("[SCAN PROGRESS] bytes=%ld/%ld pages=%d chapters=%d complete=%d\\n",
+                  asyncScanFilePos, asyncScanFileSize,
+                  max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage()),
+                  asyncScanChapterCount, scanFinished ? 1 : 0);
   }
 
   if (scanFinished) {
@@ -2140,26 +2146,8 @@ void displayReaderContent() {
   const int introWidth = readerTextWidth(introLeft);
   const int linesPerPage = readerLinesPerPage();
 
-  if (currentPage > 0 && asyncScanRunning && (long)(currentPage + 1) * linesPerPage > asyncScanScreenLines) {
-    readerWaitingForScan = true;
-    beginDisplayRefresh();
-    display.firstPage();
-    do {
-      display.fillScreen(GxEPD_WHITE);
-      u8g2Fonts.begin(display);
-      u8g2Fonts.setFont(FONT_MAIN);
-      u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-      drawMainText("正在扫描目标页...", 18, 45);
-      const String targetStatus = "目标：第 " + String(currentPage + 1) + " 页";
-      const String scannedStatus = "已扫描：第 " + String(asyncScanScreenLines / linesPerPage + 1) + " 页";
-      drawMainText(targetStatus.c_str(), 18, 75, 14);
-      drawMainText(scannedStatus.c_str(), 18, 98, 14);
-    } while (display.nextPage());
-    endDisplayRefresh();
-    txtFile.seek(0);
-    waitRefresh();
-    return;
-  }
+  // Indexing is advisory: never gate reading on how far the background scan has progressed.
+  // Pages beyond the current index are rendered from the book file; the scanner keeps running.
   readerWaitingForScan = false;
 
   int skipScreenLines = 0;
@@ -2293,7 +2281,7 @@ void displayReaderContent() {
     if (percent > 100) percent = 100;
     if (percent < 0) percent = 0;
 
-    String percentStr = asyncScanRunning ? "~" + String(percent) + "%" : String(percent) + "%";
+    String percentStr = (asyncScanRunning && !scanStatusSuppressedByActivity) ? "~" + String(percent) + "%" : String(percent) + "%";
     const int pw = measureMainText(percentStr.c_str(), 12);
     drawMainText(percentStr.c_str(), w - pw - 1, h - 3, 12);
   } while (display.nextPage());
@@ -2344,12 +2332,12 @@ void displayChapterList() {
     u8g2Fonts.begin(display);
     u8g2Fonts.setFont(FONT_MAIN);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    String chapterHeader = asyncScanRunning ? ("目录  扫描中 " + String(chapterTotal) + "章") : "目录";
+    String chapterHeader = (asyncScanRunning && !scanStatusSuppressedByActivity) ? ("目录  扫描中 " + String(chapterTotal) + "章") : "目录";
     chapterHeader = safeTruncate(chapterHeader, w - 20);
     drawMainText(chapterHeader.c_str(), 10, headerH);
 
     if (chapterTotal == 0) {
-      drawMainText(asyncScanRunning ? "正在扫描章节..." : "未检测到章节", 10, firstItemY);
+      drawMainText((asyncScanRunning && !scanStatusSuppressedByActivity) ? "正在扫描章节..." : "目录暂未生成", 10, firstItemY);
     } else {
       for (int i = startIndex; i < endIndex; i++) {
         int y = firstItemY + (i - startIndex) * lineH;
@@ -2839,6 +2827,7 @@ void openSelectedFile() {
   }
 
   currentMode = READER;
+  scanStatusSuppressedByActivity = false;
   readerContentEmpty = false;
   setCpuFrequencyMhz(80);
   const bool initialSeekOk = txtFile.seek(0);
@@ -3006,6 +2995,7 @@ void processKeyEvent(const KeyEvent &event) {
     track->downAt = event.timeMs;
     track->repeatCount = 0;
     lastActivityTime = event.timeMs;
+    if (currentMode == READER && asyncScanRunning) scanStatusSuppressedByActivity = true;
 
     if (isLowPower) {
       isLowPower = false;
