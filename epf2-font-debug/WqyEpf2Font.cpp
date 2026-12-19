@@ -100,7 +100,11 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
           _file.read(d, sizeof(d)) != sizeof(d)) {
         _file.close(); return false;
       }
-      const uint16_t fw = le16(d), fh = le16(d + 2);
+      // EPF2M v1 directory entry is <size_px, flags, offset, length, glyph_count>.
+      // The second 16-bit field is flags (zero), NOT a font height.
+      const uint16_t fw = le16(d);
+      const uint16_t flags = le16(d + 2);
+      const uint16_t fh = fw;  // EPF2M v1 stores square font size once.
       if (availableCount < 16) {
         availableWidths[availableCount] = fw;
         availableHeights[availableCount] = fh;
@@ -108,6 +112,10 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
       }
       const uint32_t off = le32(d + 4), len = le32(d + 8);
       const uint32_t glyphCount = le32(d + 12);
+      if (flags != 0 || fw < 12 || fw > 16) {
+        Serial.println("[WQY EPF2M] invalid size directory entry");
+        _file.close(); return false;
+      }
       if (fw != requestedSize || fh != requestedSize) continue;
       if (glyphCount < BASE_GLYPH_COUNT || glyphCount > MAX_GLYPH_COUNT ||
           off < dirOffset + (uint32_t)sizeCount * dirEntrySize ||
