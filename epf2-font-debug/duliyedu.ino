@@ -3758,6 +3758,33 @@ static void displayBootVersionSplash() {
   delay(1200);
 }
 
+static void saveWifiCredentials() {
+  wifiSsid.trim(); wifiPassword.trim();
+  Preferences p; p.begin("readerwifi", false);
+  p.putString("ssid", wifiSsid); p.putString("pass", wifiPassword); p.end();
+  Serial.printf("[WIFI CFG] saved ssid=%s password=(hidden)\\n", wifiSsid.c_str());
+}
+static void startWifiConnection() {
+  if (!wifiSsid.length()) return;
+  WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(true);
+  WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
+  wifiLastAttempt = millis(); wifiNtpConfigured = false;
+  Serial.printf("[WIFI] connecting ssid=%s\\n", wifiSsid.c_str());
+}
+static void serviceWifiAndClock() {
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wifiNtpConfigured) {
+      configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
+      wifiNtpConfigured = true;
+      Serial.printf("[WIFI] connected ip=%s; NTP configured\\n", WiFi.localIP().toString().c_str());
+      needRefresh = true;
+    }
+  } else if (wifiSsid.length() && (uint32_t)(millis() - wifiLastAttempt) > 30000) {
+    WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
+    wifiLastAttempt = millis(); Serial.println("[WIFI] reconnect requested");
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   const String firmwareVersion = String("duliyedu Build") + FIRMWARE_BUILD;
@@ -3875,6 +3902,10 @@ void setup() {
   // 清理旧缓存/书签后从 TXT 原文重新扫描，不再迁移旧阅读进度。
   clearOldReadingDataOnce();
 
+  Preferences wp; wp.begin("readerwifi", true);
+  wifiSsid = wp.getString("ssid", "CMCC-iM5V");
+  wifiPassword = wp.getString("pass", "nacradnu"); wp.end();
+  startWifiConnection();
   scanFilesInDirectory(currentPath);
   usbDiagSetupStage = 6;
   REQUEST_FULL_REFRESH();
