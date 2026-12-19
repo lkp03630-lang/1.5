@@ -219,6 +219,12 @@ def check_reader_runtime_contracts(root):
         die("deep sleep must stop the RGB pulse task and force both board LED control pins to OFF state")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
+    for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
+        if token not in deep_sleep_fn: die(f"indicator GPIO states must be held during deep sleep: {token}")
+    for token in ["gpio_deep_sleep_hold_dis();", "gpio_hold_dis(GPIO_NUM_8);", "gpio_hold_dis(GPIO_NUM_12);"]:
+        if token not in ino: die(f"GPIO holds must be released during startup: {token}")
+    if deep_sleep_fn.index("gpio_deep_sleep_hold_en();") > deep_sleep_fn.index("esp_deep_sleep_start();"):
+        die("GPIO deep-sleep holds must be enabled before entering deep sleep")
     if deep_sleep_fn.index("pinMode(KEY_UP, OUTPUT)") > deep_sleep_fn.index("displayDeepSleepNotice();"):
         die("GPIO12 indicator must be forced LOW before the deep-sleep notice refresh")
     if "static TaskHandle_t usbDiagHeartbeatTaskHandle = nullptr;" not in ino or "&usbDiagHeartbeatTaskHandle" not in ino:
