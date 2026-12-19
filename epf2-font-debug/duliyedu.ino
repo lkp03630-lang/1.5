@@ -1085,6 +1085,17 @@ static bool isMainHomeScreen() {
          !askContinueReading && !showingChapters && !readingMenuMode;
 }
 
+static bool keyActivityPending() {
+  bool queued = false;
+  portENTER_CRITICAL(&keyEventMux);
+  queued = keyEventHead != keyEventTail;
+  portEXIT_CRITICAL(&keyEventMux);
+  if (queued || modeKeyTrack.down || upKeyTrack.down || downKeyTrack.down) return true;
+  for (uint8_t i = 0; i < 3; ++i)
+    if (pendingKeyEdges[i].valid) return true;
+  return false;
+}
+
 void enterSleep() {
   if (isSleeping) return;
   isSleeping = true;
@@ -4421,6 +4432,8 @@ void loop() {
     delay(10);
     return;
   }
+  // A queued or debouncing press is still user activity; never sleep through it.
+  if (keyActivityPending()) lastActivityTime = millis();
 
   const uint32_t idleMs = (uint32_t)(millis() - lastActivityTime);
   if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen()) {
