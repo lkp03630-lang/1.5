@@ -14,6 +14,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <stdlib.h>
+#include <time.h>
 
 // CI supplies BuildInfo.h with the exact GitHub Actions run number.
 // Local Arduino IDE builds remain clearly identifiable as "local".
@@ -282,85 +283,69 @@ static void drawIconBoldCircle(int16_t x, int16_t y, int16_t r, uint16_t color) 
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
 static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
-  const uint16_t c = GxEPD_BLACK;
-  #define ICON_SCALE(v) (((v) * 3 + 1) / 2)
-  // 36×36 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
+  const uint16_t k = GxEPD_BLACK, w = GxEPD_WHITE;
+  #define S(v) (((v) * 3 + 1) / 2)
   switch (icon) {
     case READER_ICON_BOOK:
-      // Open-book silhouette: two page wings, clear central spine and short text strokes.
-      display.fillTriangle(x + ICON_SCALE(2), y + ICON_SCALE(5),
-                           x + ICON_SCALE(11), y + ICON_SCALE(7),
-                           x + ICON_SCALE(11), y + ICON_SCALE(22), c);
-      display.fillTriangle(x + ICON_SCALE(13), y + ICON_SCALE(7),
-                           x + ICON_SCALE(22), y + ICON_SCALE(5),
-                           x + ICON_SCALE(22), y + ICON_SCALE(22), c);
-      display.drawLine(x + ICON_SCALE(2), y + ICON_SCALE(5), x + ICON_SCALE(2), y + ICON_SCALE(19), c);
-      display.drawLine(x + ICON_SCALE(2), y + ICON_SCALE(19), x + ICON_SCALE(11), y + ICON_SCALE(23), c);
-      display.drawLine(x + ICON_SCALE(22), y + ICON_SCALE(5), x + ICON_SCALE(22), y + ICON_SCALE(19), c);
-      display.drawLine(x + ICON_SCALE(22), y + ICON_SCALE(19), x + ICON_SCALE(13), y + ICON_SCALE(23), c);
-      drawIconBoldVLine(x + ICON_SCALE(12), y + ICON_SCALE(6), ICON_SCALE(17), c);
-      drawIconBoldHLine(x + ICON_SCALE(4), y + ICON_SCALE(10), ICON_SCALE(5), GxEPD_WHITE);
-      drawIconBoldHLine(x + ICON_SCALE(15), y + ICON_SCALE(10), ICON_SCALE(5), GxEPD_WHITE);
-      drawIconBoldHLine(x + ICON_SCALE(4), y + ICON_SCALE(14), ICON_SCALE(5), GxEPD_WHITE);
-      drawIconBoldHLine(x + ICON_SCALE(15), y + ICON_SCALE(14), ICON_SCALE(5), GxEPD_WHITE);
+      // 厚实的封面书：整块轮廓、清楚书脊、页边留白。
+      display.fillRoundRect(x + S(3), y + S(2), S(18), S(22), S(2), k);
+      display.fillRect(x + S(6), y + S(4), S(2), S(18), w);
+      display.fillRect(x + S(9), y + S(6), S(10), S(13), w);
+      display.fillRect(x + S(10), y + S(8), S(8), S(2), k);
+      display.fillRect(x + S(10), y + S(12), S(7), S(2), k);
+      display.fillRect(x + S(10), y + S(16), S(6), S(2), k);
       break;
     case READER_ICON_FOLDER:
-      // Solid, recognizable folder tab with a clean inset front edge.
-      display.fillRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(7), ICON_SCALE(21), ICON_SCALE(15), ICON_SCALE(2), c);
-      display.fillRect(x + ICON_SCALE(3), y + ICON_SCALE(5), ICON_SCALE(8), ICON_SCALE(5), c);
-      display.fillRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(12), ICON_SCALE(17), ICON_SCALE(8), ICON_SCALE(1), GxEPD_WHITE);
-      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(13), ICON_SCALE(15), c);
+      // 单一大标签页和实心文件夹主体，去掉碎小内线。
+      display.fillRoundRect(x + S(2), y + S(7), S(22), S(16), S(2), k);
+      display.fillRoundRect(x + S(3), y + S(4), S(10), S(7), S(1), k);
+      display.fillRoundRect(x + S(5), y + S(11), S(16), S(9), S(1), w);
       break;
     case READER_ICON_BOOKSHELF:
-      drawIconBoldHLine(x + ICON_SCALE(1), y + ICON_SCALE(21), ICON_SCALE(22), c);
-      drawIconBoldRoundRect(x + ICON_SCALE(3), y + ICON_SCALE(7), ICON_SCALE(5), ICON_SCALE(14), ICON_SCALE(1), c);
-      drawIconBoldRoundRect(x + ICON_SCALE(9), y + ICON_SCALE(3), ICON_SCALE(6), ICON_SCALE(18), ICON_SCALE(1), c);
-      drawIconBoldRoundRect(x + ICON_SCALE(16), y + ICON_SCALE(8), ICON_SCALE(5), ICON_SCALE(13), ICON_SCALE(1), c);
+      display.fillRoundRect(x + S(1), y + S(19), S(23), S(4), S(1), k);
+      display.fillRoundRect(x + S(3), y + S(7), S(5), S(12), S(1), k);
+      display.fillRoundRect(x + S(9), y + S(3), S(6), S(16), S(1), k);
+      display.fillRoundRect(x + S(16), y + S(8), S(6), S(11), S(1), k);
+      display.drawFastVLine(x + S(5), y + S(9), S(8), w);
+      display.drawFastVLine(x + S(12), y + S(5), S(12), w);
+      display.drawFastVLine(x + S(19), y + S(10), S(7), w);
       break;
     case READER_ICON_SETTINGS:
-      drawIconBoldCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), ICON_SCALE(7), c);
-      display.fillCircle(x + ICON_SCALE(12), y + ICON_SCALE(12), ICON_SCALE(2), c);
-      drawIconBoldVLine(x + ICON_SCALE(11), y + ICON_SCALE(1), ICON_SCALE(4), c);
-      drawIconBoldVLine(x + ICON_SCALE(11), y + ICON_SCALE(19), ICON_SCALE(4), c);
-      drawIconBoldHLine(x + ICON_SCALE(1), y + ICON_SCALE(11), ICON_SCALE(4), c);
-      drawIconBoldHLine(x + ICON_SCALE(19), y + ICON_SCALE(11), ICON_SCALE(4), c);
-      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(4), x + ICON_SCALE(7), y + ICON_SCALE(7), c);
-      drawIconBoldLine(x + ICON_SCALE(17), y + ICON_SCALE(17), x + ICON_SCALE(20), y + ICON_SCALE(20), c);
-      drawIconBoldLine(x + ICON_SCALE(17), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(4), c);
-      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(20), x + ICON_SCALE(7), y + ICON_SCALE(17), c);
+      display.fillRoundRect(x + S(9), y + S(1), S(7), S(23), S(2), k);
+      display.fillRoundRect(x + S(1), y + S(9), S(23), S(7), S(2), k);
+      display.fillRoundRect(x + S(4), y + S(4), S(17), S(17), S(3), k);
+      display.fillCircle(x + S(12), y + S(12), S(4), w);
+      display.fillCircle(x + S(12), y + S(12), S(2), k);
       break;
     case READER_ICON_DISPLAY:
-      drawIconBoldRoundRect(x + ICON_SCALE(1), y + ICON_SCALE(3), ICON_SCALE(22), ICON_SCALE(15), ICON_SCALE(2), c);
-      drawIconBoldVLine(x + ICON_SCALE(12), y + ICON_SCALE(18), ICON_SCALE(4), c);
-      drawIconBoldHLine(x + ICON_SCALE(7), y + ICON_SCALE(22), ICON_SCALE(11), c);
-      drawIconBoldHLine(x + ICON_SCALE(5), y + ICON_SCALE(8), ICON_SCALE(14), c);
+      display.fillRoundRect(x + S(1), y + S(3), S(23), S(16), S(2), k);
+      display.fillRoundRect(x + S(4), y + S(6), S(17), S(10), S(1), w);
+      display.fillRect(x + S(10), y + S(19), S(5), S(3), k);
+      display.fillRoundRect(x + S(6), y + S(22), S(13), S(2), S(1), k);
       break;
     case READER_ICON_FONT:
-      drawIconBoldLine(x + ICON_SCALE(3), y + ICON_SCALE(21), x + ICON_SCALE(10), y + ICON_SCALE(3), c);
-      drawIconBoldLine(x + ICON_SCALE(10), y + ICON_SCALE(3), x + ICON_SCALE(17), y + ICON_SCALE(21), c);
-      drawIconBoldHLine(x + ICON_SCALE(6), y + ICON_SCALE(14), ICON_SCALE(9), c);
-      drawIconBoldLine(x + ICON_SCALE(16), y + ICON_SCALE(13), x + ICON_SCALE(21), y + ICON_SCALE(21), c);
+      display.fillTriangle(x + S(2), y + S(22), x + S(10), y + S(2), x + S(15), y + S(22), k);
+      display.fillTriangle(x + S(9), y + S(22), x + S(17), y + S(5), x + S(23), y + S(22), k);
+      display.fillRect(x + S(6), y + S(14), S(12), S(3), w);
       break;
     case READER_ICON_CHAPTERS:
-      for (int8_t row = 0; row < 3; ++row) {
-        display.fillRect(x + ICON_SCALE(2), y + ICON_SCALE(4) + row * ICON_SCALE(7), ICON_SCALE(4), ICON_SCALE(4), c);
-        drawIconBoldHLine(x + ICON_SCALE(10), y + ICON_SCALE(6) + row * ICON_SCALE(7), ICON_SCALE(12), c);
+      for (int8_t r = 0; r < 3; ++r) {
+        display.fillRoundRect(x + S(2), y + S(3 + r * 7), S(5), S(5), S(1), k);
+        display.fillRoundRect(x + S(10), y + S(4 + r * 7), S(13), S(3), S(1), k);
       }
       break;
     case READER_ICON_BOOKMARK:
-      drawIconBoldRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(2), ICON_SCALE(16), ICON_SCALE(20), ICON_SCALE(2), c);
-      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(21), x + ICON_SCALE(12), y + ICON_SCALE(15), c);
-      drawIconBoldLine(x + ICON_SCALE(12), y + ICON_SCALE(15), x + ICON_SCALE(20), y + ICON_SCALE(21), c);
+      display.fillRoundRect(x + S(5), y + S(2), S(15), S(22), S(2), k);
+      display.fillTriangle(x + S(5), y + S(23), x + S(12), y + S(16), x + S(20), y + S(23), w);
       break;
     case READER_ICON_BACK:
-      drawIconBoldHLine(x + ICON_SCALE(5), y + ICON_SCALE(7), ICON_SCALE(16), c);
-      drawIconBoldLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(2), c);
-      drawIconBoldLine(x + ICON_SCALE(5), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(12), c);
-      drawIconBoldLine(x + ICON_SCALE(20), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(19), c);
-      drawIconBoldLine(x + ICON_SCALE(20), y + ICON_SCALE(19), x + ICON_SCALE(9), y + ICON_SCALE(19), c);
+      display.fillTriangle(x + S(2), y + S(11), x + S(12), y + S(2), x + S(12), y + S(8), k);
+      display.fillTriangle(x + S(2), y + S(11), x + S(12), y + S(14), x + S(12), y + S(20), k);
+      display.fillRoundRect(x + S(9), y + S(9), S(14), S(5), S(1), k);
+      display.fillRect(x + S(18), y + S(11), S(5), S(10), k);
       break;
   }
-  #undef ICON_SCALE
+  #undef S
 }
 static uint8_t classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
   if (displayName == "..") return READER_ICON_BACK;
@@ -1569,6 +1554,16 @@ void scanBookBatch() {
 }
 
 // ==================== 界面显示 ====================
+static String currentDateTimeLabel() {
+  const time_t now = time(nullptr);
+  if (now < 1700000000) return "等待校时";
+  struct tm localInfo;
+  localtime_r(&now, &localInfo);
+  char value[24];
+  strftime(value, sizeof(value), "%Y-%m-%d %H:%M", &localInfo);
+  return String(value);
+}
+
 void displayFileList() {
   const int w = display.width(), h = display.height();
   // 横屏保持两列；竖屏切换为单列六行。
@@ -1592,7 +1587,7 @@ void displayFileList() {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
 
     String titleStr = "";
-    if (currentPath == "/") titleStr = "知识的海洋";
+    if (currentPath == "/") titleStr = currentDateTimeLabel();
     else if (currentPath == "@systemfolders") titleStr = "系统文件夹";
     else {
       bool hasBook = false;
@@ -1601,11 +1596,9 @@ void displayFileList() {
         String name = (sep >= 0) ? fileList[i].substring(0, sep) : fileList[i];
         if (name != ".." && !name.endsWith("/")) { hasBook = true; break; }
       }
-      if (hasBook) titleStr = "我的书架";
-      else {
-        int lastSlash = currentPath.lastIndexOf('/');
-        titleStr = currentPath.substring(lastSlash + 1);
-      }
+      int lastSlash = currentPath.lastIndexOf('/');
+      titleStr = currentPath.substring(lastSlash + 1);
+      if (titleStr.length() == 0) titleStr = "根目录";
     }
     titleStr = safeTruncate(titleStr, portrait ? (w - 12) : 150);
     drawMainText(titleStr.c_str(), 6, 15);
