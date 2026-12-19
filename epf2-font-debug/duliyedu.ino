@@ -2,6 +2,7 @@
 #include <SPI.h>
 #include <SD.h>
 #include <Preferences.h>
+#include <WiFi.h>
 #include <GxEPD2_BW.h>
 #include "DisplayConfig.h"
 #include "DisplayAdapter.h"
@@ -330,6 +331,7 @@ static uint8_t classifyFileIcon(const String& displayName, const String& fullPat
   if (fullPath == "@systemfolders") return READER_ICON_BOOKSHELF;
   if (fullPath == "@displaycfg" || fullPath == "@keytest") return READER_ICON_SETTINGS;
   if (fullPath == "@fontcfg") return READER_ICON_FONT;
+  if (fullPath == "@wificfg") return READER_ICON_SETTINGS;
   if (fullPath == "/fonts") return READER_ICON_FONT;
   if (fullPath == "/index") return READER_ICON_CHAPTERS;
   if (fullPath == "/system") return READER_ICON_BOOKMARK;
@@ -363,6 +365,16 @@ uint8_t readingMenuSelected = 0;
 String readingMenuMessage;
 bool fontSettingsMode = false;
 uint8_t fontSettingsSelected = 0;
+static bool wifiSettingsMode = false;
+static uint8_t wifiEditField = 0, wifiEditPos = 0;
+static String wifiSsid, wifiPassword;
+static bool wifiNtpConfigured = false;
+static uint32_t wifiLastAttempt = 0;
+static const char WIFI_EDIT_CHARS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.@!#$%&*+?";
+static void saveWifiCredentials();
+static void startWifiConnection();
+static void serviceWifiAndClock();
+static void displayWifiSettings();
 
 static const uint8_t READER_FONT_SIZES[5] = {12,13,14,15,16};
 static char activeFontPath[96] = "/fonts/WQY_GB2312_MultiSize.epf";
@@ -2855,6 +2867,7 @@ void openSelectedFile() {
     return;
   }
 
+  if (fullPath == "@wificfg") { wifiSettingsMode = true; wifiEditField = 0; wifiEditPos = 0; REQUEST_FULL_REFRESH(); return; }
   if (fullPath == "@fontcfg") {
     fontSettingsMode = true;
     fontSettingsSelected = 0;
@@ -3002,6 +3015,7 @@ void openSelectedFile() {
 }
 
 void handleModeLongPress() {
+  if (wifiSettingsMode) { saveWifiCredentials(); wifiSettingsMode = false; startWifiConnection(); REQUEST_FULL_REFRESH(); return; }
   if (fontSettingsMode) { fontSettingsMode = false; REQUEST_FULL_REFRESH(); return; }
   if (keyTestMode) {
     keyTestMode = false;
@@ -3661,10 +3675,12 @@ void updateDisplay() {
         if (keyTestMode) displayKeyTest();
         else if (displaySettingsMode) displayDisplaySettings();
         else if (fontSettingsMode) displayFontSettings();
+        else if (wifiSettingsMode) displayWifiSettings();
         else displayFileList();
         break;
       case READER:
         if (fontSettingsMode) displayFontSettings();
+        else if (wifiSettingsMode) displayWifiSettings();
         else if (readingMenuMode) displayReaderMenu();
         else if (showingChapters) displayChapterList();
         else displayReaderContent();
