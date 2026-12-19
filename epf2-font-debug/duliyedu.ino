@@ -1151,6 +1151,52 @@ void enterSleep() {
   Serial.println("[SLEEP] light-sleep wake recovery complete; main home remains active");
 }
 
+static void displayDeepSleepNotice() {
+  const int w = display.width();
+  const int h = display.height();
+  const bool portrait = h > w;
+  const time_t now = time(nullptr);
+  char dateText[20] = "时间尚未同步";
+  char clockText[16] = "--:--:--";
+  if (now >= 1700000000) {
+    struct tm localInfo;
+    localtime_r(&now, &localInfo);
+    strftime(dateText, sizeof(dateText), "%Y-%m-%d", &localInfo);
+    strftime(clockText, sizeof(clockText), "%H:%M:%S", &localInfo);
+  }
+
+  beginDisplayRefresh(true);
+  display.firstPage();
+  do {
+    display.fillScreen(GxEPD_WHITE);
+    u8g2Fonts.begin(display);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+
+    const char* title = "即将进入深度睡眠";
+    const char* prompt = "按 MODE 或 DOWN 键唤醒";
+    const char* footer = "屏幕画面将保留，按键后重新启动";
+    if (portrait) {
+      drawMainText(title, (w - measureMainText(title, 14)) / 2, 67, 14);
+      display.drawFastHLine(8, 82, w - 16, GxEPD_BLACK);
+      drawMainText(dateText, (w - measureMainText(dateText, 12)) / 2, 111, 12);
+      drawMainText(clockText, (w - measureMainText(clockText, 16)) / 2, 151, 16);
+      drawMainText(prompt, max(2, (w - measureMainText(prompt, 10)) / 2), 198, 10);
+      drawMainText(footer, max(2, (w - measureMainText(footer, 10)) / 2), 224, 10);
+    } else {
+      drawMainText(title, (w - measureMainText(title, 14)) / 2, 27, 14);
+      display.drawFastHLine(12, 35, w - 24, GxEPD_BLACK);
+      drawMainText(dateText, (w - measureMainText(dateText, 12)) / 2, 57, 12);
+      drawMainText(clockText, (w - measureMainText(clockText, 16)) / 2, 82, 16);
+      drawMainText(prompt, max(2, (w - measureMainText(prompt, 12)) / 2), 105, 12);
+      drawMainText("按键唤醒后返回首页", (w - measureMainText("按键唤醒后返回首页", 10)) / 2, 122, 10);
+    }
+  } while (display.nextPage());
+  endDisplayRefresh();
+  Serial.printf("[SLEEP] deep-sleep notice shown; date=%s time=%s\n",
+                dateText, clockText);
+}
+
 void enterDeepSleep() {
   if (isSleeping) return;
   pinMode(KEY_MODE, INPUT_PULLUP);
@@ -1174,6 +1220,7 @@ void enterDeepSleep() {
   isSleeping = true;
   Serial.printf("[SLEEP] entering DEEP sleep; wake=MODE(GPIO%d)|DOWN(GPIO%d); UP(GPIO%d) is not a deep-wake source\n",
                 KEY_MODE, KEY_DOWN, KEY_UP);
+  displayDeepSleepNotice();
   display.powerOff();
   delay(50);
 
