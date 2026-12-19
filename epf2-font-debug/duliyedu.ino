@@ -3931,9 +3931,23 @@ static void displayBootVersionSplash() {
 
 static void saveWifiCredentials() {
   wifiSsid.trim(); wifiPassword.trim();
-  Preferences p; p.begin("readerwifi", false);
-  p.putString("ssid", wifiSsid); p.putString("pass", wifiPassword); p.end();
-  Serial.printf("[WIFI CFG] saved ssid=%s password=(hidden)\\n", wifiSsid.c_str());
+  Preferences p;
+  if (!p.begin("readerwifi", false)) {
+    Serial.println("[WIFI CFG] ERROR: NVS namespace open failed");
+    return;
+  }
+  const size_t ssidWritten = p.putString("ssid", wifiSsid);
+  const size_t passWritten = p.putString("pass", wifiPassword);
+  const String verifySsid = p.getString("ssid", "");
+  const String verifyPass = p.getString("pass", "");
+  p.end();
+  const bool verified = verifySsid == wifiSsid && verifyPass == wifiPassword;
+  Serial.printf("[WIFI CFG] save %s ssid=%s password=%s (value hidden)\\n",
+                verified ? "verified" : "FAILED",
+                verifySsid.c_str(), verifyPass.length() ? "present" : "empty");
+  if (ssidWritten == 0 || passWritten == 0 || !verified)
+    Serial.printf("[WIFI CFG] write sizes ssid=%u password=%u\\n",
+                  (unsigned)ssidWritten, (unsigned)passWritten);
 }
 
 // Report the actual station disconnect reason and DHCP result; credentials stay private.
@@ -3964,8 +3978,12 @@ static void startWifiConnection() {
                   wifiSsid.length() ? 1 : 0, wifiPassword.length() ? 1 : 0);
     return;
   }
-  WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.setSleep(false);
-  WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);
+  // Do not tear down an existing station session before starting/restarting.
+  WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
   wifiLastAttempt = millis(); wifiNtpConfigured = false; wifiTimezoneLookupAttempted = false; wifiTimeSyncReported = false;
   wifiConnectionTimeReported = false; wifiGotIpMillis = 0;
   Serial.printf("[WIFI] connecting ssid=%s\\n", wifiSsid.c_str());
@@ -4060,9 +4078,11 @@ static void serviceWifiAndClock() {
     }
   } else if (wifiSsid.length() && wifiPassword.length() &&
              (uint32_t)(millis() - wifiLastAttempt) > 30000) {
-    WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
+    const bool reconnectStarted = WiFi.reconnect();
+    if (!reconnectStarted) WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
     wifiLastAttempt = millis();
-    Serial.printf("[WIFI] reconnect requested; status=%d\\n", (int)WiFi.status());
+    Serial.printf("[WIFI] reconnect requested=%u; status=%d (saved credentials retained)\\n",
+                  reconnectStarted ? 1 : 0, (int)WiFi.status());
   }
 }
 
@@ -4185,7 +4205,10 @@ void setup() {
 
   Preferences wp; wp.begin("readerwifi", true);
   wifiSsid = wp.getString("ssid", "CMCC-iM5V");
-  wifiPassword = wp.getString("pass", ""); wp.end();
+  wifiPassword = wp.getString("pass", "");
+  wp.end();
+  Serial.printf("[WIFI CFG] startup credentials ssid=%s password=%s\\n",
+                wifiSsid.c_str(), wifiPassword.length() ? "present" : "MISSING");
   // Migrate the previously mistyped default SSID without touching the saved password.
   if (wifiSsid == "BMCC-iM5V") {
     wifiSsid = "CMCC-iM5V";
