@@ -708,7 +708,12 @@ static bool readerUsesLegacyCharWrap() {
 }
 int readerCharsPerLine() { return readerUsesLegacyCharWrap() ? READER_BODY_CHARS : 0; }
 int readerLinesPerPage() {
-  if (displayRotation == 1) return READER_LINES_PER_PAGE;
+  if (displayRotation == 1) {
+    // Reserve the bottom status line on short landscape panels (e.g. 128px high).
+    // Seven 18px rows put the final baseline at y=124, colliding with the footer.
+    const int safeLandscapeLines = max(1, (display.height() - 38) / READER_LINE_HEIGHT + 1);
+    return min(READER_LINES_PER_PAGE, safeLandscapeLines);
+  }
   return max(1, (display.height() - 12) / READER_LINE_HEIGHT);
 }
 int readerIntroCharsPerLine() { return readerUsesLegacyCharWrap() ? READER_INTRO_CHARS : 0; }
