@@ -374,7 +374,7 @@ static bool wifiSettingsMode = false;
 static uint8_t wifiEditField = 0, wifiEditPos = 0;
 static bool wifiModeTapPending = false;
 static uint32_t wifiModeTapAt = 0;
-static const uint32_t WIFI_MODE_DOUBLE_TAP_MS = 350;
+static const uint32_t WIFI_MODE_DOUBLE_TAP_MS = 800;
 static String wifiSsid, wifiPassword;
 static bool wifiNtpConfigured = false;
 static uint32_t wifiLastAttempt = 0;
@@ -1564,7 +1564,11 @@ void scanBookBatch() {
 // ==================== 界面显示 ====================
 static String currentDateTimeLabel() {
   const time_t now = time(nullptr);
-  if (now < 1700000000) return "等待校时";
+  if (now < 1700000000) {
+    if (!wifiSsid.length() || !wifiPassword.length()) return "请设置Wi-Fi";
+    if (WiFi.status() != WL_CONNECTED) return "Wi-Fi未连接";
+    return "正在校时";
+  }
   struct tm localInfo;
   localtime_r(&now, &localInfo);
   char value[24];
@@ -2407,43 +2411,53 @@ static void displayWifiSettings() {
   const int w = display.width(), h = display.height();
   const bool portrait = isPortraitLayout();
   const int leftW = portrait ? w - 16 : (w / 2) - 12;
-  const int rightX = portrait ? 8 : (w / 2) + 4;
-  const int y1 = portrait ? 49 : 43;
-  const int y2 = portrait ? 91 : 78;
+  const int rightX = portrait ? 8 : (w / 2) + 10;
+  const int y1 = portrait ? 50 : 48;
+  const int y2 = portrait ? 101 : 88;
   beginDisplayRefresh(); display.firstPage();
   do {
     display.fillScreen(GxEPD_WHITE); u8g2Fonts.begin(display);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK); u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     drawMainText("Wi-Fi设置", (w - measureMainText("Wi-Fi设置", 16)) / 2, 19, 16);
     display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
-    // 左侧集中编辑字段；右侧显示连接信息与按键说明。
-    drawMainText("网络名称", 8, y1, 12);
-    String ssidView = wifiSsid; if (ssidView.length() > (portrait ? 18 : 15)) ssidView = ssidView.substring(0, portrait ? 18 : 15) + "…";
-    drawMainText(ssidView.c_str(), 8, y1 + 15, 12);
+    // 左右两栏均放大显示；左侧编辑，右侧状态和操作提示。
+    drawMainText("网络名称", 9, y1, 14);
+    String ssidView = wifiSsid;
+    const int ssidMax = portrait ? 20 : 13;
+    if (ssidView.length() > ssidMax) ssidView = ssidView.substring(0, ssidMax) + "…";
+    drawMainText(ssidView.c_str(), 9, y1 + 18, 16);
     if (wifiEditField == 0) {
-      display.drawRoundRect(5, y1 - 13, leftW, 34, 3, GxEPD_BLACK);
-      display.drawFastHLine(8, y1 + 17, leftW - 6, GxEPD_BLACK);
+      display.drawRoundRect(5, y1 - 17, leftW, 39, 3, GxEPD_BLACK);
+      display.drawFastHLine(9, y1 + 21, leftW - 8, GxEPD_BLACK);
     }
-    drawMainText("密码", 8, y2, 12);
+    drawMainText("密码", 9, y2, 14);
     String masked; for (uint16_t i = 0; i < wifiPassword.length() && i < 32; ++i) masked += '*';
-    drawMainText(masked.c_str(), 8, y2 + 15, 12);
+    drawMainText(masked.c_str(), 9, y2 + 18, 16);
     if (wifiEditField == 1) {
-      display.drawRoundRect(5, y2 - 13, leftW, 34, 3, GxEPD_BLACK);
-      display.drawFastHLine(8, y2 + 17, leftW - 6, GxEPD_BLACK);
+      display.drawRoundRect(5, y2 - 17, leftW, 39, 3, GxEPD_BLACK);
+      display.drawFastHLine(9, y2 + 21, leftW - 8, GxEPD_BLACK);
     }
-    if (!portrait) display.drawFastVLine(w / 2, 35, h - 42, GxEPD_BLACK);
-    const int infoY = portrait ? 133 : 48;
-    drawMainText("连接状态", rightX, infoY, 12);
-    drawMainText(WiFi.status() == WL_CONNECTED ? "已连接" : "未连接/连接中", rightX, infoY + 17, 12);
+    if (!portrait) display.drawFastVLine(w / 2, 34, h - 39, GxEPD_BLACK);
+    const int infoY = portrait ? 151 : 49;
+    drawMainText("连接状态", rightX, infoY, 14);
+    const char* status = WiFi.status() == WL_CONNECTED ? "已连接" :
+      ((!wifiSsid.length() || !wifiPassword.length()) ? "缺少密码" : "连接中/未连接");
+    drawMainText(status, rightX, infoY + 21, 16);
     if (WiFi.status() == WL_CONNECTED) {
       String ip = WiFi.localIP().toString();
-      drawMainText(ip.c_str(), rightX, infoY + 33, 10);
+      drawMainText(ip.c_str(), rightX, infoY + 42, 12);
     } else {
-      drawMainText(wifiPassword.length() ? "正在尝试连接" : "请填写密码", rightX, infoY + 33, 10);
+      drawMainText(wifiPassword.length() ? "正在尝试联网" : "请先编辑密码", rightX, infoY + 42, 12);
     }
-    drawMainText("UP/DOWN改字符", rightX, portrait ? h - 38 : h - 29, 10);
-    drawMainText("M双击切换SSID/密码", rightX, portrait ? h - 24 : h - 16, 10);
-    drawMainText("单击M移位  长按M保存", 8, h - 3, 10);
+    if (portrait) {
+      drawMainText("UP/DOWN改字符", 8, h - 39, 12);
+      drawMainText("M双击切换字段", 8, h - 23, 12);
+      drawMainText("单击M移位 长按M保存", 8, h - 5, 12);
+    } else {
+      drawMainText("UP/DOWN 改字符", rightX, h - 31, 12);
+      drawMainText("M双击切换字段", rightX, h - 14, 12);
+      drawMainText("单击M移位 长按保存", 8, h - 4, 12);
+    }
   } while (display.nextPage());
   endDisplayRefresh();
 }
