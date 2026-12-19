@@ -65,7 +65,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
   _path[sizeof(_path) - 1] = 0;
   if (_file) _file.close();
   _file = SD.open(path, FILE_READ);
-  if (!_file) { Serial.printf("[WQY EPF2] missing: %s\\n", path); return false; }
+  if (!_file) { Serial.printf("[WQY EPF2] missing: %s\n", path); return false; }
 
   uint8_t magic[5] = {};
   if (_file.size() < HEADER_SIZE || !_file.seek(0) || _file.read(magic, 5) != 5) {
@@ -125,7 +125,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
       break;
     }
     if (!found) {
-      Serial.printf("[WQY EPF2M] size %u not found\\n", requestedSize);
+      Serial.printf("[WQY EPF2M] size %u not found\n", requestedSize);
       _file.close(); return false;
     }
   } else if (memcmp(magic, "EPF2", 4) == 0) {
@@ -133,7 +133,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     if (!_file.seek(0) || _file.read(eh, 32) != 32) { _file.close(); return false; }
     _fontWidth = le16(eh + 26); _fontHeight = le16(eh + 28);
     if (_fontWidth != requestedSize || _fontHeight != requestedSize) {
-      Serial.printf("[WQY EPF2] legacy font is %ux%u, requested %u\\n",
+      Serial.printf("[WQY EPF2] legacy font is %ux%u, requested %u\n",
                     _fontWidth, _fontHeight, requestedSize);
       _file.close(); return false;
     }
@@ -193,7 +193,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     }
   }
   _ready = true;
-  Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, font=%ux%u, cache=%u slots\\n",
+  Serial.printf("[WQY EPF2] ready: %u glyphs, %u sparse points, font=%ux%u, cache=%u slots\n",
                 (unsigned)_glyphCount, (unsigned)_sparseCount,
                 (unsigned)_fontWidth, (unsigned)_fontHeight, (unsigned)BITMAP_CACHE_SIZE);
   return true;
@@ -370,7 +370,7 @@ int WqyEpf2Font::drawUtf8(DisplayAdapter &display, U8G2_FOR_ADAFRUIT_GFX &fallba
     GlyphEntry glyph;
     if (cp >= 0 && findGlyph((uint32_t)cp, glyph)) {
       if (!drawGlyph(display, glyph, cursor, baseline)) {
-        Serial.printf("[WQY EPF2] bitmap read failed U+%04lX\\n", (unsigned long)cp);
+        Serial.printf("[WQY EPF2] bitmap read failed U+%04lX\n", (unsigned long)cp);
         cursor += glyph.advance;
       } else cursor += glyph.advance;
     } else {

@@ -86,6 +86,14 @@ def check_reader_runtime_contracts(root):
         die("work indicator must not stay lit for the complete display refresh")
     if "pulseWorkLed();" not in update:
         die("display refresh must request a short non-blocking work-light pulse")
+    header_start = ino.index("void writeScanHeader(File &f, bool complete) {")
+    header_end = ino.index("\n}", header_start) + 2
+    header_fn = ino[header_start:header_end]
+    if r"source=%08lX\n" not in header_fn or r"source=%08lX\\n" in header_fn:
+        die("chapter cache header must end with a real newline escape (cache v8)")
+    if "readStringUntil('\\n')" not in ino:
+        die("chapter cache reader newline delimiter missing")
+    print("[PRECHECK] chapter cache v8 header/read delimiter contract passed")
     print("[PRECHECK] work-light pulse and book-open safety contracts passed")
 
 def check_font(path, meta_path):

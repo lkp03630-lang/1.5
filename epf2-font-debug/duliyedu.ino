@@ -78,7 +78,7 @@ static void usbDiagHeartbeatTask(void *parameter) {
   uint32_t beat = 0;
   for (;;) {
     ++beat;
-    Serial.printf("[USB-ALIVE] beat=%lu stage=%u millis=%lu\\n",
+    Serial.printf("[USB-ALIVE] beat=%lu stage=%u millis=%lu\n",
                   (unsigned long)beat,
                   (unsigned int)usbDiagSetupStage,
                   (unsigned long)millis());
@@ -493,7 +493,7 @@ static void toggleDisplayOrientation() {
   lastActivityTime = millis();
   needFullRefresh = true;
   needRefresh = true;
-  Serial.printf("[DISPLAY] orientation=%s rotation=%u\\n",
+  Serial.printf("[DISPLAY] orientation=%s rotation=%u\n",
                 displayRotation == 1 ? "landscape" : "portrait",
                 displayRotation);
 }
@@ -570,7 +570,7 @@ void reportKeyMonitor() {
   overflowCount = keyQueueOverflowCount;
   portEXIT_CRITICAL(&keyEventMux);
 
-  Serial.printf("[KEY MONITOR] GPIO M=%d UP=%d DOWN=%d | RAW M=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu) | STABLE M=%lu/%lu UP=%lu/%lu DOWN=%lu/%lu | BOUNCE M=%lu UP=%lu DOWN=%lu\\n",
+  Serial.printf("[KEY MONITOR] GPIO M=%d UP=%d DOWN=%d | RAW M=%lu(+%lu) UP=%lu(+%lu) DOWN=%lu(+%lu) | STABLE M=%lu/%lu UP=%lu/%lu DOWN=%lu/%lu | BOUNCE M=%lu UP=%lu DOWN=%lu\n",
     digitalRead(KEY_MODE), digitalRead(KEY_UP), digitalRead(KEY_DOWN),
     (unsigned long)modeCount, (unsigned long)(modeCount-lastModeCount),
     (unsigned long)upCount, (unsigned long)(upCount-lastUpCount),
@@ -580,7 +580,7 @@ void reportKeyMonitor() {
     (unsigned long)keyStableDownCount[2], (unsigned long)keyStableUpCount[2],
     (unsigned long)keyBounceCount[0], (unsigned long)keyBounceCount[1],
     (unsigned long)keyBounceCount[2]);
-  Serial.printf("[KEY SOURCE] ISR DOWN=%lu | M_POLL_TRANSITIONS=%lu UP_POLL_TRANSITIONS=%lu | SAME_SAMPLE DOWN=%lu | QUEUE_OVERFLOW=%lu\\n",
+  Serial.printf("[KEY SOURCE] ISR DOWN=%lu | M_POLL_TRANSITIONS=%lu UP_POLL_TRANSITIONS=%lu | SAME_SAMPLE DOWN=%lu | QUEUE_OVERFLOW=%lu\n",
     (unsigned long)irq[2],
     (unsigned long)keyPollTransitionCountByKey[0],
     (unsigned long)keyPollTransitionCountByKey[1],
@@ -617,12 +617,12 @@ static void keyPollTask(uint8_t key, uint8_t pin) {
         keyEventQueue[keyEventHead].timeMs = eventTime;
         keyEventQueue[keyEventHead].duringRefresh = displayRefreshInProgress ? 1 : 0;
         keyEventHead = next;
-        keyEdgeCount++;
-        keyEdgeCountByKey[key]++;
-        keyPollTransitionCountByKey[key]++;
+        keyEdgeCount = keyEdgeCount + 1;
+        keyEdgeCountByKey[key] = keyEdgeCountByKey[key] + 1;
+        keyPollTransitionCountByKey[key] = keyPollTransitionCountByKey[key] + 1;
       } else {
         keyEventOverflow = true;
-        keyQueueOverflowCount++;
+        keyQueueOverflowCount = keyQueueOverflowCount + 1;
       }
       portEXIT_CRITICAL(&keyEventMux);
       lastLevel = level;
@@ -1128,10 +1128,10 @@ void clearOldReadingDataOnce() {
         String fullPath = cacheEntryPath("/", name);
         if (!isDir && fullPath.startsWith("/.cache") && fullPath.endsWith(".ch")) {
           if (SD.remove(fullPath))
-            Serial.printf("[CACHE RESET] removed %s\\n", fullPath.c_str());
+            Serial.printf("[CACHE RESET] removed %s\n", fullPath.c_str());
           else {
             cleanupComplete = false;
-            Serial.printf("[CACHE RESET] failed %s\\n", fullPath.c_str());
+            Serial.printf("[CACHE RESET] failed %s\n", fullPath.c_str());
           }
         }
       }
@@ -1155,10 +1155,10 @@ void clearOldReadingDataOnce() {
           String fullPath = cacheEntryPath("/index", name);
           if (!isDir && fullPath.endsWith(".ch")) {
             if (SD.remove(fullPath))
-              Serial.printf("[CACHE RESET] removed %s\\n", fullPath.c_str());
+              Serial.printf("[CACHE RESET] removed %s\n", fullPath.c_str());
             else {
               cleanupComplete = false;
-              Serial.printf("[CACHE RESET] failed %s\\n", fullPath.c_str());
+              Serial.printf("[CACHE RESET] failed %s\n", fullPath.c_str());
             }
           }
         }
@@ -1184,7 +1184,7 @@ void writeScanHeader(File &f, bool complete) {
   if (!f) return;
   char header[200];
   int n = snprintf(header, sizeof(header),
-                   "# v7 size=%010ld count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d layout=%08lX source=%08lX\\n",
+                   "# v8 size=%010ld count=%010ld pos=%010ld logic=%010ld lines=%010ld intro=%010ld found=%d state=%d layout=%08lX source=%08lX\n",
                    (long)asyncScanFileSize, (long)asyncScanChapterCount,
                    (long)asyncScanFilePos, (long)asyncScanLogicLine,
                    (long)asyncScanScreenLines, (long)asyncScanIntroLine,
@@ -1327,8 +1327,8 @@ bool loadChapterCache(const String &filePath) {
   long cachedSize = 0, cachedCount = 0, savedPos = 0, savedLogic = 0, savedLines = 0, savedIntro = -1;
   int found = 0, state = 1;
   unsigned long savedLayout = 0, savedSource = 0;
-  bool valid = header.startsWith("# v7 ") &&
-    sscanf(header.c_str(), "# v7 size=%ld count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d layout=%lx source=%lx",
+  bool valid = header.startsWith("# v8 ") &&
+    sscanf(header.c_str(), "# v8 size=%ld count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d layout=%lx source=%lx",
            &cachedSize, &cachedCount, &savedPos, &savedLogic, &savedLines,
            &savedIntro, &found, &state, &savedLayout, &savedSource) == 10 &&
     savedLayout == (unsigned long)readerLayoutSignature() &&
@@ -1383,7 +1383,7 @@ void startAsyncScan() {
     asyncScanFileSize = src0.size();
     if (!calculateChapterSourceSignature(src0, asyncScanFileSignature)) {
       src0.close();
-      Serial.printf("[SCAN] source fingerprint failed: %s\\n", currentFileName.c_str());
+      Serial.printf("[SCAN] source fingerprint failed: %s\n", currentFileName.c_str());
       return;
     }
     src0.close();
@@ -1526,8 +1526,8 @@ void scanBookBatch() {
     writeScanHeader(asyncScanCacheFile, scanFinished);
     asyncScanCacheFile.seek(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
     asyncScanCheckpointBatches = 0;
-    Serial.printf("[SCAN PROGRESS] bytes=%ld/%ld pages=%d chapters=%d complete=%d\\n",
-                  asyncScanFilePos, asyncScanFileSize,
+    Serial.printf("[SCAN PROGRESS] bytes=%ld/%ld pages=%d chapters=%d complete=%d\n",
+                  (long)asyncScanFilePos, asyncScanFileSize,
                   max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage()),
                   asyncScanChapterCount, scanFinished ? 1 : 0);
   }
@@ -3539,7 +3539,7 @@ void setup() {
   Serial.println("[POWER] power-saving schedule enabled; 40MHz downclock at 5 min, deep sleep at 10 min");
   const BaseType_t usbDiagTaskCreated = xTaskCreate(
       usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, nullptr);
-  Serial.printf("[USB-DIAG] heartbeat task %s\\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
+  Serial.printf("[USB-DIAG] heartbeat task %s\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
 
   // Clear any retained WS2812 color, then start the short-pulse worker.
   rgbLedWrite(8, 0, 0, 0);
@@ -3558,10 +3558,10 @@ void setup() {
   // 任务启动时以当前电平建立基线，不合成虚假按键事件。
   const BaseType_t modePollTaskCreated = xTaskCreate(
       modeKeyPollTaskEntry, "modeKeyPoll", 2048, nullptr, 2, &modeKeyPollTaskHandle);
-  Serial.printf("[KEY-MODE] polling task %s\\n", modePollTaskCreated == pdPASS ? "started" : "FAILED");
+  Serial.printf("[KEY-MODE] polling task %s\n", modePollTaskCreated == pdPASS ? "started" : "FAILED");
   const BaseType_t upPollTaskCreated = xTaskCreate(
       upKeyPollTaskEntry, "upKeyPoll", 2048, nullptr, 2, &upKeyPollTaskHandle);
-  Serial.printf("[KEY-UP] polling task %s\\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
+  Serial.printf("[KEY-UP] polling task %s\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
   attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
   usbDiagSetupStage = 1;
 
@@ -3607,7 +3607,7 @@ void setup() {
   bool displayConfigured = display.configureRelation(
       (EpaperPanelId)displayPanelId, (EpaperDriverId)displayDriverId, displayRefresh);
   if (!displayConfigured) {
-    Serial.printf("[DISPLAY] unsupported pair %04X/%04X; fallback to T5D\\n",
+    Serial.printf("[DISPLAY] unsupported pair %04X/%04X; fallback to T5D\n",
                   displayPanelId, displayDriverId);
     displayPanelId = (uint16_t)EpaperPanelId::Weifeng290BlackWhite;
     displayDriverId = (uint16_t)EpaperDriverId::GxEPD2_290_T5D;
@@ -3615,7 +3615,7 @@ void setup() {
                               (EpaperDriverId)displayDriverId,
                               DISPLAY_REFRESH_AUTO);
   }
-  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\\n",
+  Serial.printf("[DISPLAY] pair=%04X/%04X model=%u selected=%s refreshMode=%u\n",
                 displayPanelId, displayDriverId, displayModel,
                 display.profileName(), display.refreshMode());
   usbDiagSetupStage = 3;
