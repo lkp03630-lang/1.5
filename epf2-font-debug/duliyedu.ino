@@ -1060,6 +1060,8 @@ void saveBookmark() {
   if (!currentFileName.length() || currentPage < 0) return;
   String title = cleanBookmarkTitle(readerPageFirstSentence);
   if (!title.length()) title = currentFileName;
+  savedBookmarkTitle = title;
+  savedBookmarkPage = currentPage;
   const String value = currentFileName + "#" + String(currentPage) + "|" + title;
   if (sdCardAvailable && writeSdBookmark(value)) {
     prefs.begin("reading", false);
@@ -3836,7 +3838,8 @@ void shortModePress() {
         }
         case 1:
           saveBookmark();
-          readingMenuMessage = "书签已保存";
+          readingMenuMessage = savedBookmarkTitle.length()
+              ? String("已保存：") + savedBookmarkTitle : String("书签已保存");
           REQUEST_FULL_REFRESH();
           break;
         case 2:
@@ -4416,7 +4419,8 @@ void loop() {
     Serial.println("[POWER] idle 5 min outside main home: save position, return home, then light sleep");
     if (currentMode == READER) {
       stopAsyncScan();
-      saveBookmark();
+      // If the continue-reading prompt was never answered, preserve its existing bookmark.
+      if (!askContinueReading) saveBookmark();
     }
     if (asyncScanRunning) stopAsyncScan();
     if (txtFile) txtFile.close();
@@ -4445,8 +4449,7 @@ void loop() {
   }
 
   if (isMainHomeScreen() && idleMs >= TIMEOUT_DEEP_SLEEP) {
-    Serial.println("[POWER] main home idle 5 min: persist last position and enter deep sleep");
-    if (currentFileName.length()) saveBookmark();
+    Serial.println("[POWER] main home idle 5 min: enter deep sleep; saved position remains in bookmark storage");
     enterDeepSleep();
     return;
   }
