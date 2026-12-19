@@ -75,7 +75,7 @@ bool WqyEpf2Font::begin(const char *path, uint8_t requestedSize) {
     if (_file) _file.close();
     _file = SD.open(path, FILE_READ);
   }
-  if (!_file) { Serial.printf("[WQY EPF2] missing: %s\\n", path); return false; }
+  if (!_file) { Serial.printf("[WQY EPF2] missing: %s\n", path); return false; }
 
   uint8_t magic[5] = {};
   if (_file.size() < HEADER_SIZE || !_file.seek(0) || _file.read(magic, 5) != 5) {
