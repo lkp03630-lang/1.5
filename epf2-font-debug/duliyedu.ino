@@ -3784,7 +3784,8 @@ static void serviceWifiAndClock() {
       Serial.printf("[WIFI] connected ip=%s; NTP configured\\n", WiFi.localIP().toString().c_str());
       needRefresh = true;
     }
-  } else if (wifiSsid.length() && (uint32_t)(millis() - wifiLastAttempt) > 30000) {
+  } else if (wifiSsid.length() && wifiPassword.length() &&
+             (uint32_t)(millis() - wifiLastAttempt) > 30000) {
     WiFi.disconnect(false, false); WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
     wifiLastAttempt = millis(); Serial.println("[WIFI] reconnect requested");
   }
