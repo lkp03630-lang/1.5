@@ -267,7 +267,9 @@ uint8_t epaperExternalRelationCount();
 const EpaperPanelDriverRelation* epaperExternalRelationAt(uint8_t i);
 bool registerExternalEpaperRelation(uint16_t panelId, uint16_t driverId,
                                     const char* panelName,
-                                    EpaperPhysicalColor color);
+                                    EpaperPhysicalColor color,
+                                    const EpaperPairCapabilities& capabilities,
+                                    bool driverHasFastPartialUpdate);
 
 inline const EpaperPanelDriverRelation* findEpaperRelation(
     EpaperPanelId panelId, EpaperDriverId driverId) {
