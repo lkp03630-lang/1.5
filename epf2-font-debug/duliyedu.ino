@@ -259,29 +259,6 @@ enum EReaderIcon16 : uint8_t {
   READER_ICON_CHAPTERS, READER_ICON_BOOKMARK, READER_ICON_BACK
 };
 
-// 2px vector strokes keep the icons readable on the 2.9-inch panel without bitmap RAM.
-static void drawIconBoldLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t color) {
-  display.drawLine(x0, y0, x1, y1, color);
-  if (abs(x1 - x0) >= abs(y1 - y0)) display.drawLine(x0, y0 + 1, x1, y1 + 1, color);
-  else display.drawLine(x0 + 1, y0, x1 + 1, y1, color);
-}
-static void drawIconBoldHLine(int16_t x, int16_t y, int16_t w, uint16_t color) {
-  display.drawFastHLine(x, y, w, color);
-  display.drawFastHLine(x, y + 1, w, color);
-}
-static void drawIconBoldVLine(int16_t x, int16_t y, int16_t h, uint16_t color) {
-  display.drawFastVLine(x, y, h, color);
-  display.drawFastVLine(x + 1, y, h, color);
-}
-static void drawIconBoldRoundRect(int16_t x, int16_t y, int16_t w, int16_t h, int16_t r, uint16_t color) {
-  display.drawRoundRect(x, y, w, h, r, color);
-  if (w > 3 && h > 3) display.drawRoundRect(x + 1, y + 1, w - 2, h - 2, r > 0 ? r - 1 : 0, color);
-}
-static void drawIconBoldCircle(int16_t x, int16_t y, int16_t r, uint16_t color) {
-  display.drawCircle(x, y, r, color);
-  if (r > 1) display.drawCircle(x, y, r - 1, color);
-}
-
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
 static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
   const uint16_t k = GxEPD_BLACK, w = GxEPD_WHITE;
