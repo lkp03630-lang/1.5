@@ -74,6 +74,7 @@ def check_reader_runtime_contracts(root):
     required=[
       "static void workLedPulseTask(void *parameter)",
       "vTaskDelay(pdMS_TO_TICKS(55))",
+      "[LED] activity pulse completed",
       "static void pulseWorkLed()",
       "const BaseType_t ledTaskCreated = xTaskCreate(",
       "pulseWorkLed();",
@@ -136,12 +137,12 @@ def check_reader_runtime_contracts(root):
         die("legacy full-only compatibility schema migration missing")
     if "const EpaperPairCapabilities& capabilities" not in (root/"DisplayAdapter.cpp").read_text(encoding="utf-8"):
         die("external panel registry must accept explicit pair capabilities")
-    if "Fine 1px outline pictograms" not in ino or "#define S(v)" in ino:
-        die("thin 24px outline icon contract missing")
+    if "drawReaderIcon36Core" not in ino or "drawReaderIcon36Core(icon, x + 1, y + 1)" not in ino:
+        die("balanced slightly thickened outline icon contract missing")
     if "rowH - 24" not in ino or "cellW - (portrait ? 38 : 42)" not in ino:
         die("bookshelf icon sizing/row spacing contract missing")
-    if "isPortraitLayout() ? 62 : 42" not in ino or "isPortraitLayout() ? 108 : 70" not in ino:
-        die("Wi-Fi settings vertical spacing contract missing")
+    if "M+UP切项目" not in ino or "连接状态" not in ino or "display.drawFastVLine(w / 2" not in ino:
+        die("Wi-Fi split layout and field-switch control contract missing")
     if "String fileList[MAX_FILES + 3]" not in ino or 'fileList[fileCount++] = "字体设置|@fontcfg"' not in ino:
         die("font settings bookshelf entry/capacity missing")
     for token in ["#include <WiFi.h>", '"@wificfg"', 'Wi-Fi设置|@wificfg',
