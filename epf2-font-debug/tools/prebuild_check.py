@@ -186,6 +186,8 @@ def check_reader_runtime_contracts(root):
     deep_sleep_fn = ino[ino.index("void enterDeepSleep() {"):ino.index("// ==================== 统一章节索引", ino.index("void enterDeepSleep() {"))]
     if "static void displayDeepSleepNotice()" not in ino or "displayDeepSleepNotice();" not in deep_sleep_fn:
         die("deep sleep must show the current date/time and wake instructions before power-off")
+    if deep_sleep_fn.index("workLedShutdownRequested = true") > deep_sleep_fn.index("displayDeepSleepNotice();"):
+        die("RGB pulse worker must be stopped before drawing the deep-sleep notice")
     for token in ["即将进入深度睡眠", "按 MODE 或 DOWN 键唤醒", "时间尚未同步", "strftime(clockText, sizeof(clockText), \"%H:%M:%S\", &localInfo)"]:
         if token not in ino: die(f"deep-sleep screen notice missing: {token}")
     if "(1ULL << KEY_MODE) | (1ULL << KEY_DOWN)" not in deep_sleep_fn:
