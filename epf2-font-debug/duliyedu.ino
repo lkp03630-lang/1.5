@@ -1191,7 +1191,28 @@ void enterDeepSleep() {
   if (asyncScanRunning) stopAsyncScan();
   if (txtFile) txtFile.close();
   wqyEpf2.end();
-  if (sdCardAvailable) SD.end();
+
+  // Restore the complete peripheral-pin shutdown sequence from the known-good
+  // firmware before deep sleep. The panel/SD board can keep its indicator lit
+  // if SPI chip-select and bus pins are left floating after powerOff()/SD.end().
+  if (sdCardAvailable) {
+    SD.end();
+    pinMode(SD_CS, OUTPUT);
+    digitalWrite(SD_CS, HIGH);
+    pinMode(EPD_MISO, OUTPUT);
+    digitalWrite(EPD_MISO, HIGH);
+  }
+  pinMode(EPD_CS, OUTPUT);
+  digitalWrite(EPD_CS, HIGH);
+  pinMode(EPD_DC, OUTPUT);
+  digitalWrite(EPD_DC, HIGH);
+  pinMode(EPD_RST, OUTPUT);
+  digitalWrite(EPD_RST, HIGH);
+  pinMode(EPD_SCK, OUTPUT);
+  digitalWrite(EPD_SCK, HIGH);
+  pinMode(EPD_MOSI, OUTPUT);
+  digitalWrite(EPD_MOSI, HIGH);
+
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
   Serial.flush();
