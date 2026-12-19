@@ -2412,8 +2412,9 @@ static void displayWifiSettings() {
     String masked; for (uint16_t i = 0; i < wifiPassword.length() && i < 32; ++i) masked += '*';
     drawMainText(masked.c_str(), 8, y2 + 16, 12);
     if (wifiEditField == 1) display.drawFastHLine(8, y2 + 19, w - 16, GxEPD_BLACK);
-    drawMainText(WiFi.status() == WL_CONNECTED ? "已连接" : "未连接/连接中", 8, h - 27, 12);
-    drawMainText("UP/DOWN改字符 M移位 长按M保存", 8, h - 4, 10);
+    drawMainText(WiFi.status() == WL_CONNECTED ? "已连接" : "未连接/连接中", 8, h - 30, 12);
+    drawMainText("UP/DOWN改字符  M移位", 8, h - 16, 10);
+    drawMainText("长按M保存", 8, h - 3, 10);
   } while (display.nextPage());
   endDisplayRefresh();
 }
