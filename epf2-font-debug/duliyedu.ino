@@ -215,17 +215,16 @@ static void setFallbackUiFont(uint8_t fontSize) {
   else if (fontSize <= 14) u8g2Fonts.setFont(FONT_SMALL);
   else u8g2Fonts.setFont(FONT_MAIN);
 }
-static int measureMainText(const char* text, uint8_t fontSize = 0) {
+static uint8_t readerFontSize = 16;
+static int measureMainText(const char* text, uint8_t fontSize = 16) {
   if (!text) return 0;
-  if (fontSize == 0) fontSize = readerFontSize;
   setFallbackUiFont(fontSize);
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.measureUtf8(u8g2Fonts, text);
   return u8g2Fonts.getUTF8Width(text);
 }
-static int drawMainText(const char* text, int16_t x, int16_t baseline, uint8_t fontSize = 0) {
+static int drawMainText(const char* text, int16_t x, int16_t baseline, uint8_t fontSize = 16) {
   if (!text) return x;
-  if (fontSize == 0) fontSize = readerFontSize;
   setFallbackUiFont(fontSize);
   if (wqyEpf2.ready() && wqyEpf2.setSize(fontSize))
     return wqyEpf2.drawUtf8(display, u8g2Fonts, text, x, baseline);
@@ -386,7 +385,7 @@ uint8_t readingMenuSelected = 0;
 String readingMenuMessage;
 bool fontSettingsMode = false;
 uint8_t fontSettingsSelected = 0;
-static uint8_t readerFontSize = 16;
+
 static const uint8_t READER_FONT_SIZES[5] = {12,13,14,15,16};
 static char activeFontPath[96] = "/fonts/WQY_GB2312_MultiSize.epf";
 static char installedFontPaths[8][96] = {};
@@ -782,7 +781,7 @@ static bool nextWrappedRange(const String &line, int start, int maxWidth,
     // buffer keeps the hot path deterministic and reduces heap fragmentation.
     char piece[5] = {0, 0, 0, 0, 0};
     for (int i = 0; i < bytes && i < 4; ++i) piece[i] = line[offset + i];
-    const int pieceWidth = measureMainText(piece);
+    const int pieceWidth = measureMainText(piece, readerFontSize);
     if (count > 0 && width + pieceWidth > maxWidth) {
       if (lastSpaceStart >= start) { end = lastSpaceStart; next = lastSpaceEnd; }
       else { end = offset; next = offset; }
@@ -2289,7 +2288,7 @@ void displayReaderContent() {
         String sub = rawLine.substring(offset, end);
         globalScreenLine++;
         if (globalScreenLine > skipScreenLines && drawnLines < linesPerPage) {
-          drawMainText(sub.c_str(), leftMargin, y + 16);
+          drawMainText(sub.c_str(), leftMargin, y + 16, readerFontSize);
           renderedTextLines++;
           y += lineHeight;
           drawnLines++;
@@ -3673,6 +3672,7 @@ void updateDisplay() {
       case FILE_LIST:
         if (keyTestMode) displayKeyTest();
         else if (displaySettingsMode) displayDisplaySettings();
+        else if (fontSettingsMode) displayFontSettings();
         else displayFileList();
         break;
       case READER:
