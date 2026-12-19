@@ -143,7 +143,7 @@ def check_reader_runtime_contracts(root):
     for token in ["#include <WiFi.h>", '"@wificfg"', 'Wi-Fi设置|@wificfg',
                   "displayWifiSettings()", "saveWifiCredentials()", "startWifiConnection()",
                   "serviceWifiAndClock()", "configTzTime(", 'wp.getString("ssid"',
-                  'wp.getString("pass"', 'wifiPassword = wp.getString("pass", "nacradnu")',
+                  'wp.getString("pass"', 'wifiPassword = wp.getString("pass", "")',
                   'wifiSsid = wp.getString("ssid", "CMCC-iM5V")']:
         if token not in ino: die(f"Wi-Fi setup/NTP contract missing: {token}")
     if "password=(hidden)" not in ino or 'masked += \'*\'' not in ino:
