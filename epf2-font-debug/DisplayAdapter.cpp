@@ -46,7 +46,9 @@ const EpaperPanelDriverRelation* epaperExternalRelationAt(uint8_t i) {
 
 bool registerExternalEpaperRelation(uint16_t panelId, uint16_t driverId,
                                     const char* panelName,
-                                    EpaperPhysicalColor color) {
+                                    EpaperPhysicalColor color,
+                                    const EpaperPairCapabilities& capabilities,
+                                    bool driverHasFastPartialUpdate) {
   if (panelId < 0x8000 || !panelName || !panelName[0] ||
       externalRelationCount >= 8) return false;
   const EpaperPanelDriverRelation* base = 0;
@@ -70,9 +72,11 @@ bool registerExternalEpaperRelation(uint16_t panelId, uint16_t driverId,
   relation.renderingScope = color == EpaperPhysicalColor::BW
       ? EpaperRenderingScope::NativePanel
       : EpaperRenderingScope::MonochromeOnColorPanel;
-  // External metadata never grants partial refresh; new pairs are full-only.
-  relation.capabilities = EpaperPairCapabilities();
-  relation.driverHasFastPartialUpdate = false;
+  // V2 compatibility records grant only explicitly declared, pair-specific capabilities.
+  // Never infer panel refresh support from the driver's generic API alone.
+  relation.capabilities = capabilities;
+  relation.driverHasFastPartialUpdate =
+      base->driverHasFastPartialUpdate && driverHasFastPartialUpdate;
   relation.userReportedNormalDisplay = true;
   strncpy(externalPanelNames[slot], panelName, sizeof(externalPanelNames[slot]) - 1);
   externalPanelNames[slot][sizeof(externalPanelNames[slot]) - 1] = 0;
