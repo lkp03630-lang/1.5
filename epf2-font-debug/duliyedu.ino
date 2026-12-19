@@ -89,6 +89,7 @@ static void pulseWorkLed() {
 }
 
 // USB CDC diagnostic heartbeat: runs independently of setup()/loop() progress.
+static TaskHandle_t usbDiagHeartbeatTaskHandle = nullptr;
 static volatile uint8_t usbDiagSetupStage = 0;
 static void usbDiagHeartbeatTask(void *parameter) {
   (void)parameter;
@@ -1253,6 +1254,14 @@ void enterDeepSleep() {
   Serial.printf("[LED] deep-sleep RGB shutdown: worker_ack=%u; black frame resent; GPIO9=HIGH\\n",
                 workLedShutdownComplete ? 1 : 0);
 
+  // Stop key polling before repurposing GPIO12 from the awake UP key to the
+  // sleep-only indicator-off state. MODE/DOWN remain configured as wake inputs.
+  if (modeKeyPollTaskHandle) vTaskSuspend(modeKeyPollTaskHandle);
+  if (upKeyPollTaskHandle) vTaskSuspend(upKeyPollTaskHandle);
+  pinMode(KEY_UP, OUTPUT);
+  digitalWrite(KEY_UP, LOW);
+  Serial.println("[LED] deep-sleep shutdown: UP/indicator GPIO12=OUTPUT LOW");
+
   displayDeepSleepNotice();
   display.powerOff();
   delay(50);
@@ -1286,14 +1295,13 @@ void enterDeepSleep() {
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
 
-  // GPIO12 also drives the dim indicator and is the UP key input while awake.
-  // UP is not a supported ESP32-C3 deep-sleep wake source, so drive it LOW
-  // only for deep sleep (the rebooted setup restores its normal key input mode).
-  pinMode(KEY_UP, OUTPUT);
-  digitalWrite(KEY_UP, LOW);
-  Serial.println("[LED] deep-sleep shutdown: UP/indicator GPIO12=OUTPUT LOW");
-
+  // Stop all diagnostic TX before deep sleep. The heartbeat task was the
+  // remaining once-per-second serial producer visible during the sleep notice;
+  // on boards/adapters with a TX indicator this can look like an LED still flashing.
+  if (usbDiagHeartbeatTaskHandle) vTaskSuspend(usbDiagHeartbeatTaskHandle);
+  Serial.println("[SLEEP] diagnostics stopped; closing USB serial before deep sleep");
   Serial.flush();
+  Serial.end();
   esp_deep_sleep_start();
 
   // Deep-sleep start should not return. If the platform reports otherwise,
@@ -4386,7 +4394,7 @@ void setup() {
   Serial.printf("[BOOT] wake cause=%d; startup target=main home\n", (int)bootWakeCause);
   Serial.println("[POWER] 5 min away from home -> return home + light sleep; home idle 5 min -> deep sleep");
   const BaseType_t usbDiagTaskCreated = xTaskCreate(
-      usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, nullptr);
+      usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, &usbDiagHeartbeatTaskHandle);
   Serial.printf("[USB-DIAG] heartbeat task %s\n", usbDiagTaskCreated == pdPASS ? "started" : "FAILED");
 
   // Clear any retained WS2812 color, then start the short-pulse worker.
