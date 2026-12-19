@@ -287,18 +287,29 @@ static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
   // 36×36 图标采用更粗的轮廓和更大的内部留白，适合 2.9 英寸屏幕近距离阅读。
   switch (icon) {
     case READER_ICON_BOOK:
-      drawIconBoldRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(2), ICON_SCALE(20), ICON_SCALE(20), ICON_SCALE(2), c);
-      drawIconBoldLine(x + ICON_SCALE(12), y + ICON_SCALE(3), x + ICON_SCALE(12), y + ICON_SCALE(20), c);
-      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(6), x + ICON_SCALE(10), y + ICON_SCALE(7), c);
-      drawIconBoldLine(x + ICON_SCALE(14), y + ICON_SCALE(7), x + ICON_SCALE(20), y + ICON_SCALE(6), c);
-      drawIconBoldLine(x + ICON_SCALE(4), y + ICON_SCALE(10), x + ICON_SCALE(10), y + ICON_SCALE(11), c);
-      drawIconBoldLine(x + ICON_SCALE(14), y + ICON_SCALE(11), x + ICON_SCALE(20), y + ICON_SCALE(10), c);
+      // Open-book silhouette: two page wings, clear central spine and short text strokes.
+      display.fillTriangle(x + ICON_SCALE(2), y + ICON_SCALE(5),
+                           x + ICON_SCALE(11), y + ICON_SCALE(7),
+                           x + ICON_SCALE(11), y + ICON_SCALE(22), c);
+      display.fillTriangle(x + ICON_SCALE(13), y + ICON_SCALE(7),
+                           x + ICON_SCALE(22), y + ICON_SCALE(5),
+                           x + ICON_SCALE(22), y + ICON_SCALE(22), c);
+      display.drawLine(x + ICON_SCALE(2), y + ICON_SCALE(5), x + ICON_SCALE(2), y + ICON_SCALE(19), c);
+      display.drawLine(x + ICON_SCALE(2), y + ICON_SCALE(19), x + ICON_SCALE(11), y + ICON_SCALE(23), c);
+      display.drawLine(x + ICON_SCALE(22), y + ICON_SCALE(5), x + ICON_SCALE(22), y + ICON_SCALE(19), c);
+      display.drawLine(x + ICON_SCALE(22), y + ICON_SCALE(19), x + ICON_SCALE(13), y + ICON_SCALE(23), c);
+      drawIconBoldVLine(x + ICON_SCALE(12), y + ICON_SCALE(6), ICON_SCALE(17), c);
+      drawIconBoldHLine(x + ICON_SCALE(4), y + ICON_SCALE(10), ICON_SCALE(5), GxEPD_WHITE);
+      drawIconBoldHLine(x + ICON_SCALE(15), y + ICON_SCALE(10), ICON_SCALE(5), GxEPD_WHITE);
+      drawIconBoldHLine(x + ICON_SCALE(4), y + ICON_SCALE(14), ICON_SCALE(5), GxEPD_WHITE);
+      drawIconBoldHLine(x + ICON_SCALE(15), y + ICON_SCALE(14), ICON_SCALE(5), GxEPD_WHITE);
       break;
     case READER_ICON_FOLDER:
-      drawIconBoldLine(x + ICON_SCALE(2), y + ICON_SCALE(7), x + ICON_SCALE(9), y + ICON_SCALE(7), c);
-      drawIconBoldLine(x + ICON_SCALE(9), y + ICON_SCALE(7), x + ICON_SCALE(12), y + ICON_SCALE(10), c);
-      drawIconBoldLine(x + ICON_SCALE(12), y + ICON_SCALE(10), x + ICON_SCALE(22), y + ICON_SCALE(10), c);
-      drawIconBoldRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(9), ICON_SCALE(20), ICON_SCALE(13), ICON_SCALE(2), c);
+      // Solid, recognizable folder tab with a clean inset front edge.
+      display.fillRoundRect(x + ICON_SCALE(2), y + ICON_SCALE(7), ICON_SCALE(21), ICON_SCALE(15), ICON_SCALE(2), c);
+      display.fillRect(x + ICON_SCALE(3), y + ICON_SCALE(5), ICON_SCALE(8), ICON_SCALE(5), c);
+      display.fillRoundRect(x + ICON_SCALE(4), y + ICON_SCALE(12), ICON_SCALE(17), ICON_SCALE(8), ICON_SCALE(1), GxEPD_WHITE);
+      display.drawFastHLine(x + ICON_SCALE(5), y + ICON_SCALE(13), ICON_SCALE(15), c);
       break;
     case READER_ICON_BOOKSHELF:
       drawIconBoldHLine(x + ICON_SCALE(1), y + ICON_SCALE(21), ICON_SCALE(22), c);
@@ -2560,7 +2571,9 @@ static void loadSdEpaperCompatibility() {
   }
   String header = f.readStringUntil('\n');
   header.trim();
-  if (header != "EPAPER_COMPAT_V1") {
+  const bool schemaV1 = header == "EPAPER_COMPAT_V1";
+  const bool schemaV2 = header == "EPAPER_COMPAT_V2";
+  if (!schemaV1 && !schemaV2) {
     Serial.println("[EPAPER SD] rejected: unsupported header/schema");
     f.close(); return;
   }
@@ -2569,20 +2582,21 @@ static void loadSdEpaperCompatibility() {
     String line = f.readStringUntil('\n');
     line.trim();
     if (!line.length() || line[0] == '#') continue;
-    String fields[5];
+    String fields[10];
     uint8_t field = 0;
     int start = 0;
     uint8_t separatorCount = 0;
     for (int i = 0; i < line.length(); ++i)
       if (line[i] == ';') ++separatorCount;
-    if (separatorCount != 4) continue;
-    while (field < 5) {
+    const uint8_t expectedFields = schemaV2 ? 10 : 5;
+    if (separatorCount != expectedFields - 1) continue;
+    while (field < expectedFields) {
       int sep = line.indexOf(';', start);
       if (sep < 0) { fields[field++] = line.substring(start); break; }
       fields[field++] = line.substring(start, sep);
       start = sep + 1;
     }
-    if (field != 5) continue;
+    if (field != expectedFields) continue;
     fields[2].trim();
     if (fields[2].length() == 0 || fields[2].length() > 24 ||
         fields[2].indexOf(';') >= 0 || fields[4] != "1") continue;
@@ -2596,10 +2610,30 @@ static void loadSdEpaperCompatibility() {
     else continue;
     // Never trust a driver ID from SD unless this exact backend exists in firmware.
     if (!displayMenuBackendAvailable((EpaperDriverId)driverId)) continue;
-    if (registerExternalEpaperRelation(panelId, driverId, fields[2].c_str(), color)) {
+    EpaperPairCapabilities pairCaps;
+    bool fastPartial = false;
+    if (schemaV2) {
+      auto parseCapability = [](const String& value) -> EpaperCapability {
+        if (value == "Y") return EpaperCapability::Supported;
+        if (value == "N") return EpaperCapability::NotSupported;
+        return EpaperCapability::Unknown;
+      };
+      pairCaps.partialWindowAddressing = parseCapability(fields[5]);
+      pairCaps.partialRefresh = parseCapability(fields[6]);
+      pairCaps.blackWhiteDifferential = parseCapability(fields[7]);
+      pairCaps.fastPartialRefresh = parseCapability(fields[8]);
+      pairCaps.colorPlanePartialRefresh = parseCapability(fields[9]);
+      fastPartial = fields[8] == "Y";
+    }
+    // V1 remains full-only. V2 can enable only the exact capabilities explicitly validated for this panel/driver pair.
+    if (registerExternalEpaperRelation(panelId, driverId, fields[2].c_str(), color,
+                                       pairCaps, fastPartial)) {
       ++accepted;
-      Serial.printf("[EPAPER SD] registered panel=%04X driver=%04X color=%s (FULL ONLY)\n",
-                    panelId, driverId, fields[3].c_str());
+      Serial.printf("[EPAPER SD] registered panel=%04X driver=%04X color=%s partial=%s schema=V%u\n",
+                    panelId, driverId, fields[3].c_str(),
+                    (schemaV2 && fields[6] == "Y" && fields[5] == "Y" &&
+                     (color == EpaperPhysicalColor::BW || fields[7] == "Y")) ? "eligible" : "full-only",
+                    schemaV2 ? 2 : 1);
     }
   }
   f.close();
