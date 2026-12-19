@@ -171,6 +171,14 @@ def check_reader_runtime_contracts(root):
     for token in ["WiFi.onEvent(onReaderWiFiEvent)", "ARDUINO_EVENT_WIFI_STA_DISCONNECTED", "info.wifi_sta_disconnected.reason", "ARDUINO_EVENT_WIFI_STA_GOT_IP", "WiFi.gatewayIP()", "wifiTimeSyncReported", "[NTP] current network time %s: %s", "[WIFI] actual IP connection time %s: %s", "wifiIanaTimezone", "wifiTimezoneLookupAttempted", "wifiGotIpMillis", "waiting for valid network time"]:
         if token not in ino: die(f"Wi-Fi disconnect/IP/NTP diagnostics missing: {token}")
 
+    for token in ["READER_ICON_WIFI", "return READER_ICON_WIFI",
+                  "rowY = 62 + i * 40", "const int cellW = (w - 14) / 2",
+                  "readerPageFirstSentence", 'currentFileName + "#" + String(currentPage) + "|" + title',
+                  "esp_light_sleep_start()", "GPIO_INTR_LOW_LEVEL", "gpio_wakeup_enable",
+                  "wqyEpf2.end()", "initSDCard();"]:
+        if token not in ino: die(f"Wi-Fi icon/menu/bookmark/wake recovery contract missing: {token}")
+    if "esp_deep_sleep_enable_gpio_wakeup" in ino:
+        die("ESP32-C3 deep sleep cannot use the GPIO12 UP key as a wake source")
     for token in ["currentDateTimeLabel()", 'titleStr = currentDateTimeLabel()', 'titleStr = currentPath.substring(lastSlash + 1)', "scanInstalledFonts()", "fontSettingsMode", "readerFontSize", "READER_FONT_SIZES[5]"]:
         if token not in ino: die(f"reader date/title/font selection contract missing: {token}")
     if "(uint32_t)readerFontSize, (uint32_t)READER_LINE_HEIGHT" not in ino:
