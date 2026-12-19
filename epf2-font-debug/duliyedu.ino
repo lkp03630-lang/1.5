@@ -262,69 +262,69 @@ enum EReaderIcon16 : uint8_t {
 
 // Small vector-style monochrome icons: no bitmap buffer, SD access, or extra RAM.
 static void drawReaderIcon36(uint8_t icon, int16_t x, int16_t y) {
-  const uint16_t k = GxEPD_BLACK, w = GxEPD_WHITE;
-  #define S(v) (((v) * 3 + 1) / 2)
+  const uint16_t k = GxEPD_BLACK;
+  // Fine 1px outline pictograms, intentionally limited to a 24x24 footprint.
   switch (icon) {
     case READER_ICON_BOOK:
-      // 厚实的封面书：整块轮廓、清楚书脊、页边留白。
-      display.fillRoundRect(x + S(3), y + S(2), S(18), S(22), S(2), k);
-      display.fillRect(x + S(6), y + S(4), S(2), S(18), w);
-      display.fillRect(x + S(9), y + S(6), S(10), S(13), w);
-      display.fillRect(x + S(10), y + S(8), S(8), S(2), k);
-      display.fillRect(x + S(10), y + S(12), S(7), S(2), k);
-      display.fillRect(x + S(10), y + S(16), S(6), S(2), k);
+      display.drawRoundRect(x + 4, y + 2, 17, 21, 2, k);
+      display.drawFastVLine(x + 8, y + 4, 17, k);
+      display.drawFastHLine(x + 11, y + 8, 7, k);
+      display.drawFastHLine(x + 11, y + 12, 7, k);
+      display.drawFastHLine(x + 11, y + 16, 6, k);
       break;
     case READER_ICON_FOLDER:
-      // 单一大标签页和实心文件夹主体，去掉碎小内线。
-      display.fillRoundRect(x + S(2), y + S(7), S(22), S(16), S(2), k);
-      display.fillRoundRect(x + S(3), y + S(4), S(10), S(7), S(1), k);
-      display.fillRoundRect(x + S(5), y + S(11), S(16), S(9), S(1), w);
+      display.drawRoundRect(x + 2, y + 7, 21, 15, 2, k);
+      display.drawRoundRect(x + 4, y + 4, 10, 6, 1, k);
+      display.drawFastHLine(x + 5, y + 13, 15, k);
       break;
     case READER_ICON_BOOKSHELF:
-      display.fillRoundRect(x + S(1), y + S(19), S(23), S(4), S(1), k);
-      display.fillRoundRect(x + S(3), y + S(7), S(5), S(12), S(1), k);
-      display.fillRoundRect(x + S(9), y + S(3), S(6), S(16), S(1), k);
-      display.fillRoundRect(x + S(16), y + S(8), S(6), S(11), S(1), k);
-      display.drawFastVLine(x + S(5), y + S(9), S(8), w);
-      display.drawFastVLine(x + S(12), y + S(5), S(12), w);
-      display.drawFastVLine(x + S(19), y + S(10), S(7), w);
+      display.drawFastHLine(x + 2, y + 21, 21, k);
+      display.drawRoundRect(x + 3, y + 7, 5, 13, 1, k);
+      display.drawRoundRect(x + 10, y + 3, 5, 17, 1, k);
+      display.drawRoundRect(x + 17, y + 8, 5, 12, 1, k);
       break;
     case READER_ICON_SETTINGS:
-      display.fillRoundRect(x + S(9), y + S(1), S(7), S(23), S(2), k);
-      display.fillRoundRect(x + S(1), y + S(9), S(23), S(7), S(2), k);
-      display.fillRoundRect(x + S(4), y + S(4), S(17), S(17), S(3), k);
-      display.fillCircle(x + S(12), y + S(12), S(4), w);
-      display.fillCircle(x + S(12), y + S(12), S(2), k);
+      display.drawCircle(x + 12, y + 12, 9, k);
+      display.drawCircle(x + 12, y + 12, 4, k);
+      for (int8_t a = 0; a < 8; ++a) {
+        const float angle = a * 0.785398f;
+        const int16_t x1 = x + 12 + (int16_t)(9 * cosf(angle));
+        const int16_t y1 = y + 12 + (int16_t)(9 * sinf(angle));
+        const int16_t x2 = x + 12 + (int16_t)(11 * cosf(angle));
+        const int16_t y2 = y + 12 + (int16_t)(11 * sinf(angle));
+        display.drawLine(x1, y1, x2, y2, k);
+      }
       break;
     case READER_ICON_DISPLAY:
-      display.fillRoundRect(x + S(1), y + S(3), S(23), S(16), S(2), k);
-      display.fillRoundRect(x + S(4), y + S(6), S(17), S(10), S(1), w);
-      display.fillRect(x + S(10), y + S(19), S(5), S(3), k);
-      display.fillRoundRect(x + S(6), y + S(22), S(13), S(2), S(1), k);
+      display.drawRoundRect(x + 1, y + 3, 22, 15, 2, k);
+      display.drawFastHLine(x + 4, y + 6, 16, k);
+      display.drawFastVLine(x + 11, y + 18, 3, k);
+      display.drawFastHLine(x + 7, y + 22, 10, k);
       break;
     case READER_ICON_FONT:
-      display.fillTriangle(x + S(2), y + S(22), x + S(10), y + S(2), x + S(15), y + S(22), k);
-      display.fillTriangle(x + S(9), y + S(22), x + S(17), y + S(5), x + S(23), y + S(22), k);
-      display.fillRect(x + S(6), y + S(14), S(12), S(3), w);
+      display.drawLine(x + 2, y + 22, x + 10, y + 2, k);
+      display.drawLine(x + 10, y + 2, x + 18, y + 22, k);
+      display.drawFastHLine(x + 6, y + 15, 9, k);
+      display.drawLine(x + 14, y + 22, x + 20, y + 7, k);
+      display.drawLine(x + 20, y + 7, x + 23, y + 22, k);
       break;
     case READER_ICON_CHAPTERS:
       for (int8_t r = 0; r < 3; ++r) {
-        display.fillRoundRect(x + S(2), y + S(3 + r * 7), S(5), S(5), S(1), k);
-        display.fillRoundRect(x + S(10), y + S(4 + r * 7), S(13), S(3), S(1), k);
+        display.drawRoundRect(x + 2, y + 3 + r * 7, 5, 5, 1, k);
+        display.drawFastHLine(x + 10, y + 5 + r * 7, 12, k);
       }
       break;
     case READER_ICON_BOOKMARK:
-      display.fillRoundRect(x + S(5), y + S(2), S(15), S(22), S(2), k);
-      display.fillTriangle(x + S(5), y + S(23), x + S(12), y + S(16), x + S(20), y + S(23), w);
+      display.drawRoundRect(x + 5, y + 2, 14, 21, 2, k);
+      display.drawLine(x + 5, y + 16, x + 12, y + 22, k);
+      display.drawLine(x + 12, y + 22, x + 19, y + 16, k);
       break;
     case READER_ICON_BACK:
-      display.fillTriangle(x + S(2), y + S(11), x + S(12), y + S(2), x + S(12), y + S(8), k);
-      display.fillTriangle(x + S(2), y + S(11), x + S(12), y + S(14), x + S(12), y + S(20), k);
-      display.fillRoundRect(x + S(9), y + S(9), S(14), S(5), S(1), k);
-      display.fillRect(x + S(18), y + S(11), S(5), S(10), k);
+      display.drawLine(x + 3, y + 11, x + 12, y + 3, k);
+      display.drawLine(x + 3, y + 11, x + 12, y + 19, k);
+      display.drawFastHLine(x + 3, y + 11, 19, k);
       break;
   }
-  #undef S
 }
 static uint8_t classifyFileIcon(const String& displayName, const String& fullPath, bool isDir) {
   if (displayName == "..") return READER_ICON_BACK;
@@ -1638,9 +1638,9 @@ void displayFileList() {
         // 选中项使用原有竖向黑色标记；底部短横线属于下方的项目分隔线，不在此处绘制。
         if (i == selectedFileIndex) display.fillRect(x, y + 4, 3, portrait ? 34 : 24, GxEPD_BLACK);
         const uint8_t icon = classifyFileIcon(displayStr, fullPath, isDir);
-        drawReaderIcon36(icon, x + 1, y + (portrait ? 2 : 0));
-        const int textX = x + (portrait ? 42 : 50);
-        const int maxW = cellW - (portrait ? 46 : 54);
+        drawReaderIcon36(icon, x + 1, y + max(0, (rowH - 24) / 2));
+        const int textX = x + (portrait ? 34 : 38);
+        const int maxW = cellW - (portrait ? 38 : 42);
         // 书名统一按12px字库测量和绘制，避免外部EPF2与U8g2宽度不一致。
         u8g2Fonts.setFont(FONT_TINY);
         String lines[2] = { "", "" };
@@ -2403,7 +2403,7 @@ static void displayWifiSettings() {
     u8g2Fonts.setForegroundColor(GxEPD_BLACK); u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     drawMainText("Wi-Fi设置", (w - measureMainText("Wi-Fi设置", 16)) / 2, 19, 16);
     display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
-    const int y1 = isPortraitLayout() ? 70 : 53, y2 = isPortraitLayout() ? 112 : 78;
+    const int y1 = isPortraitLayout() ? 62 : 42, y2 = isPortraitLayout() ? 108 : 70;
     drawMainText("网络名称", 8, y1, 12);
     String ssidView = wifiSsid; if (ssidView.length() > 22) ssidView = ssidView.substring(0, 22) + "…";
     drawMainText(ssidView.c_str(), 8, y1 + 16, 12);
@@ -2413,7 +2413,7 @@ static void displayWifiSettings() {
     drawMainText(masked.c_str(), 8, y2 + 16, 12);
     if (wifiEditField == 1) display.drawFastHLine(8, y2 + 19, w - 16, GxEPD_BLACK);
     drawMainText(WiFi.status() == WL_CONNECTED ? "已连接" : "未连接/连接中", 8, h - 27, 12);
-    drawMainText("UP/DOWN改字符 M移位 长按M保存", 8, h - 8, 10);
+    drawMainText("UP/DOWN改字符 M移位 长按M保存", 8, h - 4, 10);
   } while (display.nextPage());
   endDisplayRefresh();
 }
@@ -2429,8 +2429,8 @@ void displayFontSettings() {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     drawMainText("字体设置", (w - measureMainText("字体设置", 16)) / 2, 19, 16);
     display.drawFastHLine(4, 27, w - 8, GxEPD_BLACK);
-    const int y1 = isPortraitLayout() ? 82 : 58;
-    const int y2 = isPortraitLayout() ? 132 : 90;
+    const int y1 = isPortraitLayout() ? 76 : 50;
+    const int y2 = isPortraitLayout() ? 126 : 78;
     if (fontSettingsSelected == 0) display.fillRect(4, y1 - 13, 3, 17, GxEPD_BLACK);
     drawMainText("字体", 12, y1, 14);
     String name = "未发现兼容字体";
