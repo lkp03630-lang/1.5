@@ -1262,9 +1262,10 @@ void enterDeepSleep() {
   // has stopped; leave GPIO8 under the RGB driver rather than changing its mode.
   rgbLedWrite(8, 0, 0, 0);
   delay(3);
-  pinMode(9, OUTPUT);
-  digitalWrite(9, HIGH);
-  Serial.printf("[LED] deep-sleep RGB shutdown: worker_ack=%u; black frame resent; GPIO9=HIGH\\n",
+  // GPIO9 is the board's BOOT strap input, not a confirmed LED output.
+  // Preserve its pull-up and never force/hold it as an output during sleep.
+  pinMode(9, INPUT_PULLUP);
+  Serial.printf("[LED] deep-sleep RGB shutdown: worker_ack=%u; black frame resent; GPIO9=BOOT_INPUT\\n",
                 workLedShutdownComplete ? 1 : 0);
 
   // Stop key polling before repurposing GPIO12 from the awake UP key to the
@@ -1330,14 +1331,12 @@ void enterDeepSleep() {
   digitalWrite(8, LOW);
   pinMode(KEY_UP, OUTPUT);
   digitalWrite(KEY_UP, LOW);
-  // GPIO9 is already driven HIGH (the board's known indicator-OFF state).
-  // Latch that state for deep sleep; setup() releases the hold immediately on wake.
+  // GPIO9 is the BOOT strap input: keep its pull-up, but do not drive or hold it.
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
-  const esp_err_t hold9 = gpio_hold_en(GPIO_NUM_9);
   const esp_err_t hold12 = gpio_hold_en(GPIO_NUM_12);
   gpio_deep_sleep_hold_en();
-  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO9=%d(HIGH) GPIO12=%d deep_hold=1\\n",
-                (int)hold8, (int)hold9, (int)hold12);
+  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO12=%d deep_hold=1; GPIO9=INPUT_PULLUP\\n",
+                (int)hold8, (int)hold12);
 
   // Stop all diagnostic TX before deep sleep. The heartbeat task was the
   // remaining once-per-second serial producer visible during the sleep notice;
