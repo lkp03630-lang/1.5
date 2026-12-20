@@ -29,6 +29,11 @@ def clean_cpp(s):
 def check_sources(root):
     fs=sorted(list(root.glob("*.ino"))+list(root.glob("*.h"))+list(root.glob("*.cpp")))
     if not fs: die("Arduino source directory is empty")
+    rtc_attrs = ("RTC_DATA_ATTR", "RTC_SLOW_ATTR", "RTC_FAST_ATTR")
+    for p in fs:
+        source_text = p.read_text(encoding="utf-8")
+        if any(attr in source_text for attr in rtc_attrs):
+            die(f"{p.name}: RTC-retained variables prevent RTC FAST memory power-down")
     names={p.name for p in fs}
     for p in fs:
         raw=p.read_text(encoding="utf-8"); code=clean_cpp(raw); stack=[]
@@ -258,8 +263,6 @@ def check_reader_runtime_contracts(root):
     ]:
         if token not in deep_sleep_fn:
             die(f"deep-sleep power-domain shutdown contract missing: {token}")
-    if any(token in ino for token in ("RTC_DATA_ATTR", "RTC_SLOW_ATTR", "RTC_FAST_ATTR")):
-        die("RTC FAST memory cannot be powered down while firmware declares RTC-retained variables")
     if deep_sleep_fn.index("esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_FAST_MEM") > deep_sleep_fn.index("esp_deep_sleep_start();"):
         die("RTC FAST memory power-down must be configured before deep sleep")
     for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
