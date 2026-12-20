@@ -29,14 +29,6 @@ def clean_cpp(s):
 def check_sources(root):
     fs=sorted(list(root.glob("*.ino"))+list(root.glob("*.h"))+list(root.glob("*.cpp")))
     if not fs: die("Arduino source directory is empty")
-    rtc_attrs = ("RTC_DATA_ATTR", "RTC_SLOW_ATTR", "RTC_FAST_ATTR")
-    for p in fs:
-        source_text = p.read_text(encoding="utf-8")
-        # Ignore comments so documentation mentioning RTC attributes is not
-        # mistaken for an actual retained-variable declaration.
-        source_code = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", source_text, flags=re.S)
-        if any(re.search(r"\\b" + re.escape(attr) + r"\\b", source_code) for attr in rtc_attrs):
-            die(f"{p.name}: RTC-retained variables prevent RTC FAST memory power-down")
     names={p.name for p in fs}
     for p in fs:
         raw=p.read_text(encoding="utf-8"); code=clean_cpp(raw); stack=[]
@@ -259,15 +251,12 @@ def check_reader_runtime_contracts(root):
         die("sleep GPIO isolation status log missing")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
-    rtc_fast_off = re.search(r"esp_sleep_pd_config\s*\(\s*ESP_PD_DOMAIN_RTC_FAST_MEM\s*,\s*ESP_PD_OPTION_OFF\s*\)", deep_sleep_fn)
-    rtc_periph_auto = re.search(r"esp_sleep_pd_config\s*\(\s*ESP_PD_DOMAIN_RTC_PERIPH\s*,\s*ESP_PD_OPTION_AUTO\s*\)", deep_sleep_fn)
-    if not rtc_fast_off:
-        die("deep-sleep power-domain shutdown contract missing: RTC_FAST_MEM must be OFF")
-    if not rtc_periph_auto:
-        die("deep-sleep power-domain shutdown contract missing: RTC_PERIPH must remain AUTO")
-    if "[SLEEP POWER DOMAIN] RTC_FAST_MEM=OFF" not in deep_sleep_fn:
-        die("deep-sleep power-domain diagnostic log missing")
-    if rtc_fast_off.start() > deep_sleep_fn.index("esp_deep_sleep_start();"):
+    if "[SLEEP POWER DOMAIN] ESP32-C3 default AUTO" not in deep_sleep_fn:
+        die("ESP32-C3 default AUTO power-domain diagnostic log missing")
+    if "ESP_PD_DOMAIN_RTC_FAST_MEM" in deep_sleep_fn or "ESP_PD_DOMAIN_RTC_PERIPH" in deep_sleep_fn:
+        die("unsupported RTC power-domain enums must not be forced on ESP32-C3")
+    if deep_sleep_fn.index("[SLEEP POWER DOMAIN] ESP32-C3 default AUTO") > deep_sleep_fn.index("esp_deep_sleep_start();"):
+        die("ESP32-C3 power-domain diagnostic must be emitted before deep sleep")
         die("RTC FAST memory power-down must be configured before deep sleep")
     for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
         if token not in deep_sleep_fn: die(f"indicator GPIO states must be held during deep sleep: {token}")
