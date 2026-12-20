@@ -1317,7 +1317,7 @@ void enterDeepSleep() {
   const esp_err_t holdGpio13Off = gpio_hold_en(GPIO_NUM_13);
   Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d GPIO13_LED_OFF=%d\\n",
                 KEY_MODE, KEY_DOWN, (int)holdSdCs, (int)holdEpdCs,
-                (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi, (int)holdEpdMiso);
+                (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi, (int)holdGpio13Off);
 
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
