@@ -263,7 +263,7 @@ def check_reader_runtime_contracts(root):
     if "wifiManualSessionActive = true;" not in ino[ino.index("static void startWifiConnection() {"):ino.index("static String posixTimezoneForIana")]:
         die("manual Wi-Fi startup must open an explicitly tracked session")
     loop_start = ino.index("void loop() {")
-    loop_end = ino.index("\\n}", loop_start) + 2
+    loop_end = ino.index("\n}", loop_start) + 2
     clock_loop = ino[loop_start:loop_end]
     for token in ["!display.supportsPartial()", "lastHomeClockHourKey", "localtime_r(&clockNow, &clockLocal)", "clockLocal.tm_hour"]:
         if token not in clock_loop: die(f"full-only hourly home clock refresh contract missing: {token}")
