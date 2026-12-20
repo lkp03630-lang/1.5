@@ -251,6 +251,17 @@ def check_reader_runtime_contracts(root):
         die("sleep GPIO isolation status log missing")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
+    for token in [
+        "esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_FAST_MEM, ESP_PD_OPTION_OFF)",
+        "esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_AUTO)",
+        "[SLEEP POWER DOMAIN] RTC_FAST_MEM=OFF",
+    ]:
+        if token not in deep_sleep_fn:
+            die(f"deep-sleep power-domain shutdown contract missing: {token}")
+    if re.search(r"\\bRTC_(?:DATA|SLOW|FAST)_ATTR\\b", ino):
+        die("RTC FAST memory cannot be powered down while firmware declares RTC-retained variables")
+    if deep_sleep_fn.index("esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_FAST_MEM") > deep_sleep_fn.index("esp_deep_sleep_start();"):
+        die("RTC FAST memory power-down must be configured before deep sleep")
     for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
         if token not in deep_sleep_fn: die(f"indicator GPIO states must be held during deep sleep: {token}")
     if "pinMode(9, INPUT_PULLUP)" not in deep_sleep_fn or "GPIO9=INPUT_PULLUP" not in deep_sleep_fn:

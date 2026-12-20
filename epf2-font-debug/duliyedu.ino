@@ -1351,6 +1351,18 @@ void enterDeepSleep() {
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
   const esp_err_t hold12 = gpio_hold_en(GPIO_NUM_12);
   gpio_deep_sleep_hold_en();
+
+  // ESP32-C3 has RTC FAST memory but no separate RTC SLOW memory.
+  // This firmware stores no state in RTC_DATA_ATTR/RTC_FAST_ATTR, so it can
+  // be powered down. Keep RTC_PERIPH in AUTO: the MODE/DOWN GPIO wake logic
+  // must retain whatever RTC resources the chip requires.
+  const esp_err_t rtcFastPower = esp_sleep_pd_config(
+      ESP_PD_DOMAIN_RTC_FAST_MEM, ESP_PD_OPTION_OFF);
+  const esp_err_t rtcPeriphPower = esp_sleep_pd_config(
+      ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_AUTO);
+  Serial.printf("[SLEEP POWER DOMAIN] RTC_FAST_MEM=OFF result=%d; RTC_PERIPH=AUTO result=%d; GPIO wake dependencies retained\\n",
+                (int)rtcFastPower, (int)rtcPeriphPower);
+
   Serial.printf("[SLEEP GPIO13] final pre-sleep pad_level=%d; hold=%d\\n",
                 gpio_get_level(GPIO_NUM_13), (int)holdGpio13Off);
   Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO12=%d deep_hold=1; GPIO9=INPUT_PULLUP\\n",
