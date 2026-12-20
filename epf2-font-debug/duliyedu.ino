@@ -1292,38 +1292,8 @@ void enterDeepSleep() {
     SD.end();
   }
 
-  // Build 396: identify the lamp that previously flashed during deep sleep.
-  // This one-shot pin test runs only after key polling and SPI peripherals stop.
-  // Each candidate is driven LOW then HIGH briefly, then returned to LOW.
-  Serial.println("[LED DIAG] begin: GPIO12, GPIO13, then addressable GPIO8");
-  pinMode(KEY_UP, OUTPUT);
-  digitalWrite(KEY_UP, LOW);
-  delay(700);
-  digitalWrite(KEY_UP, HIGH);
-  Serial.println("[LED DIAG] GPIO12=HIGH (D4 candidate)");
-  delay(900);
-  digitalWrite(KEY_UP, LOW);
-  Serial.println("[LED DIAG] GPIO12=LOW");
-  delay(500);
-
-  pinMode(EPD_MISO, OUTPUT);
-  digitalWrite(EPD_MISO, LOW);
-  delay(700);
-  digitalWrite(EPD_MISO, HIGH);
-  Serial.println("[LED DIAG] GPIO13=HIGH (D5 candidate)");
-  delay(900);
-  digitalWrite(EPD_MISO, LOW);
-  Serial.println("[LED DIAG] GPIO13=LOW");
-  delay(500);
-
-  rgbLedWrite(8, 24, 0, 0);
-  Serial.println("[LED DIAG] GPIO8 RGB=RED");
-  delay(900);
-  rgbLedWrite(8, 0, 0, 0);
-  Serial.println("[LED DIAG] GPIO8 RGB=OFF");
-  delay(500);
-  Serial.println("[LED DIAG] complete; all candidate indicators commanded OFF");
-
+  // Build 398: no more LED pulse tests. Record GPIO13's actual pad level
+  // immediately before and after HOLD so the sleep transition can be isolated.
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
   // Board documentation identifies D5 as an active-HIGH LED on GPIO13.
@@ -1332,6 +1302,10 @@ void enterDeepSleep() {
   // by the firmware pin map, so this sleep-only override happens after SPI use ends.
   pinMode(EPD_MISO, OUTPUT);
   digitalWrite(EPD_MISO, LOW);
+  delay(20);
+  const int gpio13LevelBeforeHold = gpio_get_level(GPIO_NUM_13);
+  Serial.printf("[SLEEP GPIO13] before HOLD: mode=OUTPUT requested=LOW pad_level=%d\\n",
+                gpio13LevelBeforeHold);
   pinMode(EPD_CS, OUTPUT);
   digitalWrite(EPD_CS, HIGH);
   pinMode(EPD_DC, OUTPUT);
@@ -1350,6 +1324,9 @@ void enterDeepSleep() {
   const esp_err_t holdEpdSck = gpio_hold_en(GPIO_NUM_4);
   const esp_err_t holdEpdMosi = gpio_hold_en(GPIO_NUM_6);
   const esp_err_t holdGpio13Off = gpio_hold_en(GPIO_NUM_13);
+  const int gpio13LevelAfterHold = gpio_get_level(GPIO_NUM_13);
+  Serial.printf("[SLEEP GPIO13] HOLD result=%d pad_level_after_HOLD=%d\\n",
+                (int)holdGpio13Off, gpio13LevelAfterHold);
   Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d GPIO13_LED_OFF=%d\\n",
                 KEY_MODE, KEY_DOWN, (int)holdSdCs, (int)holdEpdCs,
                 (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi, (int)holdGpio13Off);
@@ -1369,6 +1346,8 @@ void enterDeepSleep() {
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
   const esp_err_t hold12 = gpio_hold_en(GPIO_NUM_12);
   gpio_deep_sleep_hold_en();
+  Serial.printf("[SLEEP GPIO13] final pre-sleep pad_level=%d; deep_hold enabled\\n",
+                gpio_get_level(GPIO_NUM_13));
   Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO12=%d deep_hold=1; GPIO9=INPUT_PULLUP\\n",
                 (int)hold8, (int)hold12);
 
