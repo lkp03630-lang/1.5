@@ -1137,8 +1137,8 @@ void enterSleep() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
   rgbLedWrite(8, 0, 0, 0);
-  pinMode(9, OUTPUT);
-  digitalWrite(9, HIGH);
+  // Keep the BOOT strap pin as an input during light sleep; do not drive it HIGH.
+  pinMode(9, INPUT_PULLUP);
 
   esp_err_t wakeCfg = ESP_OK;
   wakeCfg |= gpio_wakeup_enable((gpio_num_t)KEY_MODE, GPIO_INTR_LOW_LEVEL);
