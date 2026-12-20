@@ -244,6 +244,31 @@ def check_reader_runtime_contracts(root):
         die("GPIO9 must remain HIGH and be explicitly held throughout deep sleep")
     for token in ["gpio_deep_sleep_hold_dis();", "gpio_hold_dis(GPIO_NUM_8);", "gpio_hold_dis(GPIO_NUM_9);", "gpio_hold_dis(GPIO_NUM_12);"]:
         if token not in ino: die(f"GPIO holds must be released during startup: {token}")
+    for token in ["gpio_hold_en(GPIO_NUM_18)", "gpio_hold_en(GPIO_NUM_7)", "gpio_hold_en(GPIO_NUM_3)",
+                  "gpio_hold_en(GPIO_NUM_4)", "gpio_hold_en(GPIO_NUM_6)", "gpio_hold_en(GPIO_NUM_13)",
+                  "gpio_hold_dis(GPIO_NUM_18);", "gpio_hold_dis(GPIO_NUM_7);", "gpio_hold_dis(GPIO_NUM_3);",
+                  "gpio_hold_dis(GPIO_NUM_4);", "gpio_hold_dis(GPIO_NUM_6);", "gpio_hold_dis(GPIO_NUM_13);",
+                  "[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d"]:
+        if token not in ino: die(f"deep-sleep non-wake GPIO isolation contract missing: {token}")
+    if "gpio_hold_en(GPIO_NUM_1)" in deep_sleep_fn or "gpio_hold_en(GPIO_NUM_0)" in deep_sleep_fn:
+        die("MODE/DOWN wake GPIOs must never be held or repurposed during deep sleep")
+    if "wifiManualSessionActive" not in ino or "wifiManualSessionActive && wifiSsid.length()" not in ino:
+        die("Wi-Fi reconnect must be gated by the active manual session")
+    wifi_service = ino[ino.index("static void serviceWifiAndClock() {"):ino.index("void setup() {", ino.index("static void serviceWifiAndClock() {"))]
+    for token in ["WiFi.setAutoReconnect(false)", "WiFi.disconnect(true, false)", "WiFi.mode(WIFI_OFF)",
+                  "[WIFI] NTP sync complete; Wi-Fi radio turned off; credentials retained"]:
+        if token not in wifi_service: die(f"Wi-Fi must power off after successful NTP sync: {token}")
+    if wifi_service.index("wifiTimeSyncReported = true;") > wifi_service.index("WiFi.disconnect(true, false)"):
+        die("Wi-Fi may only shut down after a valid network time has been confirmed")
+    if "wifiManualSessionActive = true;" not in ino[ino.index("static void startWifiConnection() {"):ino.index("static String posixTimezoneForIana")]:
+        die("manual Wi-Fi startup must open an explicitly tracked session")
+    loop_start = ino.index("void loop() {")
+    loop_end = ino.index("\\n}", loop_start) + 2
+    clock_loop = ino[loop_start:loop_end]
+    for token in ["!display.supportsPartial()", "lastHomeClockHourKey", "localtime_r(&clockNow, &clockLocal)", "clockLocal.tm_hour"]:
+        if token not in clock_loop: die(f"full-only hourly home clock refresh contract missing: {token}")
+    if "millis() - lastClockRefresh) >= 60000" in clock_loop:
+        die("legacy once-per-minute home refresh must be removed")
     if deep_sleep_fn.index("gpio_deep_sleep_hold_en();") > deep_sleep_fn.index("esp_deep_sleep_start();"):
         die("GPIO deep-sleep holds must be enabled before entering deep sleep")
     if deep_sleep_fn.index("pinMode(KEY_UP, OUTPUT)") > deep_sleep_fn.index("displayDeepSleepNotice();"):
