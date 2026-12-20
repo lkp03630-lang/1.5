@@ -416,6 +416,9 @@ static bool wifiTimezoneLookupAttempted = false;
 static String wifiIanaTimezone = "UTC";
 static String wifiPosixTimezone = "UTC0";
 static bool wifiTimeSyncReported = false;
+// True only while a user-requested Wi-Fi/NTP session is active.
+// Once time sync succeeds, Wi-Fi is shut down and automatic reconnect is suppressed.
+static bool wifiManualSessionActive = false;
 static uint32_t wifiLastTimeCheck = 0;
 static uint32_t wifiGotIpMillis = 0;
 static bool wifiConnectionTimeReported = false;
@@ -1301,6 +1304,17 @@ void enterDeepSleep() {
   digitalWrite(EPD_SCK, HIGH);
   pinMode(EPD_MOSI, OUTPUT);
   digitalWrite(EPD_MOSI, HIGH);
+  // Explicitly latch the idle-high SPI/CS lines so no non-wake peripheral
+  // pin floats or changes state while the ESP32-C3 is in deep sleep.
+  const esp_err_t holdSdCs = gpio_hold_en(GPIO_NUM_18);
+  const esp_err_t holdEpdCs = gpio_hold_en(GPIO_NUM_7);
+  const esp_err_t holdEpdDc = gpio_hold_en(GPIO_NUM_3);
+  const esp_err_t holdEpdSck = gpio_hold_en(GPIO_NUM_4);
+  const esp_err_t holdEpdMosi = gpio_hold_en(GPIO_NUM_6);
+  const esp_err_t holdEpdMiso = gpio_hold_en(GPIO_NUM_13);
+  Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d MISO=%d\\n",
+                KEY_MODE, KEY_DOWN, (int)holdSdCs, (int)holdEpdCs,
+                (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi, (int)holdEpdMiso);
 
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
@@ -4317,6 +4331,7 @@ static void startWifiConnection() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.setSleep(false);
+  wifiManualSessionActive = true;
   // Do not tear down an existing station session before starting/restarting.
   WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
   wifiLastAttempt = millis(); wifiNtpConfigured = false; wifiTimezoneLookupAttempted = false; wifiTimeSyncReported = false;
@@ -4406,12 +4421,19 @@ static void serviceWifiAndClock() {
           Serial.printf("[WIFI] actual IP connection time %s: %s\\n", wifiIanaTimezone.c_str(), connectedStamp);
           wifiConnectionTimeReported = true;
         }
+        // A valid epoch confirms that SNTP has supplied usable network time.
+        // Stop the radio only after logging the actual DHCP/IP connection time.
+        wifiManualSessionActive = false;
+        WiFi.setAutoReconnect(false);
+        WiFi.disconnect(true, false);  // radio off; keep saved AP credentials
+        WiFi.mode(WIFI_OFF);
+        Serial.println("[WIFI] NTP sync complete; Wi-Fi radio turned off; credentials retained");
         needRefresh = true;
       } else {
         Serial.println("[NTP] waiting for valid network time");
       }
     }
-  } else if (wifiSsid.length() && wifiPassword.length() &&
+  } else if (wifiManualSessionActive && wifiSsid.length() && wifiPassword.length() &&
              (uint32_t)(millis() - wifiLastAttempt) > 30000) {
     const bool reconnectStarted = WiFi.reconnect();
     if (!reconnectStarted) WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
@@ -4654,10 +4676,20 @@ void loop() {
   // Index a bounded chunk before a synchronous e-paper refresh. This keeps
   // chapter indexing progressing even when navigation repeatedly requests redraws.
   if (asyncScanRunning) scanBookBatch();
-  static uint32_t lastClockRefresh = 0;
-  if ((uint32_t)(millis() - lastClockRefresh) >= 60000) {
-    lastClockRefresh = millis();
-    if (currentMode == FILE_LIST && currentPath == "/") needRefresh = true;
+  // Only full-refresh-only panels need a periodic clock redraw: partial-refresh
+  // panels are left untouched. Compare local wall-clock hours rather than uptime,
+  // so refreshes follow actual hour changes after NTP synchronization.
+  static int lastHomeClockHourKey = -1;
+  if (currentMode == FILE_LIST && currentPath == "/" && !display.supportsPartial()) {
+    const time_t clockNow = time(nullptr);
+    if (clockNow >= 1700000000) {
+      struct tm clockLocal;
+      localtime_r(&clockNow, &clockLocal);
+      const int hourKey = clockLocal.tm_year * 9000 + clockLocal.tm_yday * 24 + clockLocal.tm_hour;
+      if (lastHomeClockHourKey >= 0 && hourKey != lastHomeClockHourKey)
+        needRefresh = true;
+      lastHomeClockHourKey = hourKey;
+    }
   }
   updateDisplay();
 
