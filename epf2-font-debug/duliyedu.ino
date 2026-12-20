@@ -45,6 +45,8 @@
 // 三键统一消抖；短按不额外等待，长按与方向键连发由统一状态机判定。
 #define KEY_DEBOUNCE_MS 35
 #define KEY_LONG_PRESS_MS 550
+// On the main home screen, a deliberate 3-second MODE hold starts Wi-Fi.
+#define WIFI_MANUAL_START_HOLD_MS 3000
 // 方向键先保留清晰的单击窗口；持续按住较久才进入低速连发。
 #define KEY_REPEAT_START_MS 700
 #define KEY_REPEAT_INITIAL_MS 260
@@ -507,6 +509,7 @@ struct PendingKeyEdge {
 
 PendingKeyEdge pendingKeyEdges[3] = {};
 static const uint32_t DISPLAY_MODE_LONG_PRESS_MS = KEY_LONG_PRESS_MS;
+static const uint32_t WIFI_MANUAL_START_HOLD_MS = 3000;
 static bool orientationComboLatched = false;
 static const uint32_t ORIENTATION_COMBO_WINDOW_MS = 350;
 void stopAsyncScan();
@@ -3758,7 +3761,14 @@ void processKeyEvent(const KeyEvent &event) {
 
   if (event.key == 0) {
     if (heldMs >= KEY_LONG_PRESS_MS) {
-      if (!longAlreadyTriggered) handleModeLongPress();
+      if (!longAlreadyTriggered) {
+        if (isMainHomeScreen() && heldMs >= WIFI_MANUAL_START_HOLD_MS) {
+          Serial.println("[WIFI] MODE ultra-hold released; starting manual connection");
+          startWifiConnection();
+        } else {
+          handleModeLongPress();
+        }
+      }
     } else if (!longAlreadyTriggered) {
       if (wifiSettingsMode) {
         if (wifiModeTapPending &&
@@ -3864,12 +3874,20 @@ void handleKeys() {
     handleKey('M');
   }
 
-  // MODE 长按达到阈值立即执行一次；释放边沿只负责结束按压，不会再补发短按。
-  if (modeKeyTrack.down && !modeKeyTrack.longTriggered &&
-      (uint32_t)(now - modeKeyTrack.downAt) >= KEY_LONG_PRESS_MS) {
-    modeKeyTrack.longTriggered = true;
-    if (askContinueReading) confirmContinuePopup(true);
-    else handleModeLongPress();
+  // 首页根目录将 MODE 超长按专用于手动启动 Wi-Fi；
+  // 普通长按动作延后到释放时决定，避免 550ms 先触发原动作。
+  const bool wifiUltraHoldContext = isMainHomeScreen();
+  const uint32_t modeHoldMs = (uint32_t)(now - modeKeyTrack.downAt);
+  if (modeKeyTrack.down && !modeKeyTrack.longTriggered) {
+    if (wifiUltraHoldContext && modeHoldMs >= WIFI_MANUAL_START_HOLD_MS) {
+      modeKeyTrack.longTriggered = true;
+      Serial.println("[WIFI] MODE ultra-hold detected; starting manual connection");
+      startWifiConnection();
+    } else if (!wifiUltraHoldContext && modeHoldMs >= KEY_LONG_PRESS_MS) {
+      modeKeyTrack.longTriggered = true;
+      if (askContinueReading) confirmContinuePopup(true);
+      else handleModeLongPress();
+    }
   }
 
   uint32_t edgeCountSnapshot;
