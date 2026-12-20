@@ -1,5 +1,6 @@
 // Build 403 precheck follow-up: validate GPIO13 LOW hold expression without whitespace assumptions.
 // Build 400 GPIO13 sleep-pad reset validation is paired with prebuild_check.py.
+// Build 408 follow-up: RTC power-domain validation ignores comments.
 #include <Arduino.h>
 #include <SPI.h>
 #include <SD.h>
