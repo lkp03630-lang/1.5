@@ -222,7 +222,7 @@ def check_reader_runtime_contracts(root):
         "pinMode(SD_CS, OUTPUT)",
         "digitalWrite(SD_CS, HIGH)",
         "pinMode(EPD_MISO, OUTPUT)",
-        "digitalWrite(EPD_MISO, HIGH)",
+        "digitalWrite(EPD_MISO, LOW)",
         "pinMode(EPD_CS, OUTPUT)",
         "digitalWrite(EPD_CS, HIGH)",
         "pinMode(EPD_DC, OUTPUT)",
@@ -235,7 +235,9 @@ def check_reader_runtime_contracts(root):
         "digitalWrite(EPD_MOSI, HIGH)",
     ]
     if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
-        die("deep sleep must stop the RGB pulse task and force both board LED control pins to OFF state")
+        die("deep sleep must stop the RGB pulse task and force the active-high GPIO13 lamp LOW")
+    if "digitalWrite(EPD_MISO, HIGH)" in deep_sleep_fn or "GPIO13_LED_OFF=%d" not in deep_sleep_fn:
+        die("GPIO13 active-high lamp must be held LOW and identified as OFF during deep sleep")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
     for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_9)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
