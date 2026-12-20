@@ -178,6 +178,7 @@ uint16_t pendingDisplayDriverId = (uint16_t)EpaperDriverId::GxEPD2_290_T5D;
 uint8_t pendingDisplayRefresh = DISPLAY_DEFAULT_REFRESH;
 uint8_t displayRotation = 1; // 1=横屏（默认），0=竖屏
 bool sdCardAvailable = false;
+bool sdCardMountFailed = false;
 
 String currentPath = "/";
 
@@ -1963,7 +1964,8 @@ void displayFileList() {
 
     if (fileCount == 0) {
       u8g2Fonts.setFont(FONT_MAIN);
-      drawMainText("空空如也...", 12, 62);
+      if (sdCardMountFailed) drawMainText("SD卡未识别，请检查供电/卡", 8, 62);
+      else drawMainText("空空如也...", 12, 62);
     } else {
       const int startIndex = (selectedFileIndex / maxDisplay) * maxDisplay;
       const int endIndex = min(startIndex + maxDisplay, fileCount);
@@ -3202,25 +3204,50 @@ static void scanInstalledFonts() {
 }
 
 void initSDCard() {
+  // Battery startup can ramp more slowly than USB. Retry the SD mount after
+  // the shared SPI bus and card supply have settled instead of treating one
+  // transient failure as an empty card.
+  sdCardAvailable = false;
+  sdCardMountFailed = true;
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
-  delay(50);
-  if (SD.begin(SD_CS)) {
-    sdCardAvailable = true;
-    Preferences fp; fp.begin("readerfont", true);
-    String savedPath = fp.getString("path", "/fonts/WQY_GB2312_MultiSize.epf");
-    readerFontSize = fp.getUChar("size", 16); fp.end();
-    if (readerFontSize < 12 || readerFontSize > 16) readerFontSize = 16;
-    strlcpy(activeFontPath, savedPath.c_str(), sizeof(activeFontPath));
-    if (!wqyEpf2.begin(activeFontPath, readerFontSize)) {
-      strlcpy(activeFontPath, "/fonts/WQY_GB2312_MultiSize.epf", sizeof(activeFontPath));
-      wqyEpf2.begin(activeFontPath, readerFontSize);
+  delay(120);
+  for (uint8_t attempt = 1; attempt <= 4; ++attempt) {
+    digitalWrite(SD_CS, HIGH);
+    delay(80);
+    Serial.printf("[SD INIT] mount attempt=%u/4\\n", attempt);
+    if (SD.begin(SD_CS)) {
+      File root = SD.open("/");
+      const bool rootReady = root && root.isDirectory();
+      if (root) root.close();
+      if (rootReady) {
+        sdCardAvailable = true;
+        sdCardMountFailed = false;
+        Serial.printf("[SD INIT] mounted successfully on attempt=%u\\n", attempt);
+        break;
+      }
+      Serial.printf("[SD INIT] root directory check failed attempt=%u\\n", attempt);
+      SD.end();
+    } else {
+      Serial.printf("[SD INIT] SD.begin failed attempt=%u\\n", attempt);
     }
-    if (!wqyEpf2.ready()) wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf", readerFontSize);
-    if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf", 16);
-  } else {
-    sdCardAvailable = false;
+    delay(180);
   }
+  if (!sdCardAvailable) {
+    Serial.println("[SD INIT] ERROR: card not mounted; file list will show SD error, not empty");
+    return;
+  }
+  Preferences fp; fp.begin("readerfont", true);
+  String savedPath = fp.getString("path", "/fonts/WQY_GB2312_MultiSize.epf");
+  readerFontSize = fp.getUChar("size", 16); fp.end();
+  if (readerFontSize < 12 || readerFontSize > 16) readerFontSize = 16;
+  strlcpy(activeFontPath, savedPath.c_str(), sizeof(activeFontPath));
+  if (!wqyEpf2.begin(activeFontPath, readerFontSize)) {
+    strlcpy(activeFontPath, "/fonts/WQY_GB2312_MultiSize.epf", sizeof(activeFontPath));
+    wqyEpf2.begin(activeFontPath, readerFontSize);
+  }
+  if (!wqyEpf2.ready()) wqyEpf2.begin("/fonts/U8G2_WQY_GB2312_16px.epf", readerFontSize);
+  if (!wqyEpf2.ready()) wqyEpf2.begin("/U8G2_WQY_GB2312_16px.epf", 16);
 }
 
 // 这些目录由固件内部使用，不作为首页普通入口显示；目录内容仍由固件正常读写。
@@ -3241,6 +3268,10 @@ static bool isSupportedBookTextFile(const String& name) {
 
 void scanFilesInDirectory(String path) {
   fileCount = 0;
+  if (!sdCardAvailable && path != "@systemfolders") {
+    Serial.printf("[FILE SCAN] skipped: SD unavailable path=%s\\n", path.c_str());
+    return;
+  }
 
   // 系统目录集中放在一个入口中，避免占据首页空间，同时仍可从设备上直接查找。
   if (path == "@systemfolders") {
