@@ -1,5 +1,7 @@
 name: Build WQY native EPF2 with ASCII
 
+# Rebuild trigger: regenerate the multi-size font artifact required by the firmware workflow.
+
 on:
   push:
     paths:
