@@ -32,7 +32,10 @@ def check_sources(root):
     rtc_attrs = ("RTC_DATA_ATTR", "RTC_SLOW_ATTR", "RTC_FAST_ATTR")
     for p in fs:
         source_text = p.read_text(encoding="utf-8")
-        if any(attr in source_text for attr in rtc_attrs):
+        # Ignore comments so documentation mentioning RTC attributes is not
+        # mistaken for an actual retained-variable declaration.
+        source_code = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", source_text, flags=re.S)
+        if any(re.search(r"\\b" + re.escape(attr) + r"\\b", source_code) for attr in rtc_attrs):
             die(f"{p.name}: RTC-retained variables prevent RTC FAST memory power-down")
     names={p.name for p in fs}
     for p in fs:
