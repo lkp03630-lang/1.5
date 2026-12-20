@@ -1291,6 +1291,39 @@ void enterDeepSleep() {
   if (sdCardAvailable) {
     SD.end();
   }
+
+  // Build 396: identify the lamp that previously flashed during deep sleep.
+  // This one-shot pin test runs only after key polling and SPI peripherals stop.
+  // Each candidate is driven LOW then HIGH briefly, then returned to LOW.
+  Serial.println("[LED DIAG] begin: GPIO12, GPIO13, then addressable GPIO8");
+  pinMode(KEY_UP, OUTPUT);
+  digitalWrite(KEY_UP, LOW);
+  delay(700);
+  digitalWrite(KEY_UP, HIGH);
+  Serial.println("[LED DIAG] GPIO12=HIGH (D4 candidate)");
+  delay(900);
+  digitalWrite(KEY_UP, LOW);
+  Serial.println("[LED DIAG] GPIO12=LOW");
+  delay(500);
+
+  pinMode(EPD_MISO, OUTPUT);
+  digitalWrite(EPD_MISO, LOW);
+  delay(700);
+  digitalWrite(EPD_MISO, HIGH);
+  Serial.println("[LED DIAG] GPIO13=HIGH (D5 candidate)");
+  delay(900);
+  digitalWrite(EPD_MISO, LOW);
+  Serial.println("[LED DIAG] GPIO13=LOW");
+  delay(500);
+
+  rgbLedWrite(8, 24, 0, 0);
+  Serial.println("[LED DIAG] GPIO8 RGB=RED");
+  delay(900);
+  rgbLedWrite(8, 0, 0, 0);
+  Serial.println("[LED DIAG] GPIO8 RGB=OFF");
+  delay(500);
+  Serial.println("[LED DIAG] complete; all candidate indicators commanded OFF");
+
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
   // Board documentation identifies D5 as an active-HIGH LED on GPIO13.
