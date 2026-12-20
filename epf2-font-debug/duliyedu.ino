@@ -1293,9 +1293,10 @@ void enterDeepSleep() {
   }
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
-  // GPIO13 is confirmed by the hardware test to be an active-HIGH indicator
-  // on this board. Keep it LOW during sleep instead of leaving the lamp on.
-  // It is shared with the SPI MISO assignment during normal operation.
+  // Board documentation identifies D5 as an active-HIGH LED on GPIO13.
+  // Keep GPIO13 LOW during sleep. In this board's DIO flash configuration,
+  // GPIO12/13 are available as GPIO; GPIO13 is also assigned as EPD_MISO
+  // by the firmware pin map, so this sleep-only override happens after SPI use ends.
   pinMode(EPD_MISO, OUTPUT);
   digitalWrite(EPD_MISO, LOW);
   pinMode(EPD_CS, OUTPUT);
