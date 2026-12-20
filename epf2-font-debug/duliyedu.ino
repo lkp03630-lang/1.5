@@ -1,3 +1,4 @@
+// Build 400 GPIO13 sleep-pad reset validation is paired with prebuild_check.py.
 #include <Arduino.h>
 #include <SPI.h>
 #include <SD.h>
