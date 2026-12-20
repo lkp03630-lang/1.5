@@ -1306,13 +1306,13 @@ void enterDeepSleep() {
   const esp_err_t gpio13Reset = gpio_reset_pin(GPIO_NUM_13);
   const esp_err_t gpio13Pull = gpio_set_pull_mode(GPIO_NUM_13, GPIO_FLOATING);
   const esp_err_t gpio13Direction = gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT);
-  const esp_err_t gpio13Write = gpio_set_level(GPIO_NUM_13, 0);
+  const esp_err_t gpio13Write = gpio_set_level(GPIO_NUM_13, 1);
   delay(20);
   const int gpio13LevelBeforeHold = gpio_get_level(GPIO_NUM_13);
-  Serial.printf("[SLEEP GPIO13 RESET] reset=%d pull=%d direction=%d set_level=%d pad_level=%d\\n",
+  Serial.printf("[SLEEP GPIO13 RESET] reset=%d pull=%d direction=%d set_level=%d pad_level=%d (expected idle HIGH)\\n",
                 (int)gpio13Reset, (int)gpio13Pull, (int)gpio13Direction,
                 (int)gpio13Write, gpio13LevelBeforeHold);
-  const esp_err_t holdGpio13Off = gpio13LevelBeforeHold == 0
+  const esp_err_t holdGpio13Off = gpio13LevelBeforeHold == 1
       ? gpio_hold_en(GPIO_NUM_13) : ESP_FAIL;
   const int gpio13LevelAfterHold = gpio_get_level(GPIO_NUM_13);
   Serial.printf("[SLEEP GPIO13 HOLD] result=%d pad_level_after=%d\\n",
@@ -1334,7 +1334,7 @@ void enterDeepSleep() {
   const esp_err_t holdEpdDc = gpio_hold_en(GPIO_NUM_3);
   const esp_err_t holdEpdSck = gpio_hold_en(GPIO_NUM_4);
   const esp_err_t holdEpdMosi = gpio_hold_en(GPIO_NUM_6);
-  Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d GPIO13_LED_OFF=%d\\n",
+  Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d GPIO13_IDLE_HIGH=%d\\n",
                 KEY_MODE, KEY_DOWN, (int)holdSdCs, (int)holdEpdCs,
                 (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi, (int)holdGpio13Off);
 
