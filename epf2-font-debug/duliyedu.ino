@@ -1294,6 +1294,10 @@ void enterDeepSleep() {
     pinMode(EPD_MISO, OUTPUT);
     digitalWrite(EPD_MISO, HIGH);
   }
+  pinMode(SD_CS, OUTPUT);
+  digitalWrite(SD_CS, HIGH);
+  pinMode(EPD_MISO, OUTPUT);
+  digitalWrite(EPD_MISO, HIGH);
   pinMode(EPD_CS, OUTPUT);
   digitalWrite(EPD_CS, HIGH);
   pinMode(EPD_DC, OUTPUT);
@@ -4450,6 +4454,12 @@ void setup() {
   gpio_hold_dis(GPIO_NUM_8);
   gpio_hold_dis(GPIO_NUM_9);
   gpio_hold_dis(GPIO_NUM_12);
+  gpio_hold_dis(GPIO_NUM_18);
+  gpio_hold_dis(GPIO_NUM_7);
+  gpio_hold_dis(GPIO_NUM_3);
+  gpio_hold_dis(GPIO_NUM_4);
+  gpio_hold_dis(GPIO_NUM_6);
+  gpio_hold_dis(GPIO_NUM_13);
   Serial.begin(115200);
   const String firmwareVersion = String("duliyedu Build") + FIRMWARE_BUILD;
   Serial.printf("[FIRMWARE] %s\n", firmwareVersion.c_str());
