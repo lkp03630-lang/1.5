@@ -235,15 +235,20 @@ def check_reader_runtime_contracts(root):
     ]
     if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
         die("deep sleep must stop the RGB pulse task and force the active-high GPIO13 lamp LOW")
-    # Build 398 removes all GPIO13 HIGH diagnostic pulses and records the
-    # sampled pad level before/after HOLD and immediately before deep sleep.
-    if ("digitalWrite(EPD_MISO, HIGH)" in deep_sleep_fn
-            or "digitalWrite(EPD_MISO, LOW)" not in deep_sleep_fn
-            or "[SLEEP GPIO13] before HOLD:" not in deep_sleep_fn
-            or "[SLEEP GPIO13] HOLD result=" not in deep_sleep_fn
-            or "[SLEEP GPIO13] final pre-sleep pad_level=" not in deep_sleep_fn
-            or "GPIO13_LED_OFF=%d" not in deep_sleep_fn):
-        die("GPIO13 must remain LOW without diagnostic HIGH pulses and log pad level around HOLD")
+    # Build 400 resets the GPIO matrix/pad after SPI shutdown, configures GPIO13
+    # as floating output LOW, and only enables HOLD when the sampled pad is LOW.
+    for token in ["SPI.end();", "gpio_reset_pin(GPIO_NUM_13)",
+                  "gpio_set_pull_mode(GPIO_NUM_13, GPIO_FLOATING)",
+                  "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)",
+                  "gpio_set_level(GPIO_NUM_13, 0)",
+                  "[SLEEP GPIO13 RESET]", "[SLEEP GPIO13 HOLD]",
+                  "gpio13LevelBeforeHold == 0 ?",
+                  "[SLEEP GPIO13] final pre-sleep pad_level="]:
+        if token not in deep_sleep_fn: die(f"GPIO13 reset/verified-hold contract missing: {token}")
+    if "gpio_hold_en(GPIO_NUM_13)" not in deep_sleep_fn:
+        die("GPIO13 HOLD must remain available after LOW-level verification")
+    if "GPIO13_LED_OFF=%d" not in deep_sleep_fn:
+        die("sleep GPIO isolation status log missing")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
     for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
