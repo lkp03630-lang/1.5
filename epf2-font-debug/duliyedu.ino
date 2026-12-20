@@ -1302,21 +1302,13 @@ void enterDeepSleep() {
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
 
-  // Rebuild GPIO13's pad configuration through ESP-IDF after SPI matrix use.
-  const esp_err_t gpio13Reset = gpio_reset_pin(GPIO_NUM_13);
+  // GPIO13 is the shared SPI MISO line. SD and SPI are fully shut down above;
+  // leave the pad high-impedance during deep sleep instead of driving/holding HIGH.
+  const esp_err_t gpio13HoldRelease = gpio_hold_dis(GPIO_NUM_13);
   const esp_err_t gpio13Pull = gpio_set_pull_mode(GPIO_NUM_13, GPIO_FLOATING);
-  const esp_err_t gpio13Direction = gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT);
-  const esp_err_t gpio13Write = gpio_set_level(GPIO_NUM_13, 1);
-  delay(20);
-  const int gpio13LevelBeforeHold = gpio_get_level(GPIO_NUM_13);
-  Serial.printf("[SLEEP GPIO13 RESET] reset=%d pull=%d direction=%d set_level=%d pad_level=%d (expected idle HIGH)\\n",
-                (int)gpio13Reset, (int)gpio13Pull, (int)gpio13Direction,
-                (int)gpio13Write, gpio13LevelBeforeHold);
-  const esp_err_t holdGpio13Off = gpio13LevelBeforeHold == 1
-      ? gpio_hold_en(GPIO_NUM_13) : ESP_FAIL;
-  const int gpio13LevelAfterHold = gpio_get_level(GPIO_NUM_13);
-  Serial.printf("[SLEEP GPIO13 HOLD] result=%d pad_level_after=%d\\n",
-                (int)holdGpio13Off, gpio13LevelAfterHold);
+  pinMode(13, INPUT);
+  Serial.printf("[SLEEP GPIO13 INPUT] hold_release=%d pull=%d mode=INPUT\\n",
+                (int)gpio13HoldRelease, (int)gpio13Pull);
   pinMode(EPD_CS, OUTPUT);
   digitalWrite(EPD_CS, HIGH);
   pinMode(EPD_DC, OUTPUT);
@@ -1334,9 +1326,9 @@ void enterDeepSleep() {
   const esp_err_t holdEpdDc = gpio_hold_en(GPIO_NUM_3);
   const esp_err_t holdEpdSck = gpio_hold_en(GPIO_NUM_4);
   const esp_err_t holdEpdMosi = gpio_hold_en(GPIO_NUM_6);
-  Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d GPIO13_IDLE_HIGH=%d\\n",
+  Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d GPIO13_INPUT=1\\n",
                 KEY_MODE, KEY_DOWN, (int)holdSdCs, (int)holdEpdCs,
-                (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi, (int)holdGpio13Off);
+                (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi);
 
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
@@ -1360,8 +1352,6 @@ void enterDeepSleep() {
   // RTC domains that are not exposed by this ESP32-C3 target.
   Serial.println("[SLEEP POWER DOMAIN] ESP32-C3 default AUTO; GPIO wake sources retained");
 
-  Serial.printf("[SLEEP GPIO13] final pre-sleep pad_level=%d; hold=%d\\n",
-                gpio_get_level(GPIO_NUM_13), (int)holdGpio13Off);
   Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO12=%d deep_hold=1; GPIO9=INPUT_PULLUP\\n",
                 (int)hold8, (int)hold12);
 
