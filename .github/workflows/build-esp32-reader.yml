@@ -46,27 +46,38 @@ jobs:
           arduino-cli lib install "U8g2"
           arduino-cli lib install "U8g2_for_Adafruit_GFX"
 
-      - name: Download verified WQY multi-size EPF2 font
+      - name: Build verified WQY multi-size EPF2 font from repository sources
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ARTIFACT_ID=$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts?per_page=100" \
-            | jq -r '[.artifacts[] | select(.name == "WQY-GB2312-MultiSize-EPF2" and .expired == false)] | sort_by(.created_at) | last | .id')
-          test -n "$ARTIFACT_ID" && test "$ARTIFACT_ID" != "null"
+          # The verified 16px glyph reference is a retained source artifact.
+          # Rebuild EPF2M here so firmware compilation does not depend on a
+          # separate workflow having uploaded a short-lived intermediate font.
           curl --fail --location \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$ARTIFACT_ID/zip" \
-            --output /tmp/wqy-font.zip
-          mkdir -p /tmp/wqy-font
-          unzip -o /tmp/wqy-font.zip -d /tmp/wqy-font
-          test -s /tmp/wqy-font/WQY_GB2312_MultiSize.epf
-          EXPECTED=$(jq -r '.sha256' /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json)
-          ACTUAL=$(sha256sum /tmp/wqy-font/WQY_GB2312_MultiSize.epf | cut -d ' ' -f 1)
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/16892691659/zip" \
+            --output /tmp/wqy-reference.zip
+          mkdir -p /tmp/wqy-reference
+          python3 -m zipfile -e /tmp/wqy-reference.zip /tmp/wqy-reference
+          test -s /tmp/wqy-reference/u8g2_wqy_gb2312_16px_verified.json
+          python3 epf2-font-debug/tools/inspect_wqy_archive.py
+          test -s wqy_bdf_sources/wenquanyi_9pt.bdf
+          test -s wqy_bdf_sources/wenquanyi_10pt.bdf
+          test -s wqy_bdf_sources/wenquanyi_11pt.bdf
+          test -s wqy_bdf_sources/wenquanyi_12pt.bdf
+          test -s wqy_bdf_sources/wenquanyi_13px.bdf
+          python3 epf2-font-debug/tools/build_wqy_multi_epf2.py \
+            --bdf-dir wqy_bdf_sources \
+            --json16 /tmp/wqy-reference/u8g2_wqy_gb2312_16px_verified.json \
+            --output /tmp/WQY_GB2312_MultiSize.epf
+          test -s /tmp/WQY_GB2312_MultiSize.epf
+          EXPECTED=$(jq -r '.sha256' /tmp/WQY_GB2312_MultiSize.epf.json)
+          ACTUAL=$(sha256sum /tmp/WQY_GB2312_MultiSize.epf | cut -d ' ' -f 1)
           test "$EXPECTED" = "$ACTUAL"
+          mkdir -p /tmp/wqy-font
+          cp /tmp/WQY_GB2312_MultiSize.epf /tmp/wqy-font/
+          cp /tmp/WQY_GB2312_MultiSize.epf.json /tmp/wqy-font/
 
       - name: Prepare Arduino sketch directory
         run: |
