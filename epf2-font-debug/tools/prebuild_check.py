@@ -218,7 +218,7 @@ def check_reader_runtime_contracts(root):
         "vTaskSuspend(workLedPulseTaskHandle)",
         "rgbLedWrite(8, 0, 0, 0)",
         "pinMode(9, OUTPUT)",
-        "digitalWrite(9, HIGH)",
+        "pinMode(9, INPUT_PULLUP)",
         "pinMode(SD_CS, OUTPUT)",
         "digitalWrite(SD_CS, HIGH)",
         "pinMode(EPD_MISO, OUTPUT)",
@@ -240,11 +240,11 @@ def check_reader_runtime_contracts(root):
         die("GPIO13 active-high lamp must be held LOW and identified as OFF during deep sleep")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
-    for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_9)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
+    for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
         if token not in deep_sleep_fn: die(f"indicator GPIO states must be held during deep sleep: {token}")
-    if "digitalWrite(9, HIGH)" not in deep_sleep_fn or "GPIO9=%d(HIGH)" not in deep_sleep_fn:
-        die("GPIO9 must remain HIGH and be explicitly held throughout deep sleep")
-    for token in ["gpio_deep_sleep_hold_dis();", "gpio_hold_dis(GPIO_NUM_8);", "gpio_hold_dis(GPIO_NUM_9);", "gpio_hold_dis(GPIO_NUM_12);"]:
+    if "pinMode(9, INPUT_PULLUP)" not in deep_sleep_fn or "GPIO9=INPUT_PULLUP" not in deep_sleep_fn:
+        die("GPIO9 BOOT strap must remain an input with pull-up and must not be driven as an LED output")
+    for token in ["gpio_deep_sleep_hold_dis();", "gpio_hold_dis(GPIO_NUM_8);",  "gpio_hold_dis(GPIO_NUM_12);"]:
         if token not in ino: die(f"GPIO holds must be released during startup: {token}")
     for token in ["gpio_hold_en(GPIO_NUM_18)", "gpio_hold_en(GPIO_NUM_7)", "gpio_hold_en(GPIO_NUM_3)",
                   "gpio_hold_en(GPIO_NUM_4)", "gpio_hold_en(GPIO_NUM_6)", "gpio_hold_en(GPIO_NUM_13)",
