@@ -221,7 +221,7 @@ def check_reader_runtime_contracts(root):
         "pinMode(SD_CS, OUTPUT)",
         "digitalWrite(SD_CS, HIGH)",
         "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)",
-        "gpio_set_level(GPIO_NUM_13, 0)",
+        "gpio_set_level(GPIO_NUM_13, 1)",
         "pinMode(EPD_CS, OUTPUT)",
         "digitalWrite(EPD_CS, HIGH)",
         "pinMode(EPD_DC, OUTPUT)",
@@ -234,20 +234,20 @@ def check_reader_runtime_contracts(root):
         "digitalWrite(EPD_MOSI, HIGH)",
     ]
     if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
-        die("deep sleep must stop the RGB pulse task and force the active-high GPIO13 lamp LOW")
+        die("deep sleep must stop the RGB pulse task and restore GPIO13 to its pre-change idle HIGH state")
     # Build 400 resets the GPIO matrix/pad after SPI shutdown, configures GPIO13
-    # as floating output LOW, and only enables HOLD when the sampled pad is LOW.
+    # as floating output HIGH, and only enables HOLD when the sampled pad is HIGH.
     for token in ["SPI.end();", "gpio_reset_pin(GPIO_NUM_13)",
                   "gpio_set_pull_mode(GPIO_NUM_13, GPIO_FLOATING)",
                   "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)",
                   "gpio_set_level(GPIO_NUM_13, 0)",
                   "[SLEEP GPIO13 RESET]", "[SLEEP GPIO13 HOLD]",
-                  "gpio13LevelBeforeHold == 0",
+                  "gpio13LevelBeforeHold == 1",
                   "[SLEEP GPIO13] final pre-sleep pad_level="]:
         if token not in deep_sleep_fn: die(f"GPIO13 reset/verified-hold contract missing: {token}")
     if "gpio_hold_en(GPIO_NUM_13)" not in deep_sleep_fn:
         die("GPIO13 HOLD must remain available after LOW-level verification")
-    if "GPIO13_LED_OFF=%d" not in deep_sleep_fn:
+    if "GPIO13_IDLE_HIGH=%d" not in deep_sleep_fn:
         die("sleep GPIO isolation status log missing")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
