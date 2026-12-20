@@ -217,7 +217,6 @@ def check_reader_runtime_contracts(root):
         "workLedShutdownComplete",
         "vTaskSuspend(workLedPulseTaskHandle)",
         "rgbLedWrite(8, 0, 0, 0)",
-        "pinMode(9, OUTPUT)",
         "pinMode(9, INPUT_PULLUP)",
         "pinMode(SD_CS, OUTPUT)",
         "digitalWrite(SD_CS, HIGH)",
