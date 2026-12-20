@@ -509,7 +509,6 @@ struct PendingKeyEdge {
 
 PendingKeyEdge pendingKeyEdges[3] = {};
 static const uint32_t DISPLAY_MODE_LONG_PRESS_MS = KEY_LONG_PRESS_MS;
-static const uint32_t WIFI_MANUAL_START_HOLD_MS = 3000;
 static bool orientationComboLatched = false;
 static const uint32_t ORIENTATION_COMBO_WINDOW_MS = 350;
 void stopAsyncScan();
