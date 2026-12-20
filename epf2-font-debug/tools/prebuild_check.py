@@ -259,8 +259,8 @@ def check_reader_runtime_contracts(root):
         die("sleep GPIO isolation status log missing")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
-    rtc_fast_off = re.search(r"esp_sleep_pd_config\\s*\\(\\s*ESP_PD_DOMAIN_RTC_FAST_MEM\\s*,\\s*ESP_PD_OPTION_OFF\\s*\\)", deep_sleep_fn)
-    rtc_periph_auto = re.search(r"esp_sleep_pd_config\\s*\\(\\s*ESP_PD_DOMAIN_RTC_PERIPH\\s*,\\s*ESP_PD_OPTION_AUTO\\s*\\)", deep_sleep_fn)
+    rtc_fast_off = re.search(r"esp_sleep_pd_config\s*\(\s*ESP_PD_DOMAIN_RTC_FAST_MEM\s*,\s*ESP_PD_OPTION_OFF\s*\)", deep_sleep_fn)
+    rtc_periph_auto = re.search(r"esp_sleep_pd_config\s*\(\s*ESP_PD_DOMAIN_RTC_PERIPH\s*,\s*ESP_PD_OPTION_AUTO\s*\)", deep_sleep_fn)
     if not rtc_fast_off:
         die("deep-sleep power-domain shutdown contract missing: RTC_FAST_MEM must be OFF")
     if not rtc_periph_auto:
