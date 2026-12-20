@@ -1311,6 +1311,8 @@ void enterDeepSleep() {
   digitalWrite(8, LOW);
   pinMode(KEY_UP, OUTPUT);
   digitalWrite(KEY_UP, LOW);
+  // GPIO9 is already driven HIGH (the board's known indicator-OFF state).
+  // Latch that state for deep sleep; setup() releases the hold immediately on wake.
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
   const esp_err_t hold9 = gpio_hold_en(GPIO_NUM_9);
   const esp_err_t hold12 = gpio_hold_en(GPIO_NUM_12);
