@@ -4735,3 +4735,5 @@ void loop() {
   if (asyncScanRunning) yield();
   else delay(10);
 }
+
+// Build 411 follow-up: RTC power-domain precheck regex uses real whitespace escapes.
