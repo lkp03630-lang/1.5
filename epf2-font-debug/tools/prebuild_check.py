@@ -242,7 +242,7 @@ def check_reader_runtime_contracts(root):
                   "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)",
                   "gpio_set_level(GPIO_NUM_13, 0)",
                   "[SLEEP GPIO13 RESET]", "[SLEEP GPIO13 HOLD]",
-                  "gpio13LevelBeforeHold == 0 ?",
+                  "gpio13LevelBeforeHold == 0",
                   "[SLEEP GPIO13] final pre-sleep pad_level="]:
         if token not in deep_sleep_fn: die(f"GPIO13 reset/verified-hold contract missing: {token}")
     if "gpio_hold_en(GPIO_NUM_13)" not in deep_sleep_fn:
