@@ -174,6 +174,11 @@ def check_reader_runtime_contracts(root):
 
     if "wifiSsid.length() && wifiPassword.length()" not in ino:
         die("Wi-Fi reconnect must require both SSID and password")
+    for token in ["WIFI_MANUAL_START_HOLD_MS 3000", "static const uint32_t WIFI_MANUAL_START_HOLD_MS = 3000;",
+                  "isMainHomeScreen() && heldMs >= WIFI_MANUAL_START_HOLD_MS",
+                  "wifiUltraHoldContext && modeHoldMs >= WIFI_MANUAL_START_HOLD_MS",
+                  "[WIFI] MODE ultra-hold detected; starting manual connection"]:
+        if token not in ino: die(f"MODE ultra-hold Wi-Fi shortcut contract missing: {token}")
     for token in ['p.putString("ssid", wifiSsid)', 'p.putString("pass", wifiPassword)',
                   'const bool verified = verifySsid == wifiSsid && verifyPass == wifiPassword',
                   'WiFi.persistent(false)', 'WiFi.reconnect()',
