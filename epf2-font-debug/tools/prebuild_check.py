@@ -237,7 +237,7 @@ def check_reader_runtime_contracts(root):
         "digitalWrite(EPD_MOSI, HIGH)",
     ]
     if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
-        die("deep sleep must stop the RGB pulse task and restore GPIO13 to its pre-change idle HIGH state")
+        die("deep sleep must stop the RGB pulse task and leave GPIO13 as a floating input")
     # After SD.end() and SPI.end(), GPIO13/MISO must be high-impedance:
     # release any previous hold, disable pulls, and configure pure INPUT.
     for token in ["SD.end();", "SPI.end();", "gpio_hold_dis(GPIO_NUM_13)",
@@ -246,6 +246,10 @@ def check_reader_runtime_contracts(root):
         if token not in deep_sleep_fn: die(f"GPIO13 sleep-input contract missing: {token}")
     if "gpio_hold_en(GPIO_NUM_13)" in deep_sleep_fn:
         die("GPIO13 must not be held during deep sleep")
+    if not (deep_sleep_fn.index("SD.end();") < deep_sleep_fn.index("SPI.end();") < deep_sleep_fn.index("gpio_hold_dis(GPIO_NUM_13)") < deep_sleep_fn.index("pinMode(13, INPUT)")):
+        die("SD, SPI, GPIO13 hold release, and INPUT mode must occur in safe order")
+    if "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)" in deep_sleep_fn or "gpio_set_level(GPIO_NUM_13, 1)" in deep_sleep_fn:
+        die("GPIO13 must not be driven HIGH during deep sleep")
     if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
         die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
     if "[SLEEP POWER DOMAIN] ESP32-C3 default AUTO" not in deep_sleep_fn:
