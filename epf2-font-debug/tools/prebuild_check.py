@@ -203,6 +203,9 @@ def check_reader_runtime_contracts(root):
                   "isMainHomeScreen()", "enterDeepSleep()"]:
         if token not in ino: die(f"Wi-Fi icon/menu/bookmark/two-stage sleep contract missing: {token}")
     deep_sleep_fn = ino[ino.index("void enterDeepSleep() {"):ino.index("// ==================== 统一章节索引", ino.index("void enterDeepSleep() {"))]
+    light_sleep_fn = ino[ino.index("void enterSleep() {"):ino.index("static void displayDeepSleepNotice()", ino.index("void enterSleep() {"))]
+    if "pinMode(9, INPUT_PULLUP)" not in light_sleep_fn or "pinMode(9, OUTPUT)" in light_sleep_fn:
+        die("GPIO9 BOOT strap must remain INPUT_PULLUP during light sleep; do not drive it HIGH")
     if "static void displayDeepSleepNotice()" not in ino or "displayDeepSleepNotice();" not in deep_sleep_fn:
         die("deep sleep must show the current date/time and wake instructions before power-off")
     if deep_sleep_fn.index("workLedShutdownRequested = true") > deep_sleep_fn.index("displayDeepSleepNotice();"):
