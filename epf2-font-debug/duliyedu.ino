@@ -1289,15 +1289,14 @@ void enterDeepSleep() {
   // if SPI chip-select and bus pins are left floating after powerOff()/SD.end().
   if (sdCardAvailable) {
     SD.end();
-    pinMode(SD_CS, OUTPUT);
-    digitalWrite(SD_CS, HIGH);
-    pinMode(EPD_MISO, OUTPUT);
-    digitalWrite(EPD_MISO, HIGH);
   }
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
+  // GPIO13 is confirmed by the hardware test to be an active-HIGH indicator
+  // on this board. Keep it LOW during sleep instead of leaving the lamp on.
+  // It is shared with the SPI MISO assignment during normal operation.
   pinMode(EPD_MISO, OUTPUT);
-  digitalWrite(EPD_MISO, HIGH);
+  digitalWrite(EPD_MISO, LOW);
   pinMode(EPD_CS, OUTPUT);
   digitalWrite(EPD_CS, HIGH);
   pinMode(EPD_DC, OUTPUT);
@@ -1315,8 +1314,8 @@ void enterDeepSleep() {
   const esp_err_t holdEpdDc = gpio_hold_en(GPIO_NUM_3);
   const esp_err_t holdEpdSck = gpio_hold_en(GPIO_NUM_4);
   const esp_err_t holdEpdMosi = gpio_hold_en(GPIO_NUM_6);
-  const esp_err_t holdEpdMiso = gpio_hold_en(GPIO_NUM_13);
-  Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d MISO=%d\\n",
+  const esp_err_t holdGpio13Off = gpio_hold_en(GPIO_NUM_13);
+  Serial.printf("[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d; held idle: SD_CS=%d EPD_CS=%d DC=%d SCK=%d MOSI=%d GPIO13_LED_OFF=%d\\n",
                 KEY_MODE, KEY_DOWN, (int)holdSdCs, (int)holdEpdCs,
                 (int)holdEpdDc, (int)holdEpdSck, (int)holdEpdMosi, (int)holdEpdMiso);
 
