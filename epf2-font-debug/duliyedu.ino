@@ -1312,10 +1312,11 @@ void enterDeepSleep() {
   pinMode(KEY_UP, OUTPUT);
   digitalWrite(KEY_UP, LOW);
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
+  const esp_err_t hold9 = gpio_hold_en(GPIO_NUM_9);
   const esp_err_t hold12 = gpio_hold_en(GPIO_NUM_12);
   gpio_deep_sleep_hold_en();
-  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO12=%d deep_hold=1\\n",
-                (int)hold8, (int)hold12);
+  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO9=%d(HIGH) GPIO12=%d deep_hold=1\\n",
+                (int)hold8, (int)hold9, (int)hold12);
 
   // Stop all diagnostic TX before deep sleep. The heartbeat task was the
   // remaining once-per-second serial producer visible during the sleep notice;
@@ -4406,6 +4407,7 @@ void setup() {
   // restoring normal key and RGB operation after wake/reset.
   gpio_deep_sleep_hold_dis();
   gpio_hold_dis(GPIO_NUM_8);
+  gpio_hold_dis(GPIO_NUM_9);
   gpio_hold_dis(GPIO_NUM_12);
   Serial.begin(115200);
   const String firmwareVersion = String("duliyedu Build") + FIRMWARE_BUILD;
