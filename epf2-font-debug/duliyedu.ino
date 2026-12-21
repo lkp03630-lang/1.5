@@ -822,7 +822,10 @@ static int utf8BytesAt(const String &line, int offset) {
 }
 static bool nextWrappedRange(const String &line, int start, int maxWidth,
                              bool legacyCharMode, int maxChars, int &end, int &next) {
-  u8g2Fonts.setFont(FONT_READER);
+  // Set the reader font once per physical line. Calling measureMainText()
+  // for every UTF-8 glyph repeatedly reset the fallback font and EPF2 size.
+  setFallbackUiFont(readerFontSize);
+  const bool useEpf2Measure = wqyEpf2.ready() && wqyEpf2.setSize(readerFontSize);
   const int len = line.length();
   if (start >= len) { end = next = len; return false; }
   int offset = start, count = 0, width = 0;
@@ -837,7 +840,9 @@ static bool nextWrappedRange(const String &line, int start, int maxWidth,
     // buffer keeps the hot path deterministic and reduces heap fragmentation.
     char piece[5] = {0, 0, 0, 0, 0};
     for (int i = 0; i < bytes && i < 4; ++i) piece[i] = line[offset + i];
-    const int pieceWidth = measureMainText(piece, readerFontSize);
+    const int pieceWidth = useEpf2Measure
+      ? wqyEpf2.measureUtf8(u8g2Fonts, piece)
+      : u8g2Fonts.getUTF8Width(piece);
     if (count > 0 && width + pieceWidth > maxWidth) {
       if (lastSpaceStart >= start) { end = lastSpaceStart; next = lastSpaceEnd; }
       else { end = offset; next = offset; }
@@ -1925,12 +1930,12 @@ void scanBookBatch() {
   }
   if (oldIntroLine != g_introEndLine && currentMode == READER && !showingChapters) needRefresh = true;
 
+  scanWorkWindowUs += (uint32_t)(micros() - scanBatchStartedUs);
   asyncScanCheckpointBatches++;
   if (asyncScanCheckpointBatches >= 8 || scanFinished) {
     writeScanHeader(asyncScanCacheFile, scanFinished);
     asyncScanCacheFile.seek(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
     asyncScanCheckpointBatches = 0;
-    scanWorkWindowUs += (uint32_t)(micros() - scanBatchStartedUs);
     Serial.printf("[SCAN PROGRESS] bytes=%ld/%ld pages=%d chapters=%d complete=%d work_ms=%lu\n",
                   (long)asyncScanFilePos, asyncScanFileSize,
                   max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage()),
