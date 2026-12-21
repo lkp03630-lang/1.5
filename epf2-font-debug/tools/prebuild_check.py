@@ -1,3 +1,4 @@
+# Build follow-up: GPIO2 EPD reset is INPUT_PULLUP after panel power-off.
 #!/usr/bin/env python3
 """Fail-fast source/API and EPF2M integrity gate before Arduino compilation."""
 import argparse, hashlib, json, pathlib, re, struct, sys
