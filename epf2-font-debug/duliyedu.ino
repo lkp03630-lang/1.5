@@ -1163,23 +1163,32 @@ void enterSleep() {
   digitalWrite(SD_CS, HIGH);
   const esp_err_t sleepResult = esp_light_sleep_start();
   const esp_sleep_wakeup_cause_t wakeCause = esp_sleep_get_wakeup_cause();
-  Serial.printf("[SLEEP] woke result=%d cause=%d levels M=%d UP=%d DOWN=%d\\n",
+  Serial.printf("[SLEEP WAKE 1/5] returned result=%d cause=%d levels M=%d UP=%d DOWN=%d GPIO12=%d millis=%lu\\n",
                 (int)sleepResult, (int)wakeCause,
-                digitalRead(KEY_MODE), digitalRead(KEY_UP), digitalRead(KEY_DOWN));
+                digitalRead(KEY_MODE), digitalRead(KEY_UP), digitalRead(KEY_DOWN),
+                digitalRead(12), (unsigned long)millis());
   if (sleepResult != ESP_OK)
     Serial.printf("[SLEEP] light sleep failed: %d\\n", (int)sleepResult);
 
   setCpuFrequencyMhz(160);
+  Serial.printf("[SLEEP WAKE 2/5] CPU restored freq=160 GPIO12=%d millis=%lu\\n",
+                digitalRead(12), (unsigned long)millis());
   SPI.begin(EPD_SCK, EPD_MISO, EPD_MOSI, EPD_CS);
+  Serial.printf("[SLEEP WAKE 3/5] SPI.begin returned; GPIO12=%d\\n", digitalRead(12));
   display.init(115200, true, 10, false);
   display.setRotation(displayRotation);
+  Serial.printf("[SLEEP WAKE 4/5] display.init returned size=%dx%d rotation=%d GPIO12=%d\\n",
+                display.width(), display.height(), displayRotation, digitalRead(12));
   initSDCard();
+  Serial.printf("[SLEEP WAKE 5/5] SD recovery available=%d mountFailed=%d GPIO12=%d\\n",
+                sdCardAvailable ? 1 : 0, sdCardMountFailed ? 1 : 0, digitalRead(12));
   if (wifiSsid.length() && wifiPassword.length()) WiFi.reconnect();
   isSleeping = false;
   isLowPower = false;
   lastActivityTime = millis();
   REQUEST_FULL_REFRESH();
-  Serial.println("[SLEEP] light-sleep wake recovery complete; main home remains active");
+  Serial.printf("[SLEEP] light-sleep wake recovery complete; home timer reset=%lu; SD=%d\\n",
+                (unsigned long)lastActivityTime, sdCardAvailable ? 1 : 0);
 }
 
 static void displayDeepSleepNotice() {
