@@ -4528,11 +4528,11 @@ void setup() {
   Serial.println();
   Serial.println("[BOOT] ESP32-C3 key diagnostic firmware");
   Serial.println("[BOOT] Serial=115200; key pins MODE=1 UP=12 DOWN=0; INPUT_PULLUP");
-  Serial.printf("[BOOT-DIAG] reset_reason=%d wake_cause=%d\\n",
+  Serial.printf("[BOOT-DIAG] reset_reason=%d wake_cause=%d\n",
                 (int)bootResetReason, (int)bootWakeCause);
-  Serial.printf("[BOOT-DIAG] GPIO before_hold_release: 8=%d 9=%d 12=%d\\n",
+  Serial.printf("[BOOT-DIAG] GPIO before_hold_release: 8=%d 9=%d 12=%d\n",
                 bootGpio8BeforeRelease, bootGpio9BeforeRelease, bootGpio12BeforeRelease);
-  Serial.printf("[BOOT-DIAG] GPIO after_hold_release: 8=%d 9=%d 12=%d\\n",
+  Serial.printf("[BOOT-DIAG] GPIO after_hold_release: 8=%d 9=%d 12=%d\n",
                 bootGpio8AfterRelease, bootGpio9AfterRelease, bootGpio12AfterRelease);
   Serial.println("[BOOT] startup target=main home");
   Serial.println("[POWER] 5 min away from home -> return home + light sleep; home idle 5 min -> deep sleep");
@@ -4558,7 +4558,7 @@ void setup() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
   pinMode(KEY_DOWN, INPUT_PULLUP);
-  Serial.printf("[BOOT-DIAG] GPIO12 after INPUT_PULLUP: level=%d elapsed_ms=%lu\\n",
+  Serial.printf("[BOOT-DIAG] GPIO12 after INPUT_PULLUP: level=%d elapsed_ms=%lu\n",
                 gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
   // GPIO1/12均由独立FreeRTOS任务轮询，避免机械抖动触发CHANGE中断风暴。
   // 任务启动时以当前电平建立基线，不合成虚假按键事件。
@@ -4567,9 +4567,9 @@ void setup() {
   Serial.printf("[KEY-MODE] polling task %s\n", modePollTaskCreated == pdPASS ? "started" : "FAILED");
   const BaseType_t upPollTaskCreated = xTaskCreate(
       upKeyPollTaskEntry, "upKeyPoll", 2048, nullptr, 2, &upKeyPollTaskHandle);
-  Serial.printf("[KEY-UP] polling task %s\\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
+  Serial.printf("[KEY-UP] polling task %s\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
   delay(5);
-  Serial.printf("[BOOT-DIAG] GPIO12 after key task start: level=%d elapsed_ms=%lu\\n",
+  Serial.printf("[BOOT-DIAG] GPIO12 after key task start: level=%d elapsed_ms=%lu\n",
                 gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
   attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
   usbDiagSetupStage = 1;
