@@ -1140,11 +1140,11 @@ void enterSleep() {
   // SD.end() invalidates open File handles. Persist the partial chapter index
   // and close both scanner handles before unmounting the card for light sleep.
   if (asyncScanRunning) {
-    Serial.printf("[SCAN SLEEP] checkpoint begin bytes=%ld/%ld chapters=%d batches=%u\\n",
+    Serial.printf("[SCAN SLEEP] checkpoint begin bytes=%ld/%ld chapters=%d batches=%u\n",
                   (long)asyncScanFilePos, (long)asyncScanFileSize,
                   asyncScanChapterCount, (unsigned)asyncScanCheckpointBatches);
     stopAsyncScan();
-    Serial.printf("[SCAN SLEEP] checkpoint closed; resume position=%ld chapters=%d complete=%d\\n",
+    Serial.printf("[SCAN SLEEP] checkpoint closed; resume position=%ld chapters=%d complete=%d\n",
                   (long)asyncScanFilePos, asyncScanChapterCount,
                   asyncScanComplete ? 1 : 0);
   }
@@ -1253,15 +1253,15 @@ static void displayDeepSleepNotice() {
       drawMainText(prompt, max(2, (w - measureMainText(prompt, 12)) / 2), 105, 12);
       drawMainText("按键唤醒后返回首页", (w - measureMainText("按键唤醒后返回首页", 10)) / 2, 122, 10);
     }
-    Serial.printf("[SLEEP NOTICE] nextPage enter pass=%u\\n", (unsigned)noticePass);
+    Serial.printf("[SLEEP NOTICE] nextPage enter pass=%u\n", (unsigned)noticePass);
     const bool morePages = display.nextPage();
-    Serial.printf("[SLEEP NOTICE] nextPage returned pass=%u more=%d\\n",
+    Serial.printf("[SLEEP NOTICE] nextPage returned pass=%u more=%d\n",
                   (unsigned)noticePass, morePages ? 1 : 0);
     if (!morePages) break;
   }
   Serial.println("[SLEEP NOTICE] endDisplayRefresh enter");
   endDisplayRefresh();
-  Serial.printf("[SLEEP] deep-sleep notice shown; passes=%u date=%s time=%s\\n",
+  Serial.printf("[SLEEP] deep-sleep notice shown; passes=%u date=%s time=%s\n",
                 (unsigned)noticePass, dateText, clockText);
 }
 
@@ -1742,7 +1742,7 @@ bool loadChapterCache(const String &filePath) {
   const bool cacheLengthValid = headerLen > 0 && f.size() >= required;
   if (!valid || !sourceReadable || savedSource != (unsigned long)actualSource ||
       !sizeMatches || !countValid || !positionValid || !cacheLengthValid) {
-    Serial.printf("[SCAN CACHE REJECT] header=%d layout=%d sourceReadable=%d sourceMatch=%d sizeMatch=%d countValid=%d posValid=%d lengthValid=%d cachedSize=%ld actualSize=%ld count=%ld pos=%ld cacheBytes=%ld required=%ld\\n",
+    Serial.printf("[SCAN CACHE REJECT] header=%d layout=%d sourceReadable=%d sourceMatch=%d sizeMatch=%d countValid=%d posValid=%d lengthValid=%d cachedSize=%ld actualSize=%ld count=%ld pos=%ld cacheBytes=%ld required=%ld\n",
                   headerParsed ? 1 : 0, layoutMatches ? 1 : 0,
                   sourceReadable ? 1 : 0,
                   (savedSource == (unsigned long)actualSource) ? 1 : 0,
