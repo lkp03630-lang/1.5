@@ -1313,13 +1313,10 @@ void enterDeepSleep() {
   digitalWrite(EPD_CS, HIGH);
   pinMode(EPD_DC, OUTPUT);
   digitalWrite(EPD_DC, HIGH);
-  // The panel has completed powerOff(); release the reset line from a strong
-  // HIGH drive while retaining a safe pull-up level for the ESP32-C3 sleep/wake cycle.
-  // Do not hold GPIO2: the display backend reinitializes it after deep-sleep reset.
-  pinMode(EPD_RST, INPUT_PULLUP);
-  const int gpio2SleepLevel = digitalRead(EPD_RST);
-  Serial.printf("[SLEEP GPIO2 INPUT_PULLUP] mode=INPUT_PULLUP level=%d hold=0\\n",
-                gpio2SleepLevel);
+  // Restore the Build 423 known-good deep-sleep state for EPD reset.
+  // Keep GPIO2 actively HIGH after panel powerOff(); do not change other sleep pins.
+  pinMode(EPD_RST, OUTPUT);
+  digitalWrite(EPD_RST, HIGH);
   pinMode(EPD_SCK, OUTPUT);
   digitalWrite(EPD_SCK, HIGH);
   pinMode(EPD_MOSI, OUTPUT);
