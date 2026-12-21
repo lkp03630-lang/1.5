@@ -101,17 +101,15 @@ jobs:
 
       - name: Prepare combined firmware and font package
         run: |
-          mkdir -p /tmp/firmware-package/fonts
+          mkdir -p /tmp/firmware-package
           cp /tmp/arduino-output/*.bin /tmp/firmware-package/
-          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf /tmp/firmware-package/fonts/
-          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json /tmp/firmware-package/fonts/
           cat > /tmp/firmware-package/使用说明.txt <<'PACKAGE_README'
-          ESP32-C3 电子纸阅读器完整固件包
+          ESP32-C3 电子纸阅读器固件包
 
-          本包同时包含可刷写的固件 BIN 和 WQY 多字号 EPF2 字体。
-          刷写 BIN 后，将 fonts 文件夹整体复制到 SD 卡根目录。
-          SD 卡目录：/fonts/WQY_GB2312_MultiSize.epf
-          字体 SHA256 校验信息见 fonts/WQY_GB2312_MultiSize.epf.json。
+          本次仅更新固件，WQY 多字号 EPF2 字体没有变化，因此不重复附带字体文件。
+          请保留 SD 卡现有字体文件：/fonts/WQY_GB2312_MultiSize.epf
+          刷写固件后继续使用 SD 卡中的原字体，无需重新复制 fonts 文件夹。
+          若后续字体内容或版本发生变化，会在发布说明中明确提示字体升级。
           PACKAGE_README
           cd /tmp
           zip -r /tmp/ESP32-C3-Reader-Full-Package-Build-${GITHUB_RUN_NUMBER}.zip firmware-package
@@ -122,9 +120,6 @@ jobs:
           cp epf2-font-debug/duliyedu.ino /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.h /tmp/arduino-source/duliyedu/
           cp epf2-font-debug/*.cpp /tmp/arduino-source/duliyedu/
-          mkdir -p /tmp/arduino-source/duliyedu/fonts
-          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf /tmp/arduino-source/duliyedu/fonts/
-          cp /tmp/wqy-font/WQY_GB2312_MultiSize.epf.json /tmp/arduino-source/duliyedu/fonts/
           printf '#define FIRMWARE_BUILD "%s"\n' "$GITHUB_RUN_NUMBER" > /tmp/arduino-source/duliyedu/BuildInfo.h
           printf '%s\n' \
             'ESP32-C3 电子纸阅读器 - Arduino IDE 源码包' \
@@ -145,9 +140,8 @@ jobs:
             'U8g2' \
             'U8g2_for_Adafruit_GFX' \
             '' \
-            '本包包含编译所需主程序、头文件、源文件及 SD 卡 WQY 多字号 EPF2 字体。' \
-            '将 fonts 文件夹复制到 SD 卡根目录即可使用。' \
-            '不含字体源 ZIP、历史 BIN 和构建缓存。' \
+            '本包包含主程序、头文件和源文件。字体未变化，不重复附带字体；继续使用 SD 卡已有字体文件。' \
+            '不含字体源 ZIP、字体副本、历史 BIN 和构建缓存。' \
             > /tmp/arduino-source/duliyedu/编译说明.txt
           cd /tmp/arduino-source
           zip -r /tmp/ESP32C3-Reader-ArduinoIDE-Source-Build-${GITHUB_RUN_NUMBER}.zip duliyedu
