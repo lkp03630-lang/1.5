@@ -16,6 +16,7 @@
 #include <U8g2_for_Adafruit_GFX.h>
 #include <driver/gpio.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -4495,6 +4496,13 @@ static void serviceWifiAndClock() {
 }
 
 void setup() {
+  // Passive snapshots only: do not drive pins or alter retained states.
+  const esp_reset_reason_t bootResetReason = esp_reset_reason();
+  const esp_sleep_wakeup_cause_t bootWakeCause = esp_sleep_get_wakeup_cause();
+  const int bootGpio8BeforeRelease = gpio_get_level(GPIO_NUM_8);
+  const int bootGpio9BeforeRelease = gpio_get_level(GPIO_NUM_9);
+  const int bootGpio12BeforeRelease = gpio_get_level(GPIO_NUM_12);
+
   // Release GPIO holds latched by the previous deep-sleep session before
   // restoring normal key and RGB operation after wake/reset.
   gpio_deep_sleep_hold_dis();
@@ -4507,6 +4515,9 @@ void setup() {
   gpio_hold_dis(GPIO_NUM_4);
   gpio_hold_dis(GPIO_NUM_6);
   gpio_hold_dis(GPIO_NUM_13);
+  const int bootGpio8AfterRelease = gpio_get_level(GPIO_NUM_8);
+  const int bootGpio9AfterRelease = gpio_get_level(GPIO_NUM_9);
+  const int bootGpio12AfterRelease = gpio_get_level(GPIO_NUM_12);
   Serial.begin(115200);
   const String firmwareVersion = String("duliyedu Build") + FIRMWARE_BUILD;
   Serial.printf("[FIRMWARE] %s\n", firmwareVersion.c_str());
@@ -4517,8 +4528,13 @@ void setup() {
   Serial.println();
   Serial.println("[BOOT] ESP32-C3 key diagnostic firmware");
   Serial.println("[BOOT] Serial=115200; key pins MODE=1 UP=12 DOWN=0; INPUT_PULLUP");
-  const esp_sleep_wakeup_cause_t bootWakeCause = esp_sleep_get_wakeup_cause();
-  Serial.printf("[BOOT] wake cause=%d; startup target=main home\n", (int)bootWakeCause);
+  Serial.printf("[BOOT-DIAG] reset_reason=%d wake_cause=%d\\n",
+                (int)bootResetReason, (int)bootWakeCause);
+  Serial.printf("[BOOT-DIAG] GPIO before_hold_release: 8=%d 9=%d 12=%d\\n",
+                bootGpio8BeforeRelease, bootGpio9BeforeRelease, bootGpio12BeforeRelease);
+  Serial.printf("[BOOT-DIAG] GPIO after_hold_release: 8=%d 9=%d 12=%d\\n",
+                bootGpio8AfterRelease, bootGpio9AfterRelease, bootGpio12AfterRelease);
+  Serial.println("[BOOT] startup target=main home");
   Serial.println("[POWER] 5 min away from home -> return home + light sleep; home idle 5 min -> deep sleep");
   const BaseType_t usbDiagTaskCreated = xTaskCreate(
       usbDiagHeartbeatTask, "usbDiagBeat", 3072, nullptr, 1, &usbDiagHeartbeatTaskHandle);
@@ -4542,6 +4558,8 @@ void setup() {
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_UP, INPUT_PULLUP);
   pinMode(KEY_DOWN, INPUT_PULLUP);
+  Serial.printf("[BOOT-DIAG] GPIO12 after INPUT_PULLUP: level=%d elapsed_ms=%lu\\n",
+                gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
   // GPIO1/12均由独立FreeRTOS任务轮询，避免机械抖动触发CHANGE中断风暴。
   // 任务启动时以当前电平建立基线，不合成虚假按键事件。
   const BaseType_t modePollTaskCreated = xTaskCreate(
@@ -4549,7 +4567,10 @@ void setup() {
   Serial.printf("[KEY-MODE] polling task %s\n", modePollTaskCreated == pdPASS ? "started" : "FAILED");
   const BaseType_t upPollTaskCreated = xTaskCreate(
       upKeyPollTaskEntry, "upKeyPoll", 2048, nullptr, 2, &upKeyPollTaskHandle);
-  Serial.printf("[KEY-UP] polling task %s\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
+  Serial.printf("[KEY-UP] polling task %s\\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
+  delay(5);
+  Serial.printf("[BOOT-DIAG] GPIO12 after key task start: level=%d elapsed_ms=%lu\\n",
+                gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
   attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
   usbDiagSetupStage = 1;
 
