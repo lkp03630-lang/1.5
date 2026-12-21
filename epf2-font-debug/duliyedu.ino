@@ -638,10 +638,11 @@ void reportKeyMonitor() {
     (unsigned long)keyStableDownCount[2], (unsigned long)keyStableUpCount[2],
     (unsigned long)keyBounceCount[0], (unsigned long)keyBounceCount[1],
     (unsigned long)keyBounceCount[2]);
-  Serial.printf("[KEY SOURCE] ISR DOWN=%lu | M_POLL_TRANSITIONS=%lu UP_POLL_TRANSITIONS=%lu | SAME_SAMPLE DOWN=%lu | QUEUE_OVERFLOW=%lu\n",
+  Serial.printf("[KEY SOURCE] ISR DOWN=%lu | M_POLL_TRANSITIONS=%lu UP_POLL_TRANSITIONS=%lu DOWN_POLL_TRANSITIONS=%lu | SAME_SAMPLE DOWN=%lu | QUEUE_OVERFLOW=%lu\n",
     (unsigned long)irq[2],
     (unsigned long)keyPollTransitionCountByKey[0],
     (unsigned long)keyPollTransitionCountByKey[1],
+    (unsigned long)keyPollTransitionCountByKey[2],
     (unsigned long)same[2],
     (unsigned long)overflowCount);
 
@@ -657,10 +658,11 @@ void IRAM_ATTR onUpKeyChange() {
   recordKeyEdge(1, KEY_UP);
 }
 
-// GPIO1(MODE)与GPIO12(UP)均不再使用CHANGE中断：各自独立任务每2ms采样一次。
+// 三个按键统一由独立任务每2ms采样，不再混用GPIO0 CHANGE ISR。
 // 任务不依赖loop()，电子纸同步刷新阻塞主循环时仍可记录按下/释放边沿。
 static TaskHandle_t modeKeyPollTaskHandle = nullptr;
 static TaskHandle_t upKeyPollTaskHandle = nullptr;
+static TaskHandle_t downKeyPollTaskHandle = nullptr;
 static void keyPollTask(uint8_t key, uint8_t pin) {
   uint8_t lastLevel = (uint8_t)gpio_get_level((gpio_num_t)pin);
   for (;;) {
@@ -696,8 +698,9 @@ static void upKeyPollTaskEntry(void *parameter) {
   (void)parameter;
   keyPollTask(1, KEY_UP);
 }
-void IRAM_ATTR onDownKeyChange() {
-  recordKeyEdge(2, KEY_DOWN);
+static void downKeyPollTaskEntry(void *parameter) {
+  (void)parameter;
+  keyPollTask(2, KEY_DOWN);
 }
 
 bool popKeyEvent(KeyEvent &event) {
@@ -4653,7 +4656,7 @@ void setup() {
   pinMode(KEY_DOWN, INPUT_PULLUP);
   Serial.printf("[BOOT-DIAG] GPIO12 after INPUT_PULLUP: level=%d elapsed_ms=%lu\n",
                 gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
-  // GPIO1/12均由独立FreeRTOS任务轮询，避免机械抖动触发CHANGE中断风暴。
+  // 三个按键均由独立FreeRTOS任务轮询，避免GPIO0 CHANGE ISR重复采样/中断风暴。
   // 任务启动时以当前电平建立基线，不合成虚假按键事件。
   const BaseType_t modePollTaskCreated = xTaskCreate(
       modeKeyPollTaskEntry, "modeKeyPoll", 2048, nullptr, 2, &modeKeyPollTaskHandle);
@@ -4661,10 +4664,12 @@ void setup() {
   const BaseType_t upPollTaskCreated = xTaskCreate(
       upKeyPollTaskEntry, "upKeyPoll", 2048, nullptr, 2, &upKeyPollTaskHandle);
   Serial.printf("[KEY-UP] polling task %s\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
+  const BaseType_t downPollTaskCreated = xTaskCreate(
+      downKeyPollTaskEntry, "downKeyPoll", 2048, nullptr, 2, &downKeyPollTaskHandle);
+  Serial.printf("[KEY-DOWN] polling task %s\n", downPollTaskCreated == pdPASS ? "started" : "FAILED");
   delay(5);
   Serial.printf("[BOOT-DIAG] GPIO12 after key task start: level=%d elapsed_ms=%lu\n",
                 gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
-  attachInterrupt(digitalPinToInterrupt(KEY_DOWN), onDownKeyChange, CHANGE);
   usbDiagSetupStage = 1;
 
   // SD compatibility records are read before resolving a persisted external panel ID.
