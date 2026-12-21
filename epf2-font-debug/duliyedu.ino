@@ -1312,15 +1312,40 @@ void enterDeepSleep() {
 
   // Stop key polling before repurposing GPIO12 from the awake UP key to the
   // sleep-only indicator-off state. MODE/DOWN remain configured as wake inputs.
-  Serial.println("[SLEEP DEEP] suspending MODE/UP key poll tasks");
-  if (modeKeyPollTaskHandle) vTaskSuspend(modeKeyPollTaskHandle);
-  if (upKeyPollTaskHandle) vTaskSuspend(upKeyPollTaskHandle);
-  Serial.println("[SLEEP DEEP] key poll tasks suspended; forcing UP indicator low");
+  Serial.println("[SLEEP STEP 1] before suspending MODE poll task");
+  Serial.flush();
+  if (modeKeyPollTaskHandle) {
+    vTaskSuspend(modeKeyPollTaskHandle);
+    Serial.println("[SLEEP STEP 2] MODE poll task suspended");
+  } else {
+    Serial.println("[SLEEP STEP 2] MODE poll task handle is null");
+  }
+  Serial.flush();
+  if (upKeyPollTaskHandle) {
+    Serial.println("[SLEEP STEP 3] before suspending UP poll task");
+    Serial.flush();
+    vTaskSuspend(upKeyPollTaskHandle);
+    Serial.println("[SLEEP STEP 4] UP poll task suspended");
+  } else {
+    Serial.println("[SLEEP STEP 4] UP poll task handle is null");
+  }
+  Serial.flush();
+
+  Serial.printf("[SLEEP STEP 5] before GPIO%d mode change; level=%d\\n",
+                KEY_UP, digitalRead(KEY_UP));
+  Serial.flush();
   pinMode(KEY_UP, OUTPUT);
+  Serial.printf("[SLEEP STEP 6] after GPIO%d OUTPUT; level=%d\\n",
+                KEY_UP, digitalRead(KEY_UP));
+  Serial.flush();
   digitalWrite(KEY_UP, LOW);
+  Serial.printf("[SLEEP STEP 7] after GPIO%d LOW; level=%d\\n",
+                KEY_UP, digitalRead(KEY_UP));
+  Serial.flush();
   Serial.println("[LED] deep-sleep shutdown: UP/indicator GPIO12=OUTPUT LOW");
 
-  Serial.println("[SLEEP DEEP] notice draw call enter");
+  Serial.println("[SLEEP STEP 8] before sleep notice draw");
+  Serial.flush();
   displayDeepSleepNotice();
   Serial.println("[SLEEP DEEP] notice draw call returned; panel powerOff enter");
   display.powerOff();
