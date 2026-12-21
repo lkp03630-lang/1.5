@@ -1,4 +1,4 @@
-# Build follow-up: GPIO2 EPD reset is INPUT_PULLUP after panel power-off.
+# Build follow-up: validate both GPIO2 deep-sleep states used in regression testing.
 #!/usr/bin/env python3
 """Fail-fast source/API and EPF2M integrity gate before Arduino compilation."""
 import argparse, hashlib, json, pathlib, re, struct, sys
@@ -237,13 +237,21 @@ def check_reader_runtime_contracts(root):
     ]
     if any(token not in deep_sleep_fn for token in led_shutdown_tokens):
         die("deep sleep must stop the RGB pulse task and leave GPIO13 as a floating input")
-    # GPIO2 is EPD reset: after panel powerOff(), release strong output drive
-    # but retain INPUT_PULLUP; never latch it with a deep-sleep hold.
-    for token in ["display.powerOff();", "pinMode(EPD_RST, INPUT_PULLUP)",
-                  "digitalRead(EPD_RST)", "[SLEEP GPIO2 INPUT_PULLUP]"]:
-        if token not in deep_sleep_fn: die(f"GPIO2 sleep-input contract missing: {token}")
-    if not (deep_sleep_fn.index("display.powerOff();") < deep_sleep_fn.index("pinMode(EPD_RST, INPUT_PULLUP)")):
-        die("GPIO2 may only be changed to INPUT_PULLUP after the panel powerOff() command")
+    # GPIO2 is EPD reset. Accept either verified sleep state:
+    # INPUT_PULLUP (newer experiment) or OUTPUT HIGH (Build 423 regression baseline).
+    if "display.powerOff();" not in deep_sleep_fn:
+        die("display must be powered off before changing GPIO2 sleep state")
+    gpio2_input = ("pinMode(EPD_RST, INPUT_PULLUP)" in deep_sleep_fn and
+                   "digitalRead(EPD_RST)" in deep_sleep_fn and
+                   "[SLEEP GPIO2 INPUT_PULLUP]" in deep_sleep_fn)
+    gpio2_output = ("pinMode(EPD_RST, OUTPUT)" in deep_sleep_fn and
+                    "digitalWrite(EPD_RST, HIGH)" in deep_sleep_fn)
+    if not (gpio2_input or gpio2_output):
+        die("GPIO2 sleep state must be either INPUT_PULLUP or OUTPUT HIGH")
+    gpio2_change = (deep_sleep_fn.index("pinMode(EPD_RST, INPUT_PULLUP)")
+                    if gpio2_input else deep_sleep_fn.index("pinMode(EPD_RST, OUTPUT)"))
+    if deep_sleep_fn.index("display.powerOff();") > gpio2_change:
+        die("GPIO2 sleep state may only be applied after panel powerOff()")
     if "gpio_hold_en(GPIO_NUM_2)" in deep_sleep_fn:
         die("GPIO2 EPD reset must not be held during deep sleep")
     # After SD.end() and SPI.end(), GPIO13/MISO must be high-impedance:
