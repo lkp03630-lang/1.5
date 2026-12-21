@@ -121,8 +121,9 @@ def check_reader_runtime_contracts(root):
     chapter_start = ino.index("bool isChapterTitleLine(const String &line) {")
     chapter_end = ino.index("\n}", chapter_start) + 2
     chapter_fn = ino[chapter_start:chapter_end]
-    for token in ['t.indexOf("章")', 't.indexOf("节")', 't.indexOf("回")',
-                  't.indexOf("卷")', 'pos <= 32', 'equalsIgnoreCase("Chapter")']:
+    for token in ['line.indexOf("章", first)', 'line.indexOf("节", first)',
+                  'line.indexOf("回", first)', 'line.indexOf("卷", first)',
+                  'pos - first <= 32', 'static const char chapter[] = "chapter"']:
         if token not in chapter_fn: die(f"chapter title compatibility missing: {token}")
     def chapter_sample(line):
         t = line.strip()
@@ -266,8 +267,10 @@ def check_reader_runtime_contracts(root):
         die("SD, SPI, GPIO13 hold release, and INPUT mode must occur in safe order")
     if "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)" in deep_sleep_fn or "gpio_set_level(GPIO_NUM_13, 1)" in deep_sleep_fn:
         die("GPIO13 must not be driven HIGH during deep sleep")
-    if "pinMode(KEY_UP, OUTPUT)" not in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" not in deep_sleep_fn:
-        die("GPIO12 indicator must be forced LOW only for deep sleep; setup restores UP key input after wake")
+    if "pinMode(KEY_UP, INPUT_PULLUP)" not in deep_sleep_fn:
+        die("GPIO12 UP key must remain INPUT_PULLUP during deep sleep")
+    if "pinMode(KEY_UP, OUTPUT)" in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" in deep_sleep_fn:
+        die("GPIO12 must not be forced LOW as an assumed indicator-off state")
     if "[SLEEP POWER DOMAIN] ESP32-C3 default AUTO" not in deep_sleep_fn:
         die("ESP32-C3 default AUTO power-domain diagnostic log missing")
     if "ESP_PD_DOMAIN_RTC_FAST_MEM" in deep_sleep_fn or "ESP_PD_DOMAIN_RTC_PERIPH" in deep_sleep_fn:
@@ -275,8 +278,10 @@ def check_reader_runtime_contracts(root):
     if deep_sleep_fn.index("[SLEEP POWER DOMAIN] ESP32-C3 default AUTO") > deep_sleep_fn.index("esp_deep_sleep_start();"):
         die("ESP32-C3 power-domain diagnostic must be emitted before deep sleep")
         die("RTC FAST memory power-down must be configured before deep sleep")
-    for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_hold_en(GPIO_NUM_12)", "gpio_deep_sleep_hold_en()"]:
-        if token not in deep_sleep_fn: die(f"indicator GPIO states must be held during deep sleep: {token}")
+    for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_deep_sleep_hold_en()"]:
+        if token not in deep_sleep_fn: die(f"GPIO8 black-frame state must be held during deep sleep: {token}")
+    if "gpio_hold_en(GPIO_NUM_12)" in deep_sleep_fn:
+        die("GPIO12 UP key must not be held LOW during deep sleep")
     if "pinMode(9, INPUT_PULLUP)" not in deep_sleep_fn or "GPIO9=INPUT_PULLUP" not in deep_sleep_fn:
         die("GPIO9 BOOT strap must remain an input with pull-up and must not be driven as an LED output")
     for token in ["gpio_deep_sleep_hold_dis();", "gpio_hold_dis(GPIO_NUM_8);",  "gpio_hold_dis(GPIO_NUM_12);"]:
@@ -308,8 +313,8 @@ def check_reader_runtime_contracts(root):
         die("legacy once-per-minute home refresh must be removed")
     if deep_sleep_fn.index("gpio_deep_sleep_hold_en();") > deep_sleep_fn.index("esp_deep_sleep_start();"):
         die("GPIO deep-sleep holds must be enabled before entering deep sleep")
-    if deep_sleep_fn.index("pinMode(KEY_UP, OUTPUT)") > deep_sleep_fn.index("displayDeepSleepNotice();"):
-        die("GPIO12 indicator must be forced LOW before the deep-sleep notice refresh")
+    if deep_sleep_fn.index("pinMode(KEY_UP, INPUT_PULLUP)") > deep_sleep_fn.index("displayDeepSleepNotice();"):
+        die("GPIO12 must be released to INPUT_PULLUP before the deep-sleep notice refresh")
     if "static TaskHandle_t usbDiagHeartbeatTaskHandle = nullptr;" not in ino or "&usbDiagHeartbeatTaskHandle" not in ino:
         die("USB diagnostic heartbeat task must retain a handle for sleep shutdown")
     for token in ["vTaskSuspend(usbDiagHeartbeatTaskHandle)", "Serial.flush();", "Serial.end();"]:
