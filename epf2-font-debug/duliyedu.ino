@@ -890,19 +890,35 @@ void skipBOM(File &f) {
 }
 
 bool isChapterTitleLine(const String &line) {
-  String t = line;
-  t.trim();
-  if (t.length() == 0) return false;
-  if (t.startsWith("第")) {
-    int pos = -1;
-    if (t.indexOf("章") > 0) pos = t.indexOf("章");
-    else if (t.indexOf("节") > 0) pos = t.indexOf("节");
-    else if (t.indexOf("回") > 0) pos = t.indexOf("回");
-    else if (t.indexOf("卷") > 0) pos = t.indexOf("卷");
-    // UTF-8 byte offset: allow long Chinese-number and multi-digit chapter labels.
-    if (pos > 1 && pos <= 32) return true;
+  // Inspect a trimmed view without allocating/copying an Arduino String for
+  // every physical line in a multi-megabyte book scan.
+  int first = 0;
+  int last = line.length();
+  while (first < last && (uint8_t)line[first] <= ' ') ++first;
+  while (last > first && (uint8_t)line[last - 1] <= ' ') --last;
+  if (first >= last) return false;
+
+  if (last - first >= 3 &&
+      (uint8_t)line[first] == 0xE7 &&
+      (uint8_t)line[first + 1] == 0xAC &&
+      (uint8_t)line[first + 2] == 0xAC) {
+    int pos = line.indexOf("章", first);
+    if (pos < first || pos >= last) pos = line.indexOf("节", first);
+    if (pos < first || pos >= last) pos = line.indexOf("回", first);
+    if (pos < first || pos >= last) pos = line.indexOf("卷", first);
+    // Keep the established UTF-8 byte-offset rule for chapter-number labels.
+    if (pos > first + 1 && pos - first <= 32) return true;
   }
-  if (t.length() >= 7 && t.substring(0, 7).equalsIgnoreCase("Chapter")) return true;
+  if (last - first >= 7) {
+    static const char chapter[] = "chapter";
+    bool match = true;
+    for (uint8_t i = 0; i < 7; ++i) {
+      char c = line[first + i];
+      if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+      if (c != chapter[i]) { match = false; break; }
+    }
+    if (match) return true;
+  }
   return false;
 }
 
@@ -1334,18 +1350,16 @@ void enterDeepSleep() {
   }
   Serial.flush();
 
-  Serial.printf("[SLEEP STEP 5] before GPIO%d mode change; level=%d\\n",
+  Serial.printf("[SLEEP STEP 5] before GPIO%d sleep input; level=%d\\n",
                 KEY_UP, digitalRead(KEY_UP));
   Serial.flush();
-  pinMode(KEY_UP, OUTPUT);
-  Serial.printf("[SLEEP STEP 6] after GPIO%d OUTPUT; level=%d\\n",
+  // GPIO12 is the UP key during normal operation. Do not force it LOW or
+  // hold it as an assumed LED-off state; keep the key pad pulled HIGH.
+  pinMode(KEY_UP, INPUT_PULLUP);
+  Serial.printf("[SLEEP STEP 6] GPIO%d INPUT_PULLUP; level=%d\\n",
                 KEY_UP, digitalRead(KEY_UP));
   Serial.flush();
-  digitalWrite(KEY_UP, LOW);
-  Serial.printf("[SLEEP STEP 7] after GPIO%d LOW; level=%d\\n",
-                KEY_UP, digitalRead(KEY_UP));
-  Serial.flush();
-  Serial.println("[LED] deep-sleep shutdown: UP/indicator GPIO12=OUTPUT LOW");
+  Serial.println("[LED] deep-sleep GPIO12 released to INPUT_PULLUP (not held LOW)");
 
   Serial.println("[SLEEP STEP 8] before sleep notice draw");
   Serial.flush();
@@ -1406,17 +1420,14 @@ void enterDeepSleep() {
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
 
-  // Keep the two proven indicator-off states latched throughout deep sleep.
-  // GPIO8 is left LOW after the WS2812 black frame; GPIO12 is OUTPUT LOW.
-  // Hold only these indicator pins: MODE(GPIO1) and DOWN(GPIO0) must remain
-  // free to act as deep-sleep wake sources.
+  // Keep only the addressable RGB data pad at its transmitted black/idle state.
+  // GPIO12 remains INPUT_PULLUP; forcing/holding it LOW is not a verified
+  // indicator-off state and can leave the externally observed lamp dimly lit.
   pinMode(8, OUTPUT);
   digitalWrite(8, LOW);
-  pinMode(KEY_UP, OUTPUT);
-  digitalWrite(KEY_UP, LOW);
+  pinMode(KEY_UP, INPUT_PULLUP);
   // GPIO9 is the BOOT strap input: keep its pull-up, but do not drive or hold it.
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
-  const esp_err_t hold12 = gpio_hold_en(GPIO_NUM_12);
   gpio_deep_sleep_hold_en();
 
   // ESP32-C3 deep-sleep applies the target's default AUTO power-domain
@@ -1425,8 +1436,8 @@ void enterDeepSleep() {
   // RTC domains that are not exposed by this ESP32-C3 target.
   Serial.println("[SLEEP POWER DOMAIN] ESP32-C3 default AUTO; GPIO wake sources retained");
 
-  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d GPIO12=%d deep_hold=1; GPIO9=INPUT_PULLUP\\n",
-                (int)hold8, (int)hold12);
+  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d; GPIO12=INPUT_PULLUP not-held; deep_hold=1; GPIO9=INPUT_PULLUP\\n",
+                (int)hold8);
 
   // Stop all diagnostic TX before deep sleep. The heartbeat task was the
   // remaining once-per-second serial producer visible during the sleep notice;
@@ -1859,7 +1870,7 @@ void startAsyncScan() {
   if (asyncScanFilePos <= 0) skipBOM(asyncScanFile);
   else asyncScanFile.seek(asyncScanFilePos);
   asyncScanLineBuffer = "";
-  asyncScanLineBuffer.reserve(256);
+  asyncScanLineBuffer.reserve(MAX_BOOK_LINE_BYTES);
   asyncScanLineTruncated = false;
   asyncScanCheckpointBatches = 0;
 
@@ -1869,12 +1880,8 @@ void startAsyncScan() {
   g_cachePartial = true;
 }
 
-void processScannedLine(String line, int32_t lineStartPos) {
-  line.replace("\r", "");
-  String trimmed = line;
-  trimmed.trim();
-
-  if (!asyncScanFoundIntro && isChapterTitleLine(trimmed)) {
+void processScannedLine(const String &line, int32_t lineStartPos) {
+  if (!asyncScanFoundIntro && isChapterTitleLine(line)) {
     asyncScanFoundIntro = true;
     asyncScanIntroLine = asyncScanLogicLine;
     g_introEndLine = asyncScanIntroLine;
@@ -1927,6 +1934,9 @@ void scanBookBatch() {
       asyncScanLineTruncated = false;
       asyncScanLineStartPos = batchStartPos + i + 1;
       asyncScanFilePos = asyncScanLineStartPos;
+    } else if (c == '\r') {
+      // Normalize CRLF in the byte stream; avoid copying/replacing the line later.
+      continue;
     } else if (asyncScanLineBuffer.length() < MAX_BOOK_LINE_BYTES) {
       asyncScanLineBuffer += (char)c;
     } else {
