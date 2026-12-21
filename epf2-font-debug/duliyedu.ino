@@ -4836,10 +4836,13 @@ void loop() {
     currentPath = "/";
     scanFilesInDirectory(currentPath);
     REQUEST_FULL_REFRESH();
-    updateDisplay();  // Finish the home-screen refresh before sleeping.
+    updateDisplay();  // Finish the home-screen refresh before starting the home-idle countdown.
+    // Do not block in GPIO light sleep here: that call waits indefinitely for a wake key,
+    // so the main-home deep-sleep deadline below can never be reached during normal idle.
     setCpuFrequencyMhz(40);
     isLowPower = true;
-    enterSleep();
+    lastActivityTime = millis();
+    Serial.println("[POWER] returned home; staying at 40MHz for the home deep-sleep countdown");
     return;
   }
 
