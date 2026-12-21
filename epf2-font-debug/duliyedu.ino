@@ -1132,6 +1132,17 @@ void enterSleep() {
   isSleeping = true;
   Serial.printf("[SLEEP] entering GPIO light sleep; wake pins MODE=%d UP=%d DOWN=%d\\n",
                 KEY_MODE, KEY_UP, KEY_DOWN);
+  // SD.end() invalidates open File handles. Persist the partial chapter index
+  // and close both scanner handles before unmounting the card for light sleep.
+  if (asyncScanRunning) {
+    Serial.printf("[SCAN SLEEP] checkpoint begin bytes=%ld/%ld chapters=%d batches=%u\\n",
+                  (long)asyncScanFilePos, (long)asyncScanFileSize,
+                  asyncScanChapterCount, (unsigned)asyncScanCheckpointBatches);
+    stopAsyncScan();
+    Serial.printf("[SCAN SLEEP] checkpoint closed; resume position=%ld chapters=%d complete=%d\\n",
+                  (long)asyncScanFilePos, asyncScanChapterCount,
+                  asyncScanComplete ? 1 : 0);
+  }
   display.powerOff();
   delay(50);
   pinMode(KEY_DOWN, INPUT_PULLUP);
@@ -1192,6 +1203,7 @@ void enterSleep() {
 }
 
 static void displayDeepSleepNotice() {
+  Serial.println("[SLEEP NOTICE] prepare text and refresh");
   const int w = display.width();
   const int h = display.height();
   const bool portrait = h > w;
@@ -1205,9 +1217,14 @@ static void displayDeepSleepNotice() {
     strftime(clockText, sizeof(clockText), "%H:%M:%S", &localInfo);
   }
 
+  Serial.println("[SLEEP NOTICE] beginDisplayRefresh enter");
   beginDisplayRefresh(true);
+  Serial.println("[SLEEP NOTICE] beginDisplayRefresh returned; firstPage enter");
   display.firstPage();
-  do {
+  Serial.println("[SLEEP NOTICE] firstPage returned; drawing page");
+  uint16_t noticePass = 0;
+  while (true) {
+    ++noticePass;
     display.fillScreen(GxEPD_WHITE);
     u8g2Fonts.begin(display);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
@@ -1231,10 +1248,16 @@ static void displayDeepSleepNotice() {
       drawMainText(prompt, max(2, (w - measureMainText(prompt, 12)) / 2), 105, 12);
       drawMainText("按键唤醒后返回首页", (w - measureMainText("按键唤醒后返回首页", 10)) / 2, 122, 10);
     }
-  } while (display.nextPage());
+    Serial.printf("[SLEEP NOTICE] nextPage enter pass=%u\\n", (unsigned)noticePass);
+    const bool morePages = display.nextPage();
+    Serial.printf("[SLEEP NOTICE] nextPage returned pass=%u more=%d\\n",
+                  (unsigned)noticePass, morePages ? 1 : 0);
+    if (!morePages) break;
+  }
+  Serial.println("[SLEEP NOTICE] endDisplayRefresh enter");
   endDisplayRefresh();
-  Serial.printf("[SLEEP] deep-sleep notice shown; date=%s time=%s\n",
-                dateText, clockText);
+  Serial.printf("[SLEEP] deep-sleep notice shown; passes=%u date=%s time=%s\\n",
+                (unsigned)noticePass, dateText, clockText);
 }
 
 void enterDeepSleep() {
@@ -1284,14 +1307,19 @@ void enterDeepSleep() {
 
   // Stop key polling before repurposing GPIO12 from the awake UP key to the
   // sleep-only indicator-off state. MODE/DOWN remain configured as wake inputs.
+  Serial.println("[SLEEP DEEP] suspending MODE/UP key poll tasks");
   if (modeKeyPollTaskHandle) vTaskSuspend(modeKeyPollTaskHandle);
   if (upKeyPollTaskHandle) vTaskSuspend(upKeyPollTaskHandle);
+  Serial.println("[SLEEP DEEP] key poll tasks suspended; forcing UP indicator low");
   pinMode(KEY_UP, OUTPUT);
   digitalWrite(KEY_UP, LOW);
   Serial.println("[LED] deep-sleep shutdown: UP/indicator GPIO12=OUTPUT LOW");
 
+  Serial.println("[SLEEP DEEP] notice draw call enter");
   displayDeepSleepNotice();
+  Serial.println("[SLEEP DEEP] notice draw call returned; panel powerOff enter");
   display.powerOff();
+  Serial.println("[SLEEP DEEP] panel powerOff returned");
   delay(50);
 
 
@@ -1686,11 +1714,13 @@ bool loadChapterCache(const String &filePath) {
   long cachedSize = 0, cachedCount = 0, savedPos = 0, savedLogic = 0, savedLines = 0, savedIntro = -1;
   int found = 0, state = 1;
   unsigned long savedLayout = 0, savedSource = 0;
-  bool valid = header.startsWith("# v8 ") &&
+  const bool headerParsed = header.startsWith("# v8 ") &&
     sscanf(header.c_str(), "# v8 size=%ld count=%ld pos=%ld logic=%ld lines=%ld intro=%ld found=%d state=%d layout=%lx source=%lx",
            &cachedSize, &cachedCount, &savedPos, &savedLogic, &savedLines,
-           &savedIntro, &found, &state, &savedLayout, &savedSource) == 10 &&
-    savedLayout == (unsigned long)readerLayoutSignature() &&
+           &savedIntro, &found, &state, &savedLayout, &savedSource) == 10;
+  const bool layoutMatches = headerParsed &&
+    savedLayout == (unsigned long)readerLayoutSignature();
+  bool valid = headerParsed && layoutMatches &&
     (state == 0 || state == 1) && (found == 0 || found == 1) &&
     savedLogic >= 0 && savedLines >= 0;
   File src = SD.open(filePath, FILE_READ);
@@ -1701,7 +1731,20 @@ bool loadChapterCache(const String &filePath) {
   valid = valid && sourceReadable && savedSource == (unsigned long)actualSource;
   long headerLen = f.position();
   long required = headerLen + cachedCount * 16;
-  if (!valid || cachedSize != actualSize || cachedCount < 0 || cachedCount > 131072 || savedPos < 0 || savedPos > actualSize || headerLen <= 0 || f.size() < required) {
+  const bool sizeMatches = cachedSize == actualSize;
+  const bool countValid = cachedCount >= 0 && cachedCount <= 131072;
+  const bool positionValid = savedPos >= 0 && savedPos <= actualSize;
+  const bool cacheLengthValid = headerLen > 0 && f.size() >= required;
+  if (!valid || !sourceReadable || savedSource != (unsigned long)actualSource ||
+      !sizeMatches || !countValid || !positionValid || !cacheLengthValid) {
+    Serial.printf("[SCAN CACHE REJECT] header=%d layout=%d sourceReadable=%d sourceMatch=%d sizeMatch=%d countValid=%d posValid=%d lengthValid=%d cachedSize=%ld actualSize=%ld count=%ld pos=%ld cacheBytes=%ld required=%ld\\n",
+                  headerParsed ? 1 : 0, layoutMatches ? 1 : 0,
+                  sourceReadable ? 1 : 0,
+                  (savedSource == (unsigned long)actualSource) ? 1 : 0,
+                  sizeMatches ? 1 : 0, countValid ? 1 : 0,
+                  positionValid ? 1 : 0, cacheLengthValid ? 1 : 0,
+                  cachedSize, actualSize, cachedCount, savedPos,
+                  (long)f.size(), required);
     f.close();
     return false;
   }
@@ -1819,6 +1862,8 @@ void processScannedLine(String line, int32_t lineStartPos) {
 
 void scanBookBatch() {
   if (!asyncScanRunning) return;
+  const uint32_t scanBatchStartedUs = micros();
+  static uint32_t scanWorkWindowUs = 0;
   if (!asyncScanFile || !asyncScanCacheFile) {
     stopAsyncScan();
     return;
@@ -1885,10 +1930,13 @@ void scanBookBatch() {
     writeScanHeader(asyncScanCacheFile, scanFinished);
     asyncScanCacheFile.seek(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
     asyncScanCheckpointBatches = 0;
-    Serial.printf("[SCAN PROGRESS] bytes=%ld/%ld pages=%d chapters=%d complete=%d\n",
+    scanWorkWindowUs += (uint32_t)(micros() - scanBatchStartedUs);
+    Serial.printf("[SCAN PROGRESS] bytes=%ld/%ld pages=%d chapters=%d complete=%d work_ms=%lu\n",
                   (long)asyncScanFilePos, asyncScanFileSize,
                   max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage()),
-                  asyncScanChapterCount, scanFinished ? 1 : 0);
+                  asyncScanChapterCount, scanFinished ? 1 : 0,
+                  (unsigned long)(scanWorkWindowUs / 1000UL));
+    scanWorkWindowUs = 0;
   }
 
   if (scanFinished) {
