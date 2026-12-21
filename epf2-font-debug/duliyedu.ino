@@ -1742,14 +1742,20 @@ bool loadChapterCache(const String &filePath) {
   const bool cacheLengthValid = headerLen > 0 && f.size() >= required;
   if (!valid || !sourceReadable || savedSource != (unsigned long)actualSource ||
       !sizeMatches || !countValid || !positionValid || !cacheLengthValid) {
-    Serial.printf("[SCAN CACHE REJECT] header=%d layout=%d sourceReadable=%d sourceMatch=%d sizeMatch=%d countValid=%d posValid=%d lengthValid=%d cachedSize=%ld actualSize=%ld count=%ld pos=%ld cacheBytes=%ld required=%ld\n",
+    Serial.printf("[SCAN CACHE REJECT] header=%d layout=%d savedLayout=%08lX currentLayout=%08lX sourceReadable=%d sourceMatch=%d sizeMatch=%d countValid=%d posValid=%d lengthValid=%d cachedSize=%ld actualSize=%ld count=%ld pos=%ld cacheBytes=%ld required=%ld\n",
                   headerParsed ? 1 : 0, layoutMatches ? 1 : 0,
+                  savedLayout, (unsigned long)readerLayoutSignature(),
                   sourceReadable ? 1 : 0,
                   (savedSource == (unsigned long)actualSource) ? 1 : 0,
                   sizeMatches ? 1 : 0, countValid ? 1 : 0,
                   positionValid ? 1 : 0, cacheLengthValid ? 1 : 0,
                   cachedSize, actualSize, cachedCount, savedPos,
                   (long)f.size(), required);
+    Serial.printf("[SCAN LAYOUT] width=%d height=%d rotation=%u epf2Ready=%d fontSize=%u lineHeight=%d margins=%d/%d legacyWrap=%d\n",
+                  display.width(), display.height(), (unsigned)displayRotation,
+                  wqyEpf2.ready() ? 1 : 0, (unsigned)readerFontSize,
+                  READER_LINE_HEIGHT, READER_LEFT_MARGIN, READER_RIGHT_MARGIN,
+                  readerUsesLegacyCharWrap() ? 1 : 0);
     f.close();
     return false;
   }
@@ -4772,7 +4778,17 @@ void loop() {
   if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen()) {
     Serial.println("[POWER] idle 5 min outside main home: save position, return home, then light sleep");
     if (currentMode == READER) {
-      stopAsyncScan();
+      if (asyncScanRunning) {
+        Serial.printf("[SCAN IDLE] checkpoint begin bytes=%ld/%ld chapters=%d batches=%u layout=%08lX\n",
+                      (long)asyncScanFilePos, (long)asyncScanFileSize,
+                      asyncScanChapterCount, (unsigned)asyncScanCheckpointBatches,
+                      (unsigned long)readerLayoutSignature());
+        stopAsyncScan();
+        Serial.printf("[SCAN IDLE] checkpoint closed resumePos=%ld chapters=%d complete=%d cacheOpen=%d sourceOpen=%d\n",
+                      (long)asyncScanFilePos, asyncScanChapterCount,
+                      asyncScanComplete ? 1 : 0,
+                      asyncScanCacheFile ? 1 : 0, asyncScanFile ? 1 : 0);
+      }
       // If the continue-reading prompt was never answered, preserve its existing bookmark.
       if (!askContinueReading) saveBookmark();
     }
