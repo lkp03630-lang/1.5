@@ -1,0 +1,63 @@
+name: Inspect EDA project container
+on:
+  push:
+    branches:
+      - experiment/key-controls-v1
+    paths:
+      - '.github/workflows/inspect-epro2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment/key-controls-v1
+      - name: Extract and inspect project
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import zipfile, pathlib, hashlib, json, struct
+          src=pathlib.Path("epf2-font-debug/board-docs/2026-12-20.epro2")
+          print("SOURCE", src, "bytes", src.stat().st_size, "sha256", hashlib.sha256(src.read_bytes()).hexdigest())
+          with zipfile.ZipFile(src) as z:
+              print("OUTER_MEMBERS")
+              for i in z.infolist():
+                  print(i.filename, "size=",i.file_size,"compressed=",i.compress_size,"method=",i.compress_type)
+              z.extractall("/tmp/epro2")
+          candidates=list(pathlib.Path("/tmp/epro2").rglob("*.epru"))
+          if not candidates:
+              raise SystemExit("No .epru found in outer container")
+          p=candidates[0]; b=p.read_bytes()
+          print("EPRU",p,"bytes",len(b),"sha256",hashlib.sha256(b).hexdigest(),"header",b[:64].hex())
+          print("EPRU_ASCII",repr(b[:128]))
+          out=pathlib.Path("eda-inspection"); out.mkdir(exist_ok=True)
+          (out/"epru-header.txt").write_text(
+              f"path={p.name}\nsize={len(b)}\nsha256={hashlib.sha256(b).hexdigest()}\nheader_hex={b[:128].hex()}\nheader_repr={b[:128]!r}\n"
+          )
+          try:
+              with zipfile.ZipFile(p) as z:
+                  print("INNER_ZIP_MEMBERS")
+                  for i in z.infolist():
+                      print(i.filename,"size=",i.file_size,"compressed=",i.compress_size,"method=",i.compress_type)
+                  z.extractall(out/"epru-extracted")
+                  print("INNER_ZIP_OK")
+          except Exception as e:
+              print("NOT_ZIP_OR_ZIP_ERROR",type(e).__name__,str(e))
+          (out/"container-members.json").write_text(json.dumps([
+              {"name":i.filename,"size":i.file_size,"compressed":i.compress_size,"method":i.compress_type}
+              for i in zipfile.ZipFile(src).infolist()
+          ],ensure_ascii=False,indent=2))
+          PY
+      - name: Upload extracted project for analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: eda-project-inspection
+          path: |
+            /tmp/epro2/
+            eda-inspection/
+          if-no-files-found: error
+          retention-days: 1
