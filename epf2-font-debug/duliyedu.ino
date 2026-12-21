@@ -1888,7 +1888,7 @@ void processScannedLine(const String &line, int32_t lineStartPos) {
     g_hasIntro = true;
   }
 
-  if (isChapterTitleLine(trimmed) && asyncScanChapterCount < 131072) {
+  if (isChapterTitleLine(line) && asyncScanChapterCount < 131072) {
     int32_t rec[4];
     rec[0] = asyncScanScreenLines / readerLinesPerPage();
     rec[1] = lineStartPos;
