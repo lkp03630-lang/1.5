@@ -70,9 +70,9 @@ def check_sources(root):
         if t not in c: die(f"runtime EPF2/cache guard missing: {t}")
     adapter_h=(root/"DisplayAdapter.h").read_text(encoding="utf-8")
     adapter_cpp=(root/"DisplayAdapter.cpp").read_text(encoding="utf-8")
-    for t in ["setBusyCallback", "Read-only BUSY/MISO sampling"]:
-        if t not in adapter_h: die(f"DisplayAdapter BUSY trace API missing: {t}")
-    for t in ["d->epd2.setBusyCallback(sampleBusyTrace)", "digitalRead(10)", "digitalRead(13)",
+    if "Read-only BUSY/MISO sampling" not in adapter_h:
+        die("DisplayAdapter BUSY/MISO read-only contract comment missing")
+    for t in ["setBusyCallback", "d->epd2.setBusyCallback(sampleBusyTrace)", "digitalRead(10)", "digitalRead(13)",
               "resetBusyTrace()", 'printBusyTrace("nextPage"', 'printBusyTrace("powerOff"',
               "[BUSY TRACE] op=%s"]:
         if t not in adapter_cpp: die(f"passive BUSY/MISO trace contract missing: {t}")
