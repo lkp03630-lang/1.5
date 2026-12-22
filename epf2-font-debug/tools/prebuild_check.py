@@ -68,6 +68,16 @@ def check_sources(root):
               "flags != 0 || fw < 12 || fw > 16",
               "_fileBaseOffset + le32(entry + 4)","entry.fontSize == _selectedSize"]:
         if t not in c: die(f"runtime EPF2/cache guard missing: {t}")
+    adapter_h=(root/"DisplayAdapter.h").read_text(encoding="utf-8")
+    adapter_cpp=(root/"DisplayAdapter.cpp").read_text(encoding="utf-8")
+    for t in ["setBusyCallback", "Read-only BUSY/MISO sampling"]:
+        if t not in adapter_h: die(f"DisplayAdapter BUSY trace API missing: {t}")
+    for t in ["d->epd2.setBusyCallback(sampleBusyTrace)", "digitalRead(10)", "digitalRead(13)",
+              "resetBusyTrace()", 'printBusyTrace("nextPage"', 'printBusyTrace("powerOff"',
+              "[BUSY TRACE] op=%s"]:
+        if t not in adapter_cpp: die(f"passive BUSY/MISO trace contract missing: {t}")
+    if "pinMode(10" in adapter_cpp or "digitalWrite(10" in adapter_cpp or "pinMode(13" in adapter_cpp or "digitalWrite(13" in adapter_cpp:
+        die("BUSY/MISO trace must never change GPIO10/GPIO13 electrical configuration")
     print(f"[PRECHECK] source structure, local includes and API checks passed ({len(fs)} files)")
 
 def check_reader_runtime_contracts(root):
