@@ -37,6 +37,7 @@ public:
   void firstPage();
   bool nextPage();
   void powerOff();
+  // Read-only BUSY/MISO sampling inside GxEPD2 busy waits; never changes pin modes or levels.
   void fillScreen(uint16_t color);
 
   void drawPixel(int16_t x, int16_t y, uint16_t color) override;
