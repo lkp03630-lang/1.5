@@ -268,24 +268,26 @@ def check_reader_runtime_contracts(root):
         die("SD, SPI, GPIO13 hold release, and INPUT mode must occur in safe order")
     if "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)" in deep_sleep_fn or "gpio_set_level(GPIO_NUM_13, 1)" in deep_sleep_fn:
         die("GPIO13 must not be driven HIGH during deep sleep")
-    # GPIO12 is kept INPUT_PULLUP while the e-paper sleep notice is drawn,
-    # then released to floating INPUT only after panel powerOff() returns.
-    # Validate the final deep-sleep state and its ordering, not every earlier
-    # temporary mode in this function.
+    # GPIO12 remains pulled HIGH for the key/read-notice phase. After the
+    # panel is powered off and SPI is stopped, test the confirmed active-HIGH
+    # indicator by driving GPIO12 LOW and holding that state through deep sleep.
     gpio12_pullup = deep_sleep_fn.find("pinMode(KEY_UP, INPUT_PULLUP)")
     notice_draw = deep_sleep_fn.find("displayDeepSleepNotice();")
     panel_off = deep_sleep_fn.find("display.powerOff();")
-    gpio12_float = deep_sleep_fn.find("pinMode(KEY_UP, INPUT);", panel_off + 1)
-    gpio12_pull = deep_sleep_fn.find("gpio_set_pull_mode(GPIO_NUM_12, GPIO_FLOATING)", panel_off + 1)
+    spi_end = deep_sleep_fn.find("SPI.end();")
+    gpio12_float = deep_sleep_fn.find("gpio_set_pull_mode(GPIO_NUM_12, GPIO_FLOATING)")
+    gpio12_output = deep_sleep_fn.find("pinMode(KEY_UP, OUTPUT)")
+    gpio12_low = deep_sleep_fn.find("digitalWrite(KEY_UP, LOW)", gpio12_output)
+    gpio12_hold = deep_sleep_fn.find("gpio_hold_en(GPIO_NUM_12)")
     deep_sleep_start = deep_sleep_fn.find("esp_deep_sleep_start();")
-    if min(gpio12_pullup, notice_draw, panel_off, gpio12_float, gpio12_pull, deep_sleep_start) < 0:
-        die("GPIO12 sleep transition markers missing")
-    if not (gpio12_pullup < notice_draw < panel_off < gpio12_float < gpio12_pull < deep_sleep_start):
-        die("GPIO12 must remain pulled up for notice refresh, then become floating INPUT after panel powerOff and before deep sleep")
-    if "pinMode(KEY_UP, OUTPUT)" in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" in deep_sleep_fn:
-        die("GPIO12 must never be driven as an output during deep sleep")
-    if "GPIO12=INPUT_FLOATING" not in deep_sleep_fn:
-        die("deep-sleep diagnostic must report GPIO12 floating INPUT")
+    if min(gpio12_pullup, notice_draw, panel_off, spi_end, gpio12_float,
+           gpio12_output, gpio12_low, gpio12_hold, deep_sleep_start) < 0:
+        die("GPIO12 active-HIGH lamp shutdown markers missing")
+    if not (gpio12_pullup < notice_draw < panel_off < spi_end < gpio12_float <
+            gpio12_output < gpio12_low < gpio12_hold < deep_sleep_start):
+        die("GPIO12 must be driven LOW and held only after panel/SPI shutdown")
+    if "GPIO12=OUTPUT_LOW held" not in deep_sleep_fn or "[SLEEP GPIO12 LOW]" not in deep_sleep_fn:
+        die("deep-sleep diagnostic must report GPIO12 OUTPUT LOW held")
     if "[SLEEP POWER DOMAIN] ESP32-C3 default AUTO" not in deep_sleep_fn:
         die("ESP32-C3 default AUTO power-domain diagnostic log missing")
     if "ESP_PD_DOMAIN_RTC_FAST_MEM" in deep_sleep_fn or "ESP_PD_DOMAIN_RTC_PERIPH" in deep_sleep_fn:
@@ -295,8 +297,6 @@ def check_reader_runtime_contracts(root):
         die("RTC FAST memory power-down must be configured before deep sleep")
     for token in ["gpio_hold_en(GPIO_NUM_8)", "gpio_deep_sleep_hold_en()"]:
         if token not in deep_sleep_fn: die(f"GPIO8 black-frame state must be held during deep sleep: {token}")
-    if "gpio_hold_en(GPIO_NUM_12)" in deep_sleep_fn:
-        die("GPIO12 UP key must not be held LOW during deep sleep")
     if "pinMode(9, INPUT_PULLUP)" not in deep_sleep_fn or "GPIO9=INPUT_PULLUP" not in deep_sleep_fn:
         die("GPIO9 BOOT strap must remain an input with pull-up and must not be driven as an LED output")
     for token in ["gpio_deep_sleep_hold_dis();", "gpio_hold_dis(GPIO_NUM_8);",  "gpio_hold_dis(GPIO_NUM_12);"]:
