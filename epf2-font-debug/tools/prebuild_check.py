@@ -256,16 +256,24 @@ def check_reader_runtime_contracts(root):
         die("GPIO2 sleep INPUT may only be applied after panel powerOff()")
     if "gpio_hold_en(GPIO_NUM_2)" in deep_sleep_fn:
         die("GPIO2 EPD reset must not be held during deep sleep")
-    # After SD.end() and SPI.end(), GPIO13/MISO must be high-impedance:
-    # release any previous hold, disable pulls, and configure pure INPUT.
-    for token in ["SD.end();", "SPI.end();", "gpio_hold_dis(GPIO_NUM_13)",
+    # Deselect both SPI devices before ending the bus and releasing shared MISO.
+    # Otherwise an SD/e-paper slave may still drive GPIO13 during the sleep transition.
+    for token in ["SD.end();", "pinMode(SD_CS, OUTPUT)", "digitalWrite(SD_CS, HIGH)",
+                  "pinMode(EPD_CS, OUTPUT)", "digitalWrite(EPD_CS, HIGH)",
+                  "pinMode(EPD_DC, OUTPUT)", "digitalWrite(EPD_DC, HIGH)",
+                  "SPI.end();", "gpio_hold_dis(GPIO_NUM_13)",
                   "gpio_set_pull_mode(GPIO_NUM_13, GPIO_FLOATING)",
                   "pinMode(13, INPUT)", "[SLEEP GPIO13 INPUT]"]:
-        if token not in deep_sleep_fn: die(f"GPIO13 sleep-input contract missing: {token}")
+        if token not in deep_sleep_fn: die(f"SPI slave deselect / GPIO13 sleep-input contract missing: {token}")
     if "gpio_hold_en(GPIO_NUM_13)" in deep_sleep_fn:
         die("GPIO13 must not be held during deep sleep")
-    if not (deep_sleep_fn.index("SD.end();") < deep_sleep_fn.index("SPI.end();") < deep_sleep_fn.index("gpio_hold_dis(GPIO_NUM_13)") < deep_sleep_fn.index("pinMode(13, INPUT)")):
-        die("SD, SPI, GPIO13 hold release, and INPUT mode must occur in safe order")
+    ordered_spi_shutdown = ["SD.end();", "pinMode(SD_CS, OUTPUT)",
+                            "digitalWrite(SD_CS, HIGH)", "pinMode(EPD_CS, OUTPUT)",
+                            "digitalWrite(EPD_CS, HIGH)", "pinMode(EPD_DC, OUTPUT)",
+                            "digitalWrite(EPD_DC, HIGH)", "SPI.end();",
+                            "gpio_hold_dis(GPIO_NUM_13)", "pinMode(13, INPUT)"]
+    if [deep_sleep_fn.index(t) for t in ordered_spi_shutdown] != sorted(deep_sleep_fn.index(t) for t in ordered_spi_shutdown):
+        die("SD and EPD chip-selects must be inactive before SPI.end() and GPIO13 INPUT")
     if "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)" in deep_sleep_fn or "gpio_set_level(GPIO_NUM_13, 1)" in deep_sleep_fn:
         die("GPIO13 must not be driven HIGH during deep sleep")
     # GPIO12 remains pulled HIGH for the key/read-notice phase. After the
