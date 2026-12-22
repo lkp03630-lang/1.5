@@ -1408,6 +1408,17 @@ void enterDeepSleep() {
   digitalWrite(EPD_DC, HIGH);
   SPI.end();
 
+  // Diagnostic isolation for D5: GPIO10 is the panel BUSY input and must
+  // remain untouched throughout refresh/powerOff. Once the panel is off and
+  // the shared SPI bus has stopped, test a defined INPUT_PULLDOWN sleep state.
+  // Hold the pad configuration through deep sleep; release this hold in setup().
+  const int gpio10BeforeSleepPull = digitalRead(EPD_BUSY);
+  pinMode(EPD_BUSY, INPUT_PULLDOWN);
+  const int gpio10PulldownLevel = digitalRead(EPD_BUSY);
+  const esp_err_t gpio10Hold = gpio_hold_en(GPIO_NUM_10);
+  Serial.printf("[SLEEP GPIO10 PULLDOWN] before=%d after=%d mode=INPUT_PULLDOWN hold=%d\\n",
+                gpio10BeforeSleepPull, gpio10PulldownLevel, (int)gpio10Hold);
+
   // GPIO13 is shared SPI MISO. Only after both chip-selects are inactive and
   // SPI is stopped, release its hold/pulls and leave it high-impedance in sleep.
   const esp_err_t gpio13HoldRelease = gpio_hold_dis(GPIO_NUM_13);
@@ -4679,6 +4690,7 @@ void setup() {
   gpio_hold_dis(GPIO_NUM_4);
   gpio_hold_dis(GPIO_NUM_6);
   gpio_hold_dis(GPIO_NUM_13);
+  gpio_hold_dis(GPIO_NUM_10);
   const int bootGpio8AfterRelease = gpio_get_level(GPIO_NUM_8);
   const int bootGpio9AfterRelease = gpio_get_level(GPIO_NUM_9);
   const int bootGpio12AfterRelease = gpio_get_level(GPIO_NUM_12);
