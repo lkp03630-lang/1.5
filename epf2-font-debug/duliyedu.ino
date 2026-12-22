@@ -1440,15 +1440,20 @@ void enterDeepSleep() {
   sdCardAvailable = false;
   WiFi.mode(WIFI_OFF);
 
-  // Keep only the addressable RGB data pad at its transmitted black/idle state.
-  // GPIO12 is not a deep-sleep wake source. Release its internal pull-up so
-  // the UP-key net cannot source current into the externally observed lamp.
+  // GPIO8 carries the addressable RGB data line; retain its transmitted
+  // black/idle state. GPIO12 was independently confirmed to control the
+  // first indicator lamp (active HIGH), so drive it LOW after all display
+  // and SPI activity has ended, then hold LOW throughout deep sleep.
   pinMode(8, OUTPUT);
   digitalWrite(8, LOW);
-  pinMode(KEY_UP, INPUT);
+  gpio_hold_dis(GPIO_NUM_12);
   const esp_err_t gpio12Pull = gpio_set_pull_mode(GPIO_NUM_12, GPIO_FLOATING);
-  Serial.printf("[SLEEP GPIO12 INPUT] pull=%d mode=INPUT (floating; UP wake disabled)\\n",
-                (int)gpio12Pull);
+  digitalWrite(KEY_UP, LOW);
+  pinMode(KEY_UP, OUTPUT);
+  digitalWrite(KEY_UP, LOW);
+  const esp_err_t gpio12Hold = gpio_hold_en(GPIO_NUM_12);
+  Serial.printf("[SLEEP GPIO12 LOW] pull=%d mode=OUTPUT level=%d hold=%d (UP wake disabled)\\n",
+                (int)gpio12Pull, digitalRead(KEY_UP), (int)gpio12Hold);
   // GPIO9 is the BOOT strap input: keep its pull-up, but do not drive or hold it.
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
   gpio_deep_sleep_hold_en();
@@ -1459,7 +1464,7 @@ void enterDeepSleep() {
   // RTC domains that are not exposed by this ESP32-C3 target.
   Serial.println("[SLEEP POWER DOMAIN] ESP32-C3 default AUTO; GPIO wake sources retained");
 
-  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d; GPIO12=INPUT_FLOATING not-held; deep_hold=1; GPIO9=INPUT_PULLUP\\n",
+  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d; GPIO12=OUTPUT_LOW held; deep_hold=1; GPIO9=INPUT_PULLUP\\n",
                 (int)hold8);
 
   // Stop all diagnostic TX before deep sleep. The heartbeat task was the
