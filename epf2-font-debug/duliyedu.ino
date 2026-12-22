@@ -1459,7 +1459,7 @@ void enterDeepSleep() {
   // RTC domains that are not exposed by this ESP32-C3 target.
   Serial.println("[SLEEP POWER DOMAIN] ESP32-C3 default AUTO; GPIO wake sources retained");
 
-  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d; GPIO12=INPUT_PULLUP not-held; deep_hold=1; GPIO9=INPUT_PULLUP\\n",
+  Serial.printf("[SLEEP] GPIO hold enabled: GPIO8=%d; GPIO12=INPUT_FLOATING not-held; deep_hold=1; GPIO9=INPUT_PULLUP\\n",
                 (int)hold8);
 
   // Stop all diagnostic TX before deep sleep. The heartbeat task was the
