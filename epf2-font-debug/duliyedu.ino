@@ -403,7 +403,7 @@ unsigned long popupStartTime = 0;
 static uint8_t asyncScanBuffer[ASYNC_SCAN_BYTES_PER_LOOP];
 static size_t asyncScanBufferLength = 0;
 static size_t asyncScanBufferOffset = 0;
-static int32_t asyncScanBufferStartPos = 0
+static int32_t asyncScanBufferStartPos = 0;
 #define SPARSE_MAX 512
 
 int winPages[CHAPTER_WINDOW];
