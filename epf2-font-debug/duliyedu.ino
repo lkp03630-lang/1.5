@@ -1415,10 +1415,13 @@ void enterDeepSleep() {
   digitalWrite(EPD_CS, HIGH);
   pinMode(EPD_DC, OUTPUT);
   digitalWrite(EPD_DC, HIGH);
-  // Restore the Build 423 known-good deep-sleep state for EPD reset.
-  // Keep GPIO2 actively HIGH after panel powerOff(); do not change other sleep pins.
-  pinMode(EPD_RST, OUTPUT);
-  digitalWrite(EPD_RST, HIGH);
+  // Isolation test: after the panel is fully powered off, release EPD reset
+  // as a floating input. Do not alter any other deep-sleep GPIO state.
+  const esp_err_t gpio2HoldRelease = gpio_hold_dis(GPIO_NUM_2);
+  const esp_err_t gpio2Pull = gpio_set_pull_mode(GPIO_NUM_2, GPIO_FLOATING);
+  pinMode(EPD_RST, INPUT);
+  Serial.printf("[SLEEP GPIO2 INPUT] hold_release=%d pull=%d mode=INPUT level=%d\\n",
+                (int)gpio2HoldRelease, (int)gpio2Pull, digitalRead(EPD_RST));
   pinMode(EPD_SCK, OUTPUT);
   digitalWrite(EPD_SCK, HIGH);
   pinMode(EPD_MOSI, OUTPUT);
