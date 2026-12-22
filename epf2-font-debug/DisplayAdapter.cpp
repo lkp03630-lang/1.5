@@ -23,7 +23,52 @@ constexpr size_t DISPLAY_STORAGE_ALIGN = maxSize(
           maxSize(alignof(T94V2DisplayType), maxSize(alignof(T94DisplayType), alignof(BW154D67DisplayType)))),
   maxSize(maxSize(alignof(BW213B74DisplayType), alignof(BW420DisplayType)),
           maxSize(alignof(BW154T8DisplayType), maxSize(alignof(BW213B72DisplayType), maxSize(alignof(BW420M01DisplayType), maxSize(alignof(BW154M09DisplayType), maxSize(alignof(BW154M10DisplayType), maxSize(alignof(BW213B73DisplayType), maxSize(alignof(BW213BNDisplayType), alignof(BW420GDEY042T81DisplayType))))))))));
+
 alignas(DISPLAY_STORAGE_ALIGN) uint8_t displayStorage[DISPLAY_STORAGE_SIZE];
+
+// Passive trace of the panel BUSY wait. The callback runs only while GxEPD2
+// waits for BUSY to release; it reads GPIO10 and shared MISO GPIO13 without
+// changing either pin's direction, pull configuration, or output latch.
+volatile uint32_t busyTraceSamples = 0;
+volatile int busyTraceFirstBusy = -1;
+volatile int busyTraceLastBusy = -1;
+volatile int busyTraceFirstMiso = -1;
+volatile int busyTraceLastMiso = -1;
+
+void resetBusyTrace() {
+  busyTraceSamples = 0;
+  busyTraceFirstBusy = -1;
+  busyTraceLastBusy = -1;
+  busyTraceFirstMiso = -1;
+  busyTraceLastMiso = -1;
+}
+
+void sampleBusyTrace(const void*) {
+  const int busy = digitalRead(10);
+  const int miso = digitalRead(13);
+  const uint32_t n = busyTraceSamples;
+  if (n == 0) {
+    busyTraceFirstBusy = busy;
+    busyTraceFirstMiso = miso;
+  }
+  busyTraceLastBusy = busy;
+  busyTraceLastMiso = miso;
+  busyTraceSamples = n + 1;
+}
+
+void printBusyTrace(const char* operation, int busyBefore, int misoBefore) {
+  Serial.printf("[BUSY TRACE] op=%s samples=%lu BUSY=%d/%d MISO13=%d/%d before=%d/%d after=%d/%d\\n",
+                operation, (unsigned long)busyTraceSamples,
+                (int)busyTraceFirstBusy, (int)busyTraceLastBusy,
+                (int)busyTraceFirstMiso, (int)busyTraceLastMiso,
+                busyBefore, misoBefore, digitalRead(10), digitalRead(13));
+}
+
+template <typename DisplayType>
+void attachBusyTrace(DisplayType* d) {
+  d->epd2.setBusyCallback(sampleBusyTrace);
+}
+
 }
 
 extern int partialRefreshCount;
@@ -343,6 +388,25 @@ void DisplayAdapter::init(uint32_t bitrate, bool initial, uint16_t resetDuration
     case DISPLAY_MODEL_420_GDEY042T81: reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->init(bitrate, initial, resetDuration, pulldown); break;
     default: break;
   }
+  // All configured backends wrap GxEPD2_EPD and expose epd2.setBusyCallback().
+  switch (_model) {
+    case DISPLAY_MODEL_T5: attachBusyTrace(reinterpret_cast<T5DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_T5D: attachBusyTrace(reinterpret_cast<T5DDisplayType*>(backend())); break;
+    case DISPLAY_MODEL_T94: attachBusyTrace(reinterpret_cast<T94DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_T94_V2: attachBusyTrace(reinterpret_cast<T94V2DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_154_D67: attachBusyTrace(reinterpret_cast<BW154D67DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_213_B74: attachBusyTrace(reinterpret_cast<BW213B74DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_420: attachBusyTrace(reinterpret_cast<BW420DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_154_T8: attachBusyTrace(reinterpret_cast<BW154T8DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_213_B72: attachBusyTrace(reinterpret_cast<BW213B72DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_420_M01: attachBusyTrace(reinterpret_cast<BW420M01DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_154_M09: attachBusyTrace(reinterpret_cast<BW154M09DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_154_M10: attachBusyTrace(reinterpret_cast<BW154M10DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_213_B73: attachBusyTrace(reinterpret_cast<BW213B73DisplayType*>(backend())); break;
+    case DISPLAY_MODEL_213_BN: attachBusyTrace(reinterpret_cast<BW213BNDisplayType*>(backend())); break;
+    case DISPLAY_MODEL_420_GDEY042T81: attachBusyTrace(reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())); break;
+    default: break;
+  }
 }
 
 void DisplayAdapter::setRotation(uint8_t r) {
@@ -397,27 +461,40 @@ void DisplayAdapter::firstPage() { DISPLAY_FORWARD_VOID(firstPage); }
 
 bool DisplayAdapter::nextPage() {
   if (!_configured) return false;
+  const int busyBefore = digitalRead(10);
+  const int misoBefore = digitalRead(13);
+  resetBusyTrace();
+  bool more = false;
   switch (_model) {
-    case DISPLAY_MODEL_T5: return reinterpret_cast<T5DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_T5D: return reinterpret_cast<T5DDisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_T94: return reinterpret_cast<T94DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_T94_V2: return reinterpret_cast<T94V2DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_154_D67: return reinterpret_cast<BW154D67DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_213_B74: return reinterpret_cast<BW213B74DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_420: return reinterpret_cast<BW420DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_154_T8: return reinterpret_cast<BW154T8DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_213_B72: return reinterpret_cast<BW213B72DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_420_M01: return reinterpret_cast<BW420M01DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_154_M09: return reinterpret_cast<BW154M09DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_154_M10: return reinterpret_cast<BW154M10DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_213_B73: return reinterpret_cast<BW213B73DisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_213_BN: return reinterpret_cast<BW213BNDisplayType*>(backend())->nextPage();
-    case DISPLAY_MODEL_420_GDEY042T81: return reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->nextPage();
-    default: return false;
+    case DISPLAY_MODEL_T5: more = reinterpret_cast<T5DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_T5D: more = reinterpret_cast<T5DDisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_T94: more = reinterpret_cast<T94DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_T94_V2: more = reinterpret_cast<T94V2DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_154_D67: more = reinterpret_cast<BW154D67DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_213_B74: more = reinterpret_cast<BW213B74DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_420: more = reinterpret_cast<BW420DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_154_T8: more = reinterpret_cast<BW154T8DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_213_B72: more = reinterpret_cast<BW213B72DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_420_M01: more = reinterpret_cast<BW420M01DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_154_M09: more = reinterpret_cast<BW154M09DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_154_M10: more = reinterpret_cast<BW154M10DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_213_B73: more = reinterpret_cast<BW213B73DisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_213_BN: more = reinterpret_cast<BW213BNDisplayType*>(backend())->nextPage(); break;
+    case DISPLAY_MODEL_420_GDEY042T81: more = reinterpret_cast<BW420GDEY042T81DisplayType*>(backend())->nextPage(); break;
+    default: break;
   }
+  printBusyTrace("nextPage", busyBefore, misoBefore);
+  return more;
 }
 
-void DisplayAdapter::powerOff() { DISPLAY_FORWARD_VOID(powerOff); }
+void DisplayAdapter::powerOff() {
+  if (!_configured) return;
+  const int busyBefore = digitalRead(10);
+  const int misoBefore = digitalRead(13);
+  resetBusyTrace();
+  DISPLAY_FORWARD_VOID(powerOff);
+  printBusyTrace("powerOff", busyBefore, misoBefore);
+}
 void DisplayAdapter::fillScreen(uint16_t c) { DISPLAY_FORWARD_VOID(fillScreen, c); }
 void DisplayAdapter::drawPixel(int16_t x, int16_t y, uint16_t c) { DISPLAY_FORWARD_VOID(drawPixel, x, y, c); }
 void DisplayAdapter::drawFastHLine(int16_t x, int16_t y, int16_t w, uint16_t c) { DISPLAY_FORWARD_VOID(drawFastHLine, x, y, w, c); }
