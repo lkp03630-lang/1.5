@@ -1416,7 +1416,7 @@ void enterDeepSleep() {
   pinMode(EPD_BUSY, INPUT_PULLDOWN);
   const int gpio10PulldownLevel = digitalRead(EPD_BUSY);
   const esp_err_t gpio10Hold = gpio_hold_en(GPIO_NUM_10);
-  Serial.printf("[SLEEP GPIO10 PULLDOWN] before=%d after=%d mode=INPUT_PULLDOWN hold=%d\\n",
+  Serial.printf("[SLEEP GPIO10 PULLDOWN] before=%d after=%d mode=INPUT_PULLDOWN hold=%d\n",
                 gpio10BeforeSleepPull, gpio10PulldownLevel, (int)gpio10Hold);
 
   // GPIO13 is shared SPI MISO. Only after both chip-selects are inactive and
