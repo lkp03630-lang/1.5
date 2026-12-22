@@ -1398,23 +1398,23 @@ void enterDeepSleep() {
     SD.end();
   }
 
-  // Shut down the shared SPI bus before reclaiming GPIO13 from EPD_MISO.
-  // This is sleep-only; normal display/SD pin mapping is restored on reboot.
-  SPI.end();
+  // Deselect BOTH SPI devices before ending the shared bus or releasing MISO.
+  // The SD card and e-paper controller must not keep driving the shared GPIO13 line.
   pinMode(SD_CS, OUTPUT);
   digitalWrite(SD_CS, HIGH);
+  pinMode(EPD_CS, OUTPUT);
+  digitalWrite(EPD_CS, HIGH);
+  pinMode(EPD_DC, OUTPUT);
+  digitalWrite(EPD_DC, HIGH);
+  SPI.end();
 
-  // GPIO13 is the shared SPI MISO line. SD and SPI are fully shut down above;
-  // leave the pad high-impedance during deep sleep instead of driving/holding HIGH.
+  // GPIO13 is shared SPI MISO. Only after both chip-selects are inactive and
+  // SPI is stopped, release its hold/pulls and leave it high-impedance in sleep.
   const esp_err_t gpio13HoldRelease = gpio_hold_dis(GPIO_NUM_13);
   const esp_err_t gpio13Pull = gpio_set_pull_mode(GPIO_NUM_13, GPIO_FLOATING);
   pinMode(13, INPUT);
   Serial.printf("[SLEEP GPIO13 INPUT] hold_release=%d pull=%d mode=INPUT\\n",
                 (int)gpio13HoldRelease, (int)gpio13Pull);
-  pinMode(EPD_CS, OUTPUT);
-  digitalWrite(EPD_CS, HIGH);
-  pinMode(EPD_DC, OUTPUT);
-  digitalWrite(EPD_DC, HIGH);
   // Isolation test: after the panel is fully powered off, release EPD reset
   // as a floating input. Do not alter any other deep-sleep GPIO state.
   const esp_err_t gpio2HoldRelease = gpio_hold_dis(GPIO_NUM_2);
