@@ -1441,11 +1441,14 @@ void enterDeepSleep() {
   WiFi.mode(WIFI_OFF);
 
   // Keep only the addressable RGB data pad at its transmitted black/idle state.
-  // GPIO12 remains INPUT_PULLUP; forcing/holding it LOW is not a verified
-  // indicator-off state and can leave the externally observed lamp dimly lit.
+  // GPIO12 is not a deep-sleep wake source. Release its internal pull-up so
+  // the UP-key net cannot source current into the externally observed lamp.
   pinMode(8, OUTPUT);
   digitalWrite(8, LOW);
-  pinMode(KEY_UP, INPUT_PULLUP);
+  pinMode(KEY_UP, INPUT);
+  const esp_err_t gpio12Pull = gpio_set_pull_mode(GPIO_NUM_12, GPIO_FLOATING);
+  Serial.printf("[SLEEP GPIO12 INPUT] pull=%d mode=INPUT (floating; UP wake disabled)\\n",
+                (int)gpio12Pull);
   // GPIO9 is the BOOT strap input: keep its pull-up, but do not drive or hold it.
   const esp_err_t hold8 = gpio_hold_en(GPIO_NUM_8);
   gpio_deep_sleep_hold_en();
