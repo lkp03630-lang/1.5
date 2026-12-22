@@ -277,6 +277,21 @@ def check_reader_runtime_contracts(root):
         if token not in deep_sleep_fn: die(f"SPI slave deselect / GPIO13 sleep-input contract missing: {token}")
     if "gpio_hold_en(GPIO_NUM_13)" in deep_sleep_fn:
         die("GPIO13 must not be held during deep sleep")
+    # GPIO10 is the e-paper BUSY input. Keep its normal driver-controlled
+    # state through powerOff/SPI shutdown, then apply a held pulldown only
+    # for the deep-sleep diagnostic and release it during the next setup().
+    gpio10_panel_off = deep_sleep_fn.find("display.powerOff();")
+    gpio10_spi_end = deep_sleep_fn.find("SPI.end();")
+    gpio10_pull = deep_sleep_fn.find("pinMode(EPD_BUSY, INPUT_PULLDOWN)")
+    gpio10_hold = deep_sleep_fn.find("gpio_hold_en(GPIO_NUM_10)")
+    gpio10_log = deep_sleep_fn.find("[SLEEP GPIO10 PULLDOWN]")
+    gpio10_sleep = deep_sleep_fn.find("esp_deep_sleep_start();")
+    if min(gpio10_panel_off, gpio10_spi_end, gpio10_pull, gpio10_hold, gpio10_log, gpio10_sleep) < 0:
+        die("GPIO10 BUSY sleep-pulldown diagnostic markers missing")
+    if not (gpio10_panel_off < gpio10_spi_end < gpio10_pull < gpio10_hold < gpio10_log < gpio10_sleep):
+        die("GPIO10 pulldown may only be applied after panel powerOff and SPI shutdown")
+    if "gpio_hold_dis(GPIO_NUM_10);" not in ino:
+        die("GPIO10 sleep hold must be released during startup")
     ordered_spi_shutdown = ["SD.end();", "pinMode(SD_CS, OUTPUT)",
                             "digitalWrite(SD_CS, HIGH)", "pinMode(EPD_CS, OUTPUT)",
                             "digitalWrite(EPD_CS, HIGH)", "pinMode(EPD_DC, OUTPUT)",
@@ -322,7 +337,7 @@ def check_reader_runtime_contracts(root):
     for token in ["gpio_hold_en(GPIO_NUM_18)", "gpio_hold_en(GPIO_NUM_7)", "gpio_hold_en(GPIO_NUM_3)",
                   "gpio_hold_en(GPIO_NUM_4)", "gpio_hold_en(GPIO_NUM_6)",
                   "gpio_hold_dis(GPIO_NUM_18);", "gpio_hold_dis(GPIO_NUM_7);", "gpio_hold_dis(GPIO_NUM_3);",
-                  "gpio_hold_dis(GPIO_NUM_4);", "gpio_hold_dis(GPIO_NUM_6);", "gpio_hold_dis(GPIO_NUM_13);",
+                  "gpio_hold_dis(GPIO_NUM_4);", "gpio_hold_dis(GPIO_NUM_6);", "gpio_hold_dis(GPIO_NUM_13);", "gpio_hold_dis(GPIO_NUM_10);",
                   "[SLEEP GPIO ISOLATION] wake inputs untouched: MODE=%d DOWN=%d"]:
         if token not in ino: die(f"deep-sleep non-wake GPIO isolation contract missing: {token}")
     if "gpio_hold_en(GPIO_NUM_1)" in deep_sleep_fn or "gpio_hold_en(GPIO_NUM_0)" in deep_sleep_fn:
