@@ -395,7 +395,7 @@ bool popupDrawn = false;
 bool popupNeedsFullRefresh = true;
 unsigned long popupStartTime = 0;
 
-// 章节缓存
+// 章节缓存：每轮最多读4KiB，并以4ms时间片让出主循环，避免扫描阻塞按键与阅读刷新。
 #define CHAPTER_WINDOW 32
 #define ASYNC_SCAN_BYTES_PER_LOOP 4096
 #define ASYNC_SCAN_BUDGET_US 4000
