@@ -277,19 +277,24 @@ def check_reader_runtime_contracts(root):
         if token not in deep_sleep_fn: die(f"SPI slave deselect / GPIO13 sleep-input contract missing: {token}")
     if "gpio_hold_en(GPIO_NUM_13)" in deep_sleep_fn:
         die("GPIO13 must not be held during deep sleep")
-    # GPIO10 is the e-paper BUSY input. Keep its normal driver-controlled
-    # state through powerOff/SPI shutdown, then apply a held pulldown only
-    # for the deep-sleep diagnostic and release it during the next setup().
+    # GPIO10 remains driver-controlled through refresh/powerOff and SPI shutdown.
+    # After shutdown, drive LOW only when its existing readback is already LOW;
+    # otherwise retain INPUT_PULLDOWN. Release the sleep hold during setup().
     gpio10_panel_off = deep_sleep_fn.find("display.powerOff();")
     gpio10_spi_end = deep_sleep_fn.find("SPI.end();")
-    gpio10_pull = deep_sleep_fn.find("pinMode(EPD_BUSY, INPUT_PULLDOWN)")
+    gpio10_read = deep_sleep_fn.find("const int gpio10BeforeSleepDrive = digitalRead(EPD_BUSY);")
+    gpio10_guard = deep_sleep_fn.find("if (gpio10BeforeSleepDrive == LOW)")
+    gpio10_latch = deep_sleep_fn.find("digitalWrite(EPD_BUSY, LOW);")
+    gpio10_output = deep_sleep_fn.find("pinMode(EPD_BUSY, OUTPUT);")
     gpio10_hold = deep_sleep_fn.find("gpio_hold_en(GPIO_NUM_10)")
-    gpio10_log = deep_sleep_fn.find("[SLEEP GPIO10 PULLDOWN]")
+    gpio10_log = deep_sleep_fn.find("[SLEEP GPIO10 LOW HOLD]")
     gpio10_sleep = deep_sleep_fn.find("esp_deep_sleep_start();")
-    if min(gpio10_panel_off, gpio10_spi_end, gpio10_pull, gpio10_hold, gpio10_log, gpio10_sleep) < 0:
-        die("GPIO10 BUSY sleep-pulldown diagnostic markers missing")
-    if not (gpio10_panel_off < gpio10_spi_end < gpio10_pull < gpio10_hold < gpio10_log < gpio10_sleep):
-        die("GPIO10 pulldown may only be applied after panel powerOff and SPI shutdown")
+    if min(gpio10_panel_off, gpio10_spi_end, gpio10_read, gpio10_guard, gpio10_latch, gpio10_output, gpio10_hold, gpio10_log, gpio10_sleep) < 0:
+        die("GPIO10 conditional LOW-hold diagnostic markers missing")
+    if not (gpio10_panel_off < gpio10_spi_end < gpio10_read < gpio10_guard < gpio10_latch < gpio10_output < gpio10_hold < gpio10_log < gpio10_sleep):
+        die("GPIO10 may only be driven LOW after panel powerOff and SPI shutdown, with LOW preload")
+    if "else {\n    pinMode(EPD_BUSY, INPUT_PULLDOWN);\n  }" not in deep_sleep_fn:
+        die("GPIO10 HIGH readback fallback must remain INPUT_PULLDOWN")
     if "gpio_hold_dis(GPIO_NUM_10);" not in ino:
         die("GPIO10 sleep hold must be released during startup")
     ordered_spi_shutdown = ["SD.end();", "pinMode(SD_CS, OUTPUT)",
