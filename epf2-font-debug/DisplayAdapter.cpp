@@ -57,7 +57,7 @@ void sampleBusyTrace(const void*) {
 }
 
 void printBusyTrace(const char* operation, int busyBefore, int misoBefore) {
-  Serial.printf("[BUSY TRACE] op=%s samples=%lu BUSY=%d/%d MISO13=%d/%d before=%d/%d after=%d/%d\\n",
+  Serial.printf("[BUSY TRACE] op=%s samples=%lu BUSY=%d/%d MISO13=%d/%d before=%d/%d after=%d/%d\n",
                 operation, (unsigned long)busyTraceSamples,
                 (int)busyTraceFirstBusy, (int)busyTraceLastBusy,
                 (int)busyTraceFirstMiso, (int)busyTraceLastMiso,
