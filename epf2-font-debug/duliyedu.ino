@@ -388,14 +388,22 @@ bool askContinueReading = false;
 int continueChoice = 0;
 int savedBookmarkPage = 0;
 String savedBookmarkTitle;
+static bool bookmarkDirty = false;
+static uint32_t bookmarkDirtyAt = 0;
+static String bookmarkPendingValue;
 bool popupDrawn = false;
 bool popupNeedsFullRefresh = true;
 unsigned long popupStartTime = 0;
 
 // 章节缓存
 #define CHAPTER_WINDOW 32
-#define ASYNC_SCAN_BYTES_PER_LOOP 8192
+#define ASYNC_SCAN_BYTES_PER_LOOP 4096
+#define ASYNC_SCAN_BUDGET_US 4000
 #define SPARSE_STEP 256
+static uint8_t asyncScanBuffer[ASYNC_SCAN_BYTES_PER_LOOP];
+static size_t asyncScanBufferLength = 0;
+static size_t asyncScanBufferOffset = 0;
+static int32_t asyncScanBufferStartPos = 0
 #define SPARSE_MAX 512
 
 int winPages[CHAPTER_WINDOW];
@@ -658,49 +666,42 @@ void IRAM_ATTR onUpKeyChange() {
   recordKeyEdge(1, KEY_UP);
 }
 
-// 三个按键统一由独立任务每2ms采样，不再混用GPIO0 CHANGE ISR。
-// 任务不依赖loop()，电子纸同步刷新阻塞主循环时仍可记录按下/释放边沿。
-static TaskHandle_t modeKeyPollTaskHandle = nullptr;
-static TaskHandle_t upKeyPollTaskHandle = nullptr;
-static TaskHandle_t downKeyPollTaskHandle = nullptr;
-static void keyPollTask(uint8_t key, uint8_t pin) {
-  uint8_t lastLevel = (uint8_t)gpio_get_level((gpio_num_t)pin);
+// 三个按键由同一个独立任务每2ms轮询，降低任务切换开销并统一事件入队。
+static TaskHandle_t keyPollTaskHandle = nullptr;
+
+static void keyPollTask(void *parameter) {
+  (void)parameter;
+  const uint8_t keys[3] = { 0, 1, 2 };
+  const uint8_t pins[3] = { KEY_MODE, KEY_UP, KEY_DOWN };
+  uint8_t lastLevel[3];
+  for (uint8_t i = 0; i < 3; ++i)
+    lastLevel[i] = (uint8_t)gpio_get_level((gpio_num_t)pins[i]);
+
   for (;;) {
-    const uint8_t level = (uint8_t)gpio_get_level((gpio_num_t)pin);
-    if (level != lastLevel) {
+    for (uint8_t i = 0; i < 3; ++i) {
+      const uint8_t level = (uint8_t)gpio_get_level((gpio_num_t)pins[i]);
+      if (level == lastLevel[i]) continue;
       const uint32_t eventTime = (uint32_t)(esp_timer_get_time() / 1000ULL);
       portENTER_CRITICAL(&keyEventMux);
-      uint8_t next = (uint8_t)((keyEventHead + 1) % KEY_EVENT_QUEUE_SIZE);
+      const uint8_t next = (uint8_t)((keyEventHead + 1) % KEY_EVENT_QUEUE_SIZE);
       if (next != keyEventTail) {
-        keyEventQueue[keyEventHead].key = key;
+        keyEventQueue[keyEventHead].key = keys[i];
         keyEventQueue[keyEventHead].level = level;
         keyEventQueue[keyEventHead].timeMs = eventTime;
         keyEventQueue[keyEventHead].duringRefresh = displayRefreshInProgress ? 1 : 0;
         keyEventHead = next;
-        keyEdgeCount = keyEdgeCount + 1;
-        keyEdgeCountByKey[key] = keyEdgeCountByKey[key] + 1;
-        keyPollTransitionCountByKey[key] = keyPollTransitionCountByKey[key] + 1;
+        keyEdgeCount++;
+        keyEdgeCountByKey[keys[i]]++;
+        keyPollTransitionCountByKey[keys[i]]++;
       } else {
         keyEventOverflow = true;
-        keyQueueOverflowCount = keyQueueOverflowCount + 1;
+        keyQueueOverflowCount++;
       }
       portEXIT_CRITICAL(&keyEventMux);
-      lastLevel = level;
+      lastLevel[i] = level;
     }
     vTaskDelay(pdMS_TO_TICKS(2));
   }
-}
-static void modeKeyPollTaskEntry(void *parameter) {
-  (void)parameter;
-  keyPollTask(0, KEY_MODE);
-}
-static void upKeyPollTaskEntry(void *parameter) {
-  (void)parameter;
-  keyPollTask(1, KEY_UP);
-}
-static void downKeyPollTaskEntry(void *parameter) {
-  (void)parameter;
-  keyPollTask(2, KEY_DOWN);
 }
 
 bool popKeyEvent(KeyEvent &event) {
@@ -1101,6 +1102,9 @@ String loadBookmark() {
 }
 
 void clearBookmark() {
+  bookmarkDirty = false;
+  bookmarkDirtyAt = 0;
+  bookmarkPendingValue = "";
   if (sdCardAvailable) {
     if (SD.exists(BOOKMARK_TMP_PATH)) SD.remove(BOOKMARK_TMP_PATH);
     if (SD.exists(BOOKMARK_PATH)) SD.remove(BOOKMARK_PATH);
@@ -1117,19 +1121,41 @@ void saveBookmark() {
   if (!title.length()) title = currentFileName;
   savedBookmarkTitle = title;
   savedBookmarkPage = currentPage;
-  const String value = currentFileName + "#" + String(currentPage) + "|" + title;
+  bookmarkPendingValue = currentFileName + "#" + String(currentPage) + "|" + title;
+  bookmarkDirty = true;
+  bookmarkDirtyAt = millis();
+  Serial.printf("[BOOKMARK] queued page=%d title=%s; deferred write=3000ms\n",
+                currentPage, title.c_str());
+}
+
+static void flushBookmarkPending() {
+  if (!bookmarkDirty || !bookmarkPendingValue.length()) return;
+  const String value = bookmarkPendingValue;
+  bookmarkDirty = false;
+  bookmarkDirtyAt = 0;
+  bookmarkPendingValue = "";
   if (sdCardAvailable && writeSdBookmark(value)) {
     prefs.begin("reading", false);
     prefs.putString("bm", value);
     prefs.end();
-    Serial.printf("[BOOKMARK] saved page=%d title=%s to SD and NVS backup\n", currentPage, title.c_str());
+    Serial.println("[BOOKMARK] deferred SD+NVS write complete");
     return;
   }
   prefs.begin("reading", false);
   prefs.putString("bm", value);
   prefs.end();
-  Serial.printf("[BOOKMARK] SD unavailable/write failed; saved page=%d title=%s to NVS fallback\n",
-                currentPage, title.c_str());
+  Serial.println("[BOOKMARK] SD unavailable/write failed; NVS fallback complete");
+}
+
+void serviceBookmarkFlush() {
+  if (!bookmarkDirty ||
+      (uint32_t)(millis() - bookmarkDirtyAt) < 3000 ||
+      displayRefreshInProgress) return;
+  flushBookmarkPending();
+}
+
+void flushBookmarkNow() {
+  flushBookmarkPending();
 }
 
 // ==================== 休眠控制 ====================
@@ -1286,6 +1312,7 @@ static void displayDeepSleepNotice() {
 
 void enterDeepSleep() {
   if (isSleeping) return;
+  flushBookmarkNow();
   pinMode(KEY_MODE, INPUT_PULLUP);
   pinMode(KEY_DOWN, INPUT_PULLUP);
   if (digitalRead(KEY_MODE) == LOW || digitalRead(KEY_DOWN) == LOW) {
@@ -1329,24 +1356,14 @@ void enterDeepSleep() {
   Serial.printf("[LED] deep-sleep RGB shutdown: worker_ack=%u; black frame resent; GPIO9=BOOT_INPUT\\n",
                 workLedShutdownComplete ? 1 : 0);
 
-  // Stop key polling before repurposing GPIO12 from the awake UP key to the
-  // sleep-only indicator-off state. MODE/DOWN remain configured as wake inputs.
-  Serial.println("[SLEEP STEP 1] before suspending MODE poll task");
+  // Suspend the unified sampler before the sleep-only GPIO state is applied.
+  Serial.println("[SLEEP STEP 1] before suspending unified key poll task");
   Serial.flush();
-  if (modeKeyPollTaskHandle) {
-    vTaskSuspend(modeKeyPollTaskHandle);
-    Serial.println("[SLEEP STEP 2] MODE poll task suspended");
+  if (keyPollTaskHandle) {
+    vTaskSuspend(keyPollTaskHandle);
+    Serial.println("[SLEEP STEP 2] unified key poll task suspended");
   } else {
-    Serial.println("[SLEEP STEP 2] MODE poll task handle is null");
-  }
-  Serial.flush();
-  if (upKeyPollTaskHandle) {
-    Serial.println("[SLEEP STEP 3] before suspending UP poll task");
-    Serial.flush();
-    vTaskSuspend(upKeyPollTaskHandle);
-    Serial.println("[SLEEP STEP 4] UP poll task suspended");
-  } else {
-    Serial.println("[SLEEP STEP 4] UP poll task handle is null");
+    Serial.println("[SLEEP STEP 2] unified key poll task handle is null");
   }
   Serial.flush();
 
@@ -1636,6 +1653,9 @@ void stopAsyncScan() {
   }
   asyncScanRunning = false;
   asyncScanLineBuffer = "";
+  asyncScanBufferLength = 0;
+  asyncScanBufferOffset = 0;
+  asyncScanBufferStartPos = 0;
   if (asyncScanFile) asyncScanFile.close();
   if (asyncScanCacheFile) asyncScanCacheFile.close();
 }
@@ -1873,6 +1893,9 @@ void startAsyncScan() {
   asyncScanLineBuffer.reserve(MAX_BOOK_LINE_BYTES);
   asyncScanLineTruncated = false;
   asyncScanCheckpointBatches = 0;
+  asyncScanBufferLength = 0;
+  asyncScanBufferOffset = 0;
+  asyncScanBufferStartPos = 0;
 
   asyncScanLineStartPos = asyncScanFile.position();
   asyncScanRunning = true;
@@ -1915,27 +1938,45 @@ void scanBookBatch() {
     return;
   }
 
-  static uint8_t scanBuffer[ASYNC_SCAN_BYTES_PER_LOOP];
-  int availableBytes = asyncScanFile.available();
-  size_t want = (availableBytes > 0) ? (size_t)min((int)ASYNC_SCAN_BYTES_PER_LOOP, availableBytes) : 0;
-  int got = (want > 0) ? asyncScanFile.read(scanBuffer, want) : 0;
-  if (got < 0) got = 0;
+  // Read ahead in a modest block, then process only a short CPU slice per loop.
+  // Unprocessed bytes remain buffered across calls; line offsets stay absolute.
+  if (asyncScanBufferOffset >= asyncScanBufferLength) {
+    asyncScanBufferOffset = 0;
+    asyncScanBufferLength = 0;
+    const int availableBytes = asyncScanFile.available();
+    const size_t want = availableBytes > 0
+      ? (size_t)min((int)ASYNC_SCAN_BYTES_PER_LOOP, availableBytes) : 0;
+    const int got = want ? asyncScanFile.read(asyncScanBuffer, want) : 0;
+    if (got < 0) {
+      Serial.printf("[SCAN] SD read error=%d; preserving checkpoint for resume\n", got);
+      stopAsyncScan();
+      return;
+    }
+    if (want > 0 && got == 0) return;
+    if (got > 0) {
+      asyncScanBufferLength = (size_t)got;
+      asyncScanBufferStartPos = (int32_t)(asyncScanFile.position() - got);
+    }
+  }
 
-  int32_t batchStartPos = asyncScanFile.position() - got;
-  int oldChapterCount = asyncScanChapterCount;
-  int oldIntroLine = g_introEndLine;
+  const int oldChapterCount = asyncScanChapterCount;
+  const int oldIntroLine = g_introEndLine;
+  uint16_t processedBytes = 0;
+  while (asyncScanBufferOffset < asyncScanBufferLength) {
+    if (processedBytes && (processedBytes & 0x1F) == 0 &&
+        (uint32_t)(micros() - scanBatchStartedUs) >= ASYNC_SCAN_BUDGET_US) break;
 
-  for (int i = 0; i < got; i++) {
-    uint8_t c = scanBuffer[i];
+    const size_t i = asyncScanBufferOffset++;
+    const uint8_t c = asyncScanBuffer[i];
+    ++processedBytes;
     if (c == '\n') {
       if (asyncScanLineTruncated) asyncScanLineBuffer += "…";
       processScannedLine(asyncScanLineBuffer, asyncScanLineStartPos);
       asyncScanLineBuffer = "";
       asyncScanLineTruncated = false;
-      asyncScanLineStartPos = batchStartPos + i + 1;
+      asyncScanLineStartPos = asyncScanBufferStartPos + (int32_t)i + 1;
       asyncScanFilePos = asyncScanLineStartPos;
     } else if (c == '\r') {
-      // Normalize CRLF in the byte stream; avoid copying/replacing the line later.
       continue;
     } else if (asyncScanLineBuffer.length() < MAX_BOOK_LINE_BYTES) {
       asyncScanLineBuffer += (char)c;
@@ -1944,7 +1985,12 @@ void scanBookBatch() {
     }
   }
 
-  bool scanFinished = (!asyncScanFile.available());
+  const bool bufferDrained = asyncScanBufferOffset >= asyncScanBufferLength;
+  if (bufferDrained) {
+    asyncScanBufferOffset = 0;
+    asyncScanBufferLength = 0;
+  }
+  const bool scanFinished = bufferDrained && !asyncScanFile.available();
   if (scanFinished && (asyncScanLineBuffer.length() > 0 || asyncScanLineTruncated)) {
     if (asyncScanLineTruncated) asyncScanLineBuffer += "…";
     processScannedLine(asyncScanLineBuffer, asyncScanLineStartPos);
@@ -1954,15 +2000,15 @@ void scanBookBatch() {
   }
   if (scanFinished) asyncScanFilePos = asyncScanFile.size();
 
-  bool chapterCountChanged = (asyncScanChapterCount != oldChapterCount);
+  const bool chapterCountChanged = (asyncScanChapterCount != oldChapterCount);
   asyncScanTotalLines = asyncScanScreenLines;
   totalPages = max(1, (asyncScanScreenLines + readerLinesPerPage() - 1) / readerLinesPerPage());
 
-  if (readerWaitingForScan && currentMode == READER && !showingChapters && (long)(currentPage + 1) * readerLinesPerPage() <= asyncScanScreenLines) {
+  if (readerWaitingForScan && currentMode == READER && !showingChapters &&
+      (long)(currentPage + 1) * readerLinesPerPage() <= asyncScanScreenLines) {
     readerWaitingForScan = false;
     needRefresh = true;
   }
-
   if (chapterCountChanged) {
     winCount = 0;
     winStart = 0;
@@ -1972,10 +2018,11 @@ void scanBookBatch() {
       needRefresh = true;
     }
   }
-  if (oldIntroLine != g_introEndLine && currentMode == READER && !showingChapters) needRefresh = true;
+  if (oldIntroLine != g_introEndLine && currentMode == READER && !showingChapters)
+    needRefresh = true;
 
   scanWorkWindowUs += (uint32_t)(micros() - scanBatchStartedUs);
-  asyncScanCheckpointBatches++;
+  if (bufferDrained) asyncScanCheckpointBatches++;
   if (asyncScanCheckpointBatches >= 8 || scanFinished) {
     writeScanHeader(asyncScanCacheFile, scanFinished);
     asyncScanCacheFile.seek(g_cacheHeaderLen + (long)asyncScanChapterCount * 16);
@@ -4666,17 +4713,11 @@ void setup() {
   pinMode(KEY_DOWN, INPUT_PULLUP);
   Serial.printf("[BOOT-DIAG] GPIO12 after INPUT_PULLUP: level=%d elapsed_ms=%lu\n",
                 gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
-  // 三个按键均由独立FreeRTOS任务轮询，避免GPIO0 CHANGE ISR重复采样/中断风暴。
-  // 任务启动时以当前电平建立基线，不合成虚假按键事件。
-  const BaseType_t modePollTaskCreated = xTaskCreate(
-      modeKeyPollTaskEntry, "modeKeyPoll", 2048, nullptr, 2, &modeKeyPollTaskHandle);
-  Serial.printf("[KEY-MODE] polling task %s\n", modePollTaskCreated == pdPASS ? "started" : "FAILED");
-  const BaseType_t upPollTaskCreated = xTaskCreate(
-      upKeyPollTaskEntry, "upKeyPoll", 2048, nullptr, 2, &upKeyPollTaskHandle);
-  Serial.printf("[KEY-UP] polling task %s\n", upPollTaskCreated == pdPASS ? "started" : "FAILED");
-  const BaseType_t downPollTaskCreated = xTaskCreate(
-      downKeyPollTaskEntry, "downKeyPoll", 2048, nullptr, 2, &downKeyPollTaskHandle);
-  Serial.printf("[KEY-DOWN] polling task %s\n", downPollTaskCreated == pdPASS ? "started" : "FAILED");
+  // All three keys share one 2ms polling task; GPIO polarity remains INPUT_PULLUP.
+  const BaseType_t pollTaskCreated = xTaskCreate(
+      keyPollTask, "keyPoll", 2048, nullptr, 2, &keyPollTaskHandle);
+  Serial.printf("[KEY] unified polling task %s\n",
+                pollTaskCreated == pdPASS ? "started" : "FAILED");
   delay(5);
   Serial.printf("[BOOT-DIAG] GPIO12 after key task start: level=%d elapsed_ms=%lu\n",
                 gpio_get_level(GPIO_NUM_12), (unsigned long)millis());
@@ -4793,6 +4834,7 @@ void setup() {
 
 void loop() {
   reportKeyMonitor();
+  serviceBookmarkFlush();
   serviceWifiAndClock();
   if (isSleeping) return;
 
