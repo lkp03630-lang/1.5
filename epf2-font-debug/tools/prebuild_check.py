@@ -268,10 +268,10 @@ def check_reader_runtime_contracts(root):
         die("SD, SPI, GPIO13 hold release, and INPUT mode must occur in safe order")
     if "gpio_set_direction(GPIO_NUM_13, GPIO_MODE_OUTPUT)" in deep_sleep_fn or "gpio_set_level(GPIO_NUM_13, 1)" in deep_sleep_fn:
         die("GPIO13 must not be driven HIGH during deep sleep")
-    if "pinMode(KEY_UP, INPUT_PULLUP)" not in deep_sleep_fn:
-        die("GPIO12 UP key must remain INPUT_PULLUP during deep sleep")
-    if "pinMode(KEY_UP, OUTPUT)" in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" in deep_sleep_fn:
-        die("GPIO12 must not be forced LOW as an assumed indicator-off state")
+    if "pinMode(KEY_UP, INPUT)" not in deep_sleep_fn or "gpio_set_pull_mode(GPIO_NUM_12, GPIO_FLOATING)" not in deep_sleep_fn:
+        die("GPIO12 UP key must be floating INPUT during deep sleep to avoid pull-up leakage")
+    if "pinMode(KEY_UP, INPUT_PULLUP)" in deep_sleep_fn or "pinMode(KEY_UP, OUTPUT)" in deep_sleep_fn or "digitalWrite(KEY_UP, LOW)" in deep_sleep_fn:
+        die("GPIO12 must not retain a pull-up or be driven during deep sleep")
     if "[SLEEP POWER DOMAIN] ESP32-C3 default AUTO" not in deep_sleep_fn:
         die("ESP32-C3 default AUTO power-domain diagnostic log missing")
     if "ESP_PD_DOMAIN_RTC_FAST_MEM" in deep_sleep_fn or "ESP_PD_DOMAIN_RTC_PERIPH" in deep_sleep_fn:
