@@ -143,8 +143,10 @@ def check_reader_runtime_contracts(root):
         die("user-provided chapter heading is not recognized")
     if "目录正在生成..." not in ino or "暂无可识别章节" not in ino:
         die("chapter list must distinguish active scan from completed empty index")
-    if "#define ASYNC_SCAN_BYTES_PER_LOOP 8192" not in ino:
-        die("chapter scan batch budget was not increased")
+    if "#define ASYNC_SCAN_BYTES_PER_LOOP 4096" not in ino or "#define ASYNC_SCAN_BUDGET_US 4000" not in ino:
+        die("chapter scan must use the bounded 4 KiB / 4 ms cooperative budget")
+    for token in ["asyncScanBufferOffset", "asyncScanBufferStartPos", "asyncScanBufferLength"]:
+        if token not in ino: die(f"chapter scan persistent-buffer state missing: {token}")
     if "return READER_LINES_PER_PAGE;" not in ino or "READER_BODY_CHARS : 0UL, 4UL" not in ino:
         die("seven-row landscape layout/cache-signature contract missing")
     if 'header == "EPAPER_COMPAT_V2"' not in ino or "pairCaps.blackWhiteDifferential" not in ino:
@@ -321,8 +323,8 @@ def check_reader_runtime_contracts(root):
         if token not in deep_sleep_fn: die(f"USB serial diagnostics must stop before deep sleep: {token}")
     if deep_sleep_fn.index("vTaskSuspend(usbDiagHeartbeatTaskHandle)") > deep_sleep_fn.index("Serial.end();"):
         die("USB heartbeat must stop before USB serial is closed")
-    for token in ["vTaskSuspend(modeKeyPollTaskHandle)", "vTaskSuspend(upKeyPollTaskHandle)"]:
-        if token not in deep_sleep_fn: die(f"key polling must stop before sleep-only GPIO mode changes: {token}")
+    if "vTaskSuspend(keyPollTaskHandle)" not in deep_sleep_fn:
+        die("unified three-key polling task must stop before sleep-only GPIO mode changes")
     if "(1ULL << KEY_UP)" in deep_sleep_fn:
         die("GPIO12 UP must not be configured as an ESP32-C3 deep-sleep wake source")
     if "if (idleMs >= TIMEOUT_RETURN_MENU && !isMainHomeScreen())" not in ino or "if (isMainHomeScreen() && idleMs >= TIMEOUT_DEEP_SLEEP)" not in ino:
